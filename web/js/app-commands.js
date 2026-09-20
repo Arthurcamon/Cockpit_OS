@@ -36,7 +36,7 @@ var Media = {
     var enduranceMasterText = el('vol-val-master');
     if (enduranceMasterSlider && activeEl !== enduranceMasterSlider) {
       enduranceMasterSlider.value = v;
-      enduranceMasterSlider.style.setProperty('background', sliderFillBackground(v), 'important');
+      paintSlider(enduranceMasterSlider, v);
     }
     if (enduranceMasterText) {
       enduranceMasterText.textContent = v + '%';

@@ -181,6 +181,22 @@ function sliderFillBackground(pct) {
   return 'linear-gradient(90deg, #c9c2f2 0%, #8577d9 ' + pct + '%, rgba(255,255,255,0.10) ' + pct + '%, rgba(255,255,255,0.10) 100%)';
 }
 
+// Peint le remplissage d'un slider APRÈS que sa .value a été posée. Les jauges
+// de l'onglet Endurance (.ed-range) dessinent leur propre remplissage via
+// --ed-p (voir endurance.css) : un gradient inline en !important (ci-dessus)
+// l'écraserait, d'où cette exception ; edSyncRange est défini par le fragment
+// endurance.html (absent tant que l'onglet n'est pas chargé : sans effet, le
+// fragment resynchronise toutes ses jauges au chargement). Tous les autres
+// sliders de l'app gardent exactement l'ancien comportement.
+function paintSlider(slider, pct) {
+  if (!slider) return;
+  if (slider.classList && slider.classList.contains('ed-range')) {
+    if (window.edSyncRange) window.edSyncRange(slider);
+    return;
+  }
+  slider.style.setProperty('background', sliderFillBackground(pct), 'important');
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Utilitaires DOM
 // ═══════════════════════════════════════════════════════════════════════════

@@ -415,7 +415,7 @@ function handleMessage(data) {
         var enduranceMasterText = el('vol-val-master');
         if (enduranceMasterSlider && activeEl !== enduranceMasterSlider) {
           enduranceMasterSlider.value = masterVol;
-          enduranceMasterSlider.style.setProperty('background', sliderFillBackground(masterVol), 'important');
+          paintSlider(enduranceMasterSlider, masterVol);
         }
         if (enduranceMasterText) {
           enduranceMasterText.textContent = masterVol + '%';
@@ -492,7 +492,7 @@ function handleMessage(data) {
           var endText = el('vol-val-' + endKey);
           if (endSlider && document.activeElement !== endSlider) {
             endSlider.value = appVol;
-            endSlider.style.setProperty('background', sliderFillBackground(appVol), 'important');
+            paintSlider(endSlider, appVol);
           }
           if (endText) endText.textContent = appVol + '%';
           if (typeof appVolumes !== 'undefined') appVolumes[endKey] = appVol;

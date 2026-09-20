@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Zone 2 — MFD gauche v3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#04050a;
+    --surface-1:#12172a;
+    --surface-2:#232a44;
+    --border:#ffffff;
+    --text:#ffffff;
+    --text-secondary:#a7b3cc;
+    --text-tertiary:#626c85;
+    --accent:#6f97ff;
+    --accent-2:#a66fff;
+    --ok:#4ade95;
+    --warn:#ffab5c;
+    --danger:#ff7a6b;
+    --radius-lg:16px;
+    --radius-md:12px;
+    --radius-sm:9px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{ background:#000; font-family:'Roboto','Segoe UI',sans-serif; font-weight:700; color:var(--text);
+        padding:50px 0 100px; display:flex; flex-direction:column; align-items:center; gap:56px; }
+  .label{ font-size:15px; color:#888; font-weight:700; align-self:center; }
+
+  .widget{
+    width:750px; height:860px;
+    border:2px solid var(--border); border-radius:var(--radius-lg);
+    background:var(--bg);
+    padding:0; overflow:hidden; display:flex; flex-direction:column;
+  }
+
+  .page-head{ text-align:center; padding:16px 0 0; font-size:13px; font-weight:800; color:var(--text-secondary); letter-spacing:1.5px; flex-shrink:0; }
+  .page-dots{ display:flex; justify-content:center; gap:6px; padding:12px 0 16px; flex-shrink:0; }
+  .page-dots .d{ width:8px; height:8px; border-radius:50%; background:var(--surface-2); }
+  .page-dots .d.active{ background:var(--accent); width:24px; border-radius:5px; }
+  .tab-body{ flex:1; padding:28px 30px; overflow:hidden; display:flex; flex-direction:column; min-height:0; }
+
+  /* ===== 1. LECTEUR ===== */
+  .player-tab{ justify-content:space-between; background:var(--bg); align-items:center; }
+  .player-cover{
+    width:320px; height:320px; border-radius:20px; flex-shrink:0;
+    background:var(--surface-2);
+    display:flex; align-items:center; justify-content:center; font-size:64px; color:var(--text-tertiary);
+    position:relative;
+  }
+  .source-badge{ position:absolute; top:14px; left:14px; background:rgba(0,0,0,0.4); padding:6px 14px; border-radius:999px; font-size:12px; font-weight:800; letter-spacing:0.5px; }
+  .player-meta{ text-align:center; }
+  .player-title{ font-size:26px; font-weight:800; }
+  .player-artist{ font-size:15px; color:var(--text-tertiary); margin-top:6px; }
+  .progress-row{ width:100%; }
+  .progress-times{ display:flex; justify-content:space-between; font-size:13px; color:var(--text-tertiary); margin-bottom:10px; }
+  .progress-track{ height:8px; border-radius:4px; background:var(--surface-2); position:relative; }
+  .progress-fill{ position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:var(--accent); }
+  .progress-thumb{ position:absolute; top:50%; width:26px; height:26px; border-radius:50%; background:#fff; transform:translate(-50%,-50%); }
+  .transport{ display:flex; align-items:center; justify-content:center; gap:30px; }
+  .t-btn{ color:var(--text-secondary); font-size:26px; width:52px; height:52px; display:flex; align-items:center; justify-content:center; }
+  .t-btn svg{ width:24px; height:24px; }
+  .t-btn.play svg{ width:22px; height:22px; }
+  .t-btn.on{ color:var(--accent); }
+  .t-btn.play{
+    width:76px; height:76px; border-radius:50%;
+    background:var(--accent); color:var(--bg);
+    display:flex; align-items:center; justify-content:center; font-size:30px;
+  }
+  .vol-row{ width:100%; display:flex; align-items:center; gap:16px; }
+  .vol-ic{ color:var(--text-secondary); font-size:22px; }
+  .vol-track{ flex:1; height:8px; border-radius:4px; background:var(--surface-2); position:relative; }
+  .vol-fill{ position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:var(--accent); }
+  .vol-thumb{ position:absolute; top:50%; width:26px; height:26px; border-radius:50%; background:#fff; transform:translate(-50%,-50%); }
+
+  /* ===== 2. VOLUME — 4 canaux fixes, mute + moins + plus ===== */
+  .mixer-tab{ justify-content:center; gap:22px; }
+  .mix-row{ flex:1; display:flex; align-items:center; gap:18px; border-bottom:1px solid rgba(255,255,255,0.08); padding:0 4px; }
+  .mix-row:last-child{ border-bottom:none; }
+  .mix-name{ width:110px; font-size:16px; font-weight:800; flex-shrink:0; color:var(--text); }
+  .mix-btn{ width:52px; height:52px; border-radius:var(--radius-sm); background:rgba(255,255,255,0.05); border:none; display:flex; align-items:center; justify-content:center; color:var(--text-secondary); font-size:21px; flex-shrink:0; }
+  .mix-btn.mute.active{ background:rgba(255,122,107,0.14); color:var(--danger); }
+  .mix-center{ flex:1; display:flex; flex-direction:column; align-items:center; gap:10px; padding:0 8px; }
+  .mix-val{ font-size:20px; font-weight:800; color:var(--text-secondary); }
+  .mix-gauge{ width:100%; height:4px; border-radius:2px; background:rgba(255,255,255,0.1); position:relative; }
+  .mix-gauge-fill{ position:absolute; left:0; top:0; bottom:0; border-radius:2px; background:var(--accent); }
+  .mix-gauge-thumb{ position:absolute; top:50%; width:20px; height:20px; border-radius:50%; background:#fff; transform:translate(-50%,-50%); }
+
+  /* ===== 3. REGLAGES — bouton = élément principal, pas de jauge, pas de code couleur imposé ===== */
+  .capsule-grid{ display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:14px; flex:1; }
+  .capsule{ background:rgba(255,255,255,0.04); border-radius:var(--radius-md); display:flex; overflow:hidden; }
+  .capsule-info{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; min-width:0; }
+  .capsule-info .n{ font-size:13px; color:var(--text-tertiary); letter-spacing:0.5px; text-align:center; }
+  .capsule-info .val{ font-size:34px; font-weight:800; color:var(--text); }
+  .capsule-btns{ width:44%; display:flex; flex-direction:column; border-left:1px solid rgba(255,255,255,0.08); }
+  .capsule-btns button{ flex:1; background:transparent; border:none; color:var(--text-secondary); font-size:24px; font-weight:700; }
+  .capsule-btns button.plus{ border-bottom:1px solid rgba(255,255,255,0.08); color:var(--accent); }
+  .capsule-btns button.minus{ color:var(--danger); }
+  .capsule-slot.empty{ background:rgba(255,255,255,0.025); border:1px dashed rgba(255,255,255,0.08); border-radius:var(--radius-md); }
+
+  /* ===== 4. CONTROLES — grille 4x4, style streamdeck ===== */
+  .btnbox-grid{ display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr); gap:12px; flex:1; }
+  .bb-btn{
+    background:var(--surface-2); border:1.5px solid rgba(255,255,255,0.15); border-radius:var(--radius-md);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+  }
+  .bb-slot.empty{ background:rgba(255,255,255,0.025); border:1px dashed rgba(255,255,255,0.08); border-radius:var(--radius-md); }
+  .bb-btn svg{ width:30px; height:30px; color:var(--text-secondary); }
+  .bb-btn .lbl{ font-size:11px; font-weight:800; letter-spacing:0.5px; color:var(--text-secondary); }
+  .bb-btn.view .sub{ font-size:9px; color:var(--text-tertiary); margin-top:-4px; }
+
+  .bb-btn.c-blue{ background:rgba(111,151,255,0.10); border-color:rgba(111,151,255,0.5); box-shadow:0 0 14px rgba(111,151,255,0.14); }
+  .bb-btn.c-blue svg, .bb-btn.c-blue .lbl{ color:var(--accent); }
+  .bb-btn.c-cyan{ background:rgba(34,211,238,0.10); border-color:rgba(34,211,238,0.5); box-shadow:0 0 14px rgba(34,211,238,0.14); }
+  .bb-btn.c-cyan svg, .bb-btn.c-cyan .lbl{ color:#22d3ee; }
+  .bb-btn.c-orange{ background:rgba(255,171,92,0.10); border-color:rgba(255,171,92,0.5); box-shadow:0 0 14px rgba(255,171,92,0.14); }
+  .bb-btn.c-orange svg, .bb-btn.c-orange .lbl{ color:var(--warn); }
+  .bb-btn.c-red{ background:rgba(255,122,107,0.10); border-color:rgba(255,122,107,0.5); box-shadow:0 0 14px rgba(255,122,107,0.14); }
+  .bb-btn.c-red svg, .bb-btn.c-red .lbl{ color:var(--danger); }
+  .bb-btn.c-neutral{ background:rgba(255,255,255,0.06); border-color:rgba(255,255,255,0.25); }
+  .bb-btn.c-neutral svg, .bb-btn.c-neutral .lbl{ color:var(--text); }
+  .bb-btn.echap{ grid-column: span 2; }
+  .bb-btn.echap .lbl{ font-size:15px; }
+  .bb-btn.echap svg{ width:38px; height:38px; }
+</style>
+</head>
+<body>
+
+<div class="label">1 — Page Lecteur</div>
+<div class="widget">
+  <div class="page-head">LECTEUR</div>
+  <div class="tab-body player-tab">
+    <div class="player-cover">♪<span class="source-badge">DEEZER</span></div>
+    <div class="player-meta">
+      <div class="player-title">Midnight City</div>
+      <div class="player-artist">M83 — Chill Vibes</div>
+    </div>
+    <div class="progress-row">
+      <div class="progress-times"><span>1:24</span><span>3:47</span></div>
+      <div class="progress-track"><div class="progress-fill" style="width:38%;"></div><div class="progress-thumb" style="left:38%;"></div></div>
+    </div>
+    <div class="transport">
+      <div class="t-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></div>
+      <div class="t-btn"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2"/></svg></div>
+      <div class="t-btn play"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></div>
+      <div class="t-btn"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2"/></svg></div>
+      <div class="t-btn on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></div>
+    </div>
+    <div class="vol-row">
+      <div class="vol-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></div>
+      <div class="vol-track"><div class="vol-fill" style="width:70%;"></div><div class="vol-thumb" style="left:70%;"></div></div>
+    </div>
+  </div>
+  <div class="page-dots"><div class="d active"></div><div class="d"></div><div class="d"></div><div class="d"></div></div>
+</div>
+
+<div class="label">2 — Page Volume (4 canaux uniquement)</div>
+<div class="widget">
+  <div class="page-head">VOLUME</div>
+  <div class="tab-body mixer-tab">
+    <div class="mix-row"><div class="mix-btn mute"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></div><div class="mix-name">Général</div><div class="mix-btn">−</div><div class="mix-center"><div class="mix-val">80%</div><div class="mix-gauge"><div class="mix-gauge-fill" style="width:80%;"></div><div class="mix-gauge-thumb" style="left:80%;"></div></div></div><div class="mix-btn">+</div></div>
+    <div class="mix-row"><div class="mix-btn mute"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></div><div class="mix-name">Jeu / Simu</div><div class="mix-btn">−</div><div class="mix-center"><div class="mix-val">65%</div><div class="mix-gauge"><div class="mix-gauge-fill" style="width:65%;"></div><div class="mix-gauge-thumb" style="left:65%;"></div></div></div><div class="mix-btn">+</div></div>
+    <div class="mix-row"><div class="mix-btn mute"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></div><div class="mix-name">Musique</div><div class="mix-btn">−</div><div class="mix-center"><div class="mix-val">45%</div><div class="mix-gauge"><div class="mix-gauge-fill" style="width:45%;"></div><div class="mix-gauge-thumb" style="left:45%;"></div></div></div><div class="mix-btn">+</div></div>
+    <div class="mix-row"><div class="mix-btn mute active"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></div><div class="mix-name">Discord</div><div class="mix-btn">−</div><div class="mix-center"><div class="mix-val">0%</div><div class="mix-gauge"><div class="mix-gauge-fill" style="width:0%;"></div><div class="mix-gauge-thumb" style="left:0%;"></div></div></div><div class="mix-btn">+</div></div>
+  </div>
+  <div class="page-dots"><div class="d"></div><div class="d active"></div><div class="d"></div><div class="d"></div></div>
+</div>
+
+<div class="label">3 — Page Réglages (8 réglages, bouton = élément principal)</div>
+<div class="widget">
+  <div class="page-head">RÉGLAGES</div>
+  <div class="tab-body">
+    <div class="capsule-grid">
+      <div class="capsule"><div class="capsule-info"><div class="n">TC</div><div class="val">4</div></div><div class="capsule-btns"><button class="plus">+</button><button class="minus">−</button></div></div>
+      <div class="capsule"><div class="capsule-info"><div class="n">TC-CUT</div><div class="val">2</div></div><div class="capsule-btns"><button class="plus">+</button><button class="minus">−</button></div></div>
+      <div class="capsule"><div class="capsule-info"><div class="n">TC-SLIP</div><div class="val">6</div></div><div class="capsule-btns"><button class="plus">+</button><button class="minus">−</button></div></div>
+      <div class="capsule"><div class="capsule-info"><div class="n">ARB AV</div><div class="val">3</div></div><div class="capsule-btns"><button class="plus">+</button><button class="minus">−</button></div></div>
+      <div class="capsule"><div class="capsule-info"><div class="n">ARB AR</div><div class="val">4</div></div><div class="capsule-btns"><button class="plus">+</button><button class="minus">−</button></div></div>
+      <div class="capsule"><div class="capsule-info"><div class="n">ABS</div><div class="val">5</div></div><div class="capsule-btns"><button class="plus">+</button><button class="minus">−</button></div></div>
+      <div class="capsule"><div class="capsule-info"><div class="n">BB</div><div class="val">54</div></div><div class="capsule-btns"><button class="plus">+</button><button class="minus">−</button></div></div>
+      <div class="capsule"><div class="capsule-info"><div class="n">BB-MIG</div><div class="val">0.2</div></div><div class="capsule-btns"><button class="plus">+</button><button class="minus">−</button></div></div>
+      <div class="capsule-slot empty"></div>
+    </div>
+  </div>
+  <div class="page-dots"><div class="d"></div><div class="d"></div><div class="d active"></div><div class="d"></div></div>
+</div>
+
+<div class="label">4 — Page Contrôles (grille 4x4, regroupée par logique)</div>
+<div class="widget">
+  <div class="page-head">CONTRÔLES</div>
+  <div class="tab-body">
+    <div class="btnbox-grid">
+      <div class="bb-btn c-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12C3 7 6.5 4 10.5 4c2.2 0 2.2 3.2 0 8s-2.2 8 0 8C6.5 20 3 17 3 12z"/><path d="M15 6.5h6M15 9.8h6M15 13h6M15 16.2h6"/></svg><div class="lbl">LIGHTS</div></div>
+      <div class="bb-btn c-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15l5-11 5 11M6.5 9h5"/></svg><div class="lbl">FLASH</div></div>
+      <div class="bb-btn c-cyan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11Q12 2 20 11"/><path d="M4 11L11 20"/><path d="M20 11L13 20"/><path d="M8 6L12 20"/></svg><div class="lbl">WIPERS</div></div>
+      <div class="bb-slot empty"></div>
+
+      <div class="bb-btn c-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4"/></svg><div class="lbl">IGNITION</div></div>
+      <div class="bb-btn c-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v4M8 7l2.5 2.5M16 7l-2.5 2.5"/><circle cx="12" cy="14" r="6"/></svg><div class="lbl">STARTER</div></div>
+      <div class="bb-btn c-orange"><div class="lbl" style="font-size:15px;">PIT</div><div class="lbl">LIMIT</div></div>
+      <div class="bb-slot empty"></div>
+
+      <div class="bb-btn c-neutral view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg><div class="lbl">VIEW</div><div class="sub">Cockpit</div></div>
+      <div class="bb-slot empty"></div>
+      <div class="bb-slot empty"></div>
+      <div class="bb-slot empty"></div>
+
+      <div class="bb-btn c-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg><div class="lbl">ENTRÉE</div></div>
+      <div class="bb-btn c-neutral echap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><div class="lbl">ÉCHAP</div></div>
+      <div class="bb-btn c-red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg><div class="lbl">EXIT</div></div>
+    </div>
+  </div>
+  <div class="page-dots"><div class="d"></div><div class="d"></div><div class="d"></div><div class="d active"></div></div>
+</div>
+
+</body>
+</html>

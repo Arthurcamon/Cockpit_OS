@@ -40,7 +40,8 @@ var UI = {
       titleId: 'sim-media-title', artistId: 'sim-media-artist',
       coverImgId: 'sim-media-cover', coverPlaceholderId: 'sim-media-cover-placeholder',
       playIconId: 'sim-media-play-icon',
-      progress: { fillId: 'sim-media-progress', posId: 'sim-media-pos', durId: 'sim-media-dur' },
+      shuffleId: 'sim-media-shuffle', repeatId: 'sim-media-repeat', repeatIconId: 'sim-media-repeat-icon',
+      progress: { fillId: 'sim-media-progress', thumbId: 'sim-media-progress-thumb', posId: 'sim-media-pos', durId: 'sim-media-dur' },
     },
     mini: {
       titleId: 'mini-title', artistId: 'mini-artist',

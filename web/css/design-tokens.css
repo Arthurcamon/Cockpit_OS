@@ -15,6 +15,12 @@
    =================================================================== */
 
 :root{
+  /* L'UI est sombre par conception : on le déclare (avec la méta color-scheme
+     de index.html) pour que le « mode sombre forcé » de certains navigateurs
+     Android ne réécrive pas les couleurs (fonds clairs inversés, blanc
+     translucide assombri jusqu'à disparaître). */
+  color-scheme: dark;
+
   /* fond */
   /* Alignée sur --rc-surface-0 (maquette finale Raccourcis, point 1,
      2026-09-04) — demande explicite d'une teinte de fond uniforme partout,

@@ -3,6 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- L'UI est SOMBRE par conception. Sans cette déclaration, le « mode sombre
+       forcé » de certains navigateurs Android (Chrome « Assombrir les sites »,
+       Samsung Internet en mode sombre) réécrit les couleurs : fonds clairs
+       inversés (carte vitesse, poignées de jauge) et fonds blanc translucide
+       (rgba(255,255,255,.05)) assombris jusqu'à disparaître. `dark` = « cette
+       page est déjà sombre, n'y touche pas ». -->
+  <meta name="color-scheme" content="dark" />
   <meta name="description" content="Cockpit OS — Interface multimédia tactile" />
   <title>Cockpit OS</title>
   <link rel="stylesheet" href="/css/design-tokens.css?v=__APP_VERSION__" />

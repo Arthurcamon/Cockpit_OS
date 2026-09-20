@@ -1,0 +1,218 @@
+COCKPIT OS — ONGLET ENDURANCE (SimHub Racing Dashboard)
+Inventaire des widgets, proportions, fonctionnalités et données
+Source : web/tabs/endurance.html + web/css/endurance.css (2026-09-17)
+
+===========================================================================
+STRUCTURE GÉNÉRALE DE LA GRILLE
+===========================================================================
+
+div.sim-dashboard-container — CSS Grid, fond noir pur (#000000),
+padding 12px/14px, gap 12px entre widgets.
+
+                Col 1 (37fr)         Col 2 (18fr)              Col 3 (37fr)
+Row 1 (90px)    Zone 1               Zone 3                    Zone 4
+                Statuts véhicule     Panneau central           Infos session
+                                     (span 2 lignes)
+Row 2 (1fr)     Zone 2               (suite Zone 3)            Zone 5
+                MFD gauche                                     MFD droite
+Row 3 (90px)    Zone 6               Zone 7 (span col 2+3)     (suite Zone 7)
+                Batterie / SoC       Réglages électronique
+
+Tous les widgets : bordure blanche 2px, coins arrondis 16px, fond noir,
+sans ombre — SAUF le panneau central (Zone 3) : bordure blanche à 16%
+d'opacité, fond en dégradé (#10121a -> #07080d), coins 20px, ombre portée.
+
+===========================================================================
+ZONE 1 — widget-car-status (haut-gauche, 37% x 90px)
+===========================================================================
+Rangée de 5 indicateurs (icône SVG ou texte), chacun togglable :
+
+  - Lights   : phares-> data.headlightsOn
+  - Wipers   : essuie-glaces, badge numérique affichant le mode (1,2,auto) -> data.wipersMode
+  - PIT      : limiteur de vitesse pit-lane (texte "PIT") -> data.pitLimiterOn
+  - Engine   : moteur -> data.engineRunning
+  - DRS      : disponible / actif  -> data.drsAvailable / data.drsEnabled
+
+===========================================================================
+ZONE 2 — widget-mfd-gauche (gauche, 37% x hauteur flexible)
+===========================================================================
+Panneau à 4 onglets internes : Lecteur / Volume / Réglages / Contrôles.
+
+--- Onglet "Lecteur" ---
+Lecteur média complet (partage l'objet Media utilisé ailleurs dans
+l'app — Deezer) :
+  - Pochette (image ou placeholder SVG)
+  - Nom de l'app source (badge, ex. "Deezer")
+  - Titre / artiste de la piste
+  - Barre de progression cliquable (seek) + timestamps position/durée
+  - 5 boutons : aléatoire, précédent, lecture/pause, suivant, répéter
+  - Slider volume générale
+
+--- Onglet "Volume" ---
+Mixeur audio à 4 canaux, chacun avec bouton mute + slider + valeur % :
+  - Général (master)
+  - Jeu / Simu
+  - Musique
+  - Discord (vocal)
+  (+ conteneur dynamique "audio-apps-list" pour apps détectées en WebSocket)
+
+--- Onglet "Réglages" ---
+Grille de 8 "capsules" +/- (réglages électroniques modifiables,
+maintien enfoncé = incrémentation continue) :
+  Ligne 1 : TC, TC CUT, TC SLIP, ARB AV (avant)
+  Ligne 2 : ABS, BB BIAS, BB MIGR, ARB AR (arrière)
+
+--- Onglet "Contrôles" ---
+Grille 3x3 type "button box" :
+  Ligne 1 : LIGHTS, FLASH, IGNITION
+  Ligne 2 : STARTER, WIPERS, PIT LIMIT
+  Ligne 3 : VIEW (cycle caméra, affiche la vue courante), ÉCHAP, EXIT
+
+===========================================================================
+ZONE 3 — widget-central (centre, 18% x pleine hauteur, span 2 lignes)
+===========================================================================
+De haut en bas :
+
+  1. Delta pill : écart au meilleur tour, pastille verte/rouge
+                    -> session.deltaToSessionBest
+  2. 3 badges secteurs (S1/S2/S3) :
+                    violet = record piste, vert = record session,
+                    jaune = normal. Reset à gris au changement de tour.
+                    -> session.sectorXSeconds vs sectorXBestSeconds /
+                       sectorXSessionBestSeconds
+  3. Rapport engagé géant (lettre/chiffre) -> data.gear
+     + RPM affiché en dessous             -> data.rpm
+  4. Double barre pédales horizontales (frein + accélérateur), sans label
+                    -> data.brake / data.throttle
+  5. Vitesse géante, sans unité affichée   -> data.speedKmh
+  6. Températures piste / air (icône + valeur)
+                    -> session.trackTemp / session.airTemp
+
+===========================================================================
+ZONE 4 — widget-session-status (haut-droite, 37% x 90px)
+===========================================================================
+4 cellules côte à côte :
+  - RACE  : temps de session restant (format HH:MM:SS) -> session.timeLeftSeconds
+  - POS   : position en course (2 chiffres)             -> session.position
+  - LAP   : numéro de tour (2 chiffres)                 -> session.lap
+  - TIME  : heure in-game (horloge)                     -> session.timeOfDay
+
+===========================================================================
+ZONE 5 — widget-mfd-droite (droite, 37% x hauteur flexible)
+===========================================================================
+Panneau à 4 onglets internes : Pneus / Carburant / Classement / Résumé.
+
+--- Onglet "Pneus" ---
+Grille en croix des 4 coins (FL / FR / RL / RR), chaque quadrant affiche :
+  - Composé (H/M/S/W/I) avec couleur codée
+      H = rouge, M = jaune, S = blanc, W = bleu, I = vert
+  - Température intérieure du pneu (°C) -> tires[pos].innerTemp
+      (repli carcassTemp puis temp si mémoire partagée absente)
+  - Bloc visuel pneu + bande frein (couleur selon température)
+  - Température frein (°C)              -> brakes[pos]
+  - Pression (PSI)                      -> tires[pos].psi
+  - Usure (%)                           -> tires[pos].wear
+
+--- Onglet "Carburant" ---
+  - Litres restants + barre de remplissage (avec sous-barre "énergie"
+    bleue superposée)                    -> fuel.liters / fuel.percent
+  - EST TIME  : temps tenable estimé avec le carburant restant
+                (tours estimés x temps au tour)
+  - REFUEL    : litres à ajouter pour finir la session
+                -> fuel.refuelLiters (repli calcul maison)
+  - LAST LAP  : consommation du dernier tour bouclé
+                -> fuel.lastLapConsumption
+  - AVG (5)   : consommation moyenne sur les 5 derniers tours
+                -> fuel.avgConsumptionPerLap
+
+--- Onglet "Classement" ---
+Tableau : POS / N° voiture + logo marque / PILOTE / GAP / INT
+  - Ligne du joueur mise en évidence visuellement (fond distinct)
+  - Alimenté par data.standings[] : position, name, isPlayer, gap
+  - NON BRANCHÉS (affichés en "--", volontairement) : numéro de voiture,
+    logo de marque, colonne INT — données non confirmées disponibles via
+    l'API SimHub/LMU utilisée (nécessiterait TeamLINQ Team Pro)
+
+--- Onglet "Résumé" ---
+  - PREDICTED LAP : tour prédit (calcul secteurs, valeur démo statique
+    actuellement — pas de champ data.* identifié dans renderLiveTelemetry)
+  - LAST LAP      -> session.lastLapTimeSeconds
+  - BEST LAP      -> session.bestLapTimeSeconds
+
+===========================================================================
+ZONE 6 — widget-fuel-info / batterie SoC (bas-gauche, 37% x 90px)
+===========================================================================
+  - État de charge batterie hybride (%) avec barre -> data.hypercarBatteryPercent
+  - REGEN (kW) et DEPLOY (kW), valeur signée depuis
+    electronics.electricBoostPowerKw (positif = deploy, négatif = regen)
+    -> repli sur electronics.engineMap / electronics.regenSetting si la
+       mesure live n'est pas disponible (réglages figés, pas une mesure
+       instantanée)
+  - Effet visuel : pulsation rouge si SoC < 10% (classe .soc-critical),
+    pulsation dorée si SoC > 95% (classe .soc-full)
+
+===========================================================================
+ZONE 7 — widget-car-settings (bas, span colonnes 2+3, 90px)
+===========================================================================
+Récapitulatif électronique en lecture seule, 5 tuiles colorées :
+  - TC / TC CUT / TC SLIP (bleu)        -> electronics.tc / tcCut / tcSlip
+  - ARB AVANT + ARRIÈRE combinés (violet, 2 valeurs côte à côte)
+                                          -> electronics.frontAntiSway / rearAntiSway
+  - ABS (orange)                        -> electronics.abs
+  - BB — répartition freinage (rouge)   -> electronics.brakeBias
+  - BB MIGR (rose)                      -> electronics.brakeMigration
+Miroir en lecture seule des réglages modifiables dans l'onglet "Réglages"
+de la Zone 2 (mêmes valeurs, deux affichages).
+
+===========================================================================
+SOURCE DES DONNÉES
+===========================================================================
+Un seul flux temps réel : WebSocket dédié /ws/telemetry
+(+ repli REST GET /telemetry/latest au chargement).
+Fonction de rendu unique : renderLiveTelemetry(data)
+
+Forme de l'objet `data` reçu :
+  data.speedKmh, data.gear, data.rpm, data.maxRpm,
+  data.rpmShiftLight1, data.rpmShiftLight2,
+  data.throttle, data.brake,
+  data.pitLimiterOn, data.drsAvailable, data.drsEnabled,
+  data.headlightsOn, data.wipersMode, data.engineRunning,
+  data.hypercarBatteryPercent,
+
+  data.electronics = {
+    tc, tcCut, tcSlip, frontAntiSway, rearAntiSway, abs,
+    brakeBias, brakeMigration, electricBoostPowerKw,
+    engineMap, regenSetting
+  },
+
+  data.fuel = {
+    liters, percent, maxCapacity, avgConsumptionPerLap,
+    lastLapConsumption, estimatedLaps, refuelLiters
+  },
+
+  data.session = {
+    timeLeftSeconds, position, lap, timeOfDay, currentSectorIndex,
+    sector1Seconds, sector2Seconds, sector3Seconds,
+    sector1BestSeconds, sector2BestSeconds, sector3BestSeconds,
+    sector1SessionBestSeconds, sector2SessionBestSeconds, sector3SessionBestSeconds,
+    deltaToSessionBest, trackTemp, airTemp,
+    lastLapTimeSeconds, bestLapTimeSeconds
+  },
+
+  data.tires = {
+    fl: { innerTemp, carcassTemp, temp, wear, psi, compound },
+    fr: { ... }, rl: { ... }, rr: { ... }
+  },
+
+  data.brakes = { fl, fr, rl, rr }  // températures frein, objet séparé des pneus
+
+  data.standings = [
+    { position, name, isPlayer, gap, vehicleNumber }, ...
+  ]
+
+===========================================================================
+NOTE
+===========================================================================
+Tout le HTML contient aussi des valeurs statiques de démo (visibles avant
+toute connexion WebSocket réelle) — non listées ici en détail, disponibles
+sur demande si utile pour le travail de refonte.

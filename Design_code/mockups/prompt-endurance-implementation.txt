@@ -1,0 +1,264 @@
+Contexte :
+Je veux que tu reconstruises entièrement l'onglet Endurance
+(web/tabs/endurance.html + web/css/endurance.css) pour qu'il corresponde
+exactement aux maquettes de référence ci-dessous. C'est une refonte
+complète du visuel — la structure fonctionnelle et les données restent
+celles déjà documentées dans le projet (voir endurance.txt / la forme de
+l'objet `data` reçu via /ws/telemetry), mais l'apparence doit suivre les
+maquettes à la lettre, pas l'implémentation actuelle.
+
+RÉFÉRENCES VISUELLES (à lire dans cet ordre avant de commencer) :
+1. design/mockups/endurance-regles-design.html — le dashboard complet,
+   avec Zone 2 affichée sur sa page "Réglages" et Zone 5 sur sa page
+   "Pneus". C'est la référence principale pour la structure générale, la
+   grille, et les 7 zones.
+2. design/mockups/zone2-mfd-gauche-v3.html — les 4 pages de la Zone 2
+   (Lecteur / Volume / Réglages / Contrôles) détaillées individuellement.
+   Le CSS de ces 4 pages est déjà fusionné dans le fichier de référence
+   n°1, mais seule la page Réglages y est instanciée en HTML — utilise ce
+   fichier n°2 pour le HTML exact des 3 autres pages.
+3. design/mockups/zone5-mfd-droite.html — les 4 pages de la Zone 5
+   (Pneus / Carburant / Classement / Résumé) détaillées individuellement,
+   même logique que le n°2.
+
+NE PAS utiliser d'autres versions/itérations précédentes de ces maquettes
+si tu en trouves dans l'historique du projet — seules ces 3 références
+font foi, elles intègrent toutes les corrections successives.
+
+
+1. STRUCTURE GÉNÉRALE
+
+Canvas de travail : 1920×1200 (résolution native de la Samsung Galaxy
+Tab A8, aucune mise à l'échelle supplémentaire nécessaire).
+
+Grille CSS :
+- `grid-template-columns: 37fr 18fr 37fr`
+- `grid-template-rows: 142px 1fr 142px`
+- `gap: 14px`, `padding: 14px` sur le conteneur
+
+7 zones, position inchangée par rapport à la structure existante :
+Zone 1 (statut voiture, haut-gauche) / Zone 2 (MFD gauche) / Zone 3
+(central, span 2 lignes) / Zone 4 (session, haut-droite) / Zone 5 (MFD
+droite) / Zone 6 (batterie, bas-gauche) / Zone 7 (récap électronique,
+bas, span colonnes 2+3).
+
+Tokens de couleur (voir `:root` du fichier n°1 pour les valeurs exactes
+— vérifie si `--bg`, `--surface-1/2`, `--accent`, `--accent-2`, `--ok`,
+`--warn`, `--danger` existent déjà dans design-tokens.css du reste de
+l'app ; si oui, réutilise ces variables plutôt que d'en créer des
+nouvelles redondantes).
+
+Typographie : Roboto, graisses 700/800/900 selon les éléments (voir
+fichier n°1). Vérifie si Roboto est déjà chargé ailleurs dans le projet
+avant d'ajouter un import Google Fonts en double.
+
+Applique `font-variant-numeric: tabular-nums` globalement sur l'onglet
+Endurance pour un alignement stable de tous les chiffres (temps, écarts,
+valeurs numériques).
+
+Icônes : tout en SVG, sauf **PIT** et **DRS** (Zone 1) qui restent du
+texte brut par choix explicite — ne les convertis pas en pictogrammes.
+
+
+2. ZONE 1 — Statut voiture
+
+5 boutons (Phares, Essuie-glaces, PIT, Moteur, DRS), `flex:1` chacun,
+remplissant toute la largeur/hauteur du widget.
+
+États :
+- Inactif : fond quasi transparent, bordure fine blanche à 12%
+  d'opacité, icône/texte gris.
+- Actif : fond teinté à la couleur de la fonction (~12% d'opacité),
+  bordure semi-transparente (~55%) de la même couleur, glow doux, icône/
+  texte en couleur pleine.
+
+Couleurs par fonction : Phares = bleu (`--accent`), Essuie-glaces =
+turquoise/cyan (`#22d3ee`, PAS `--accent`), PIT = orange (`--warn`),
+Moteur = rouge (`--danger`), DRS = vert (`--ok`).
+
+Badge numérique sur Essuie-glaces (mode de vitesse) -> `data.wipersMode`.
+
+
+3. ZONE 2 — MFD gauche (4 pages, pagination au lieu d'onglets)
+
+Remplace tout système d'onglets par une pagination façon Steam (déjà
+utilisée ailleurs dans l'app) : libellé de page centré en haut + points
+de pagination en bas (point actif = pilule allongée en `--accent`).
+
+**Page Lecteur** : pochette carrée fixe (320×320px, PAS de
+`width:100%` + `aspect-ratio` + `max-height` combinés — ce pattern casse
+le carré, utilise des dimensions fixes), fond `--bg` uni (pas de dégradé
+immersif). Partage l'objet Media utilisé ailleurs dans l'app (Deezer).
+Boutons de transport en SVG avec zone de tap réelle ≥44×44px. État actif
+visible sur Aléatoire/Répétition (couleur `--accent` quand activé).
+
+**Page Volume** : exactement 4 canaux (Général / Jeu-Simu / Musique /
+Discord), pas de liste dynamique d'apps détectées sur cette page. Chaque
+ligne : bouton Mute (carré, à GAUCHE du nom du canal) → nom → bouton − →
+valeur+jauge (jauge fine avec poignée, utilisable au doigt) → bouton +.
+Boutons carrés ~58px.
+
+**Page Réglages** : 8 réglages (TC, TC-CUT, TC-SLIP, ARB AV, ARB AR, ABS,
+BB, BB-MIG) en grille **3×3** (pas 4×2 — la 9e case reste vide, même
+traitement visuel discret que les cases vides de la page Contrôles).
+Chaque capsule : style neutre plat (PAS de code couleur par groupe ici,
+contrairement à la Zone 7 qui elle le garde), divisée en 2 — label+valeur
+à gauche, boutons +/− empilés à droite occupant ~44% de la largeur (le
+bouton est l'élément dominant de la capsule, pas la valeur). Pas de barre
+de niveau/jauge sur cette page.
+
+**Page Contrôles** : grille **4×4** façon Stream Deck, cases vides
+légèrement visibles (fond ~2,5% blanc, bordure pointillée ~8%) plutôt
+qu'invisibles. Disposition et couleurs exactes :
+- Ligne 1 : LIGHTS (bleu), FLASH (bleu), WIPERS (cyan), vide
+- Ligne 2 : IGNITION (rouge), STARTER (rouge), PIT LIMIT (orange), vide
+- Ligne 3 : VIEW (neutre, affiche la vue caméra courante en sous-texte),
+  vide, vide, vide
+- Ligne 4 : ENTRÉE (neutre), ÉCHAP (span 2 colonnes, neutre — c'est le
+  bouton le plus important de cette page), EXIT (rouge)
+
+
+4. ZONE 3 — Widget central (PAS de bordure extérieure)
+
+Dominant visuellement (le seul widget en `--surface-1`, tous les autres
+sont en `--bg`).
+
+De haut en bas :
+- Delta pill : vert si négatif (plus rapide) / rouge si positif -> 
+  `session.deltaToSessionBest`
+- 3 badges secteurs : style "carte légèrement éclairée" — fond teinté
+  ~12%, bordure semi-transparente ~55%, glow doux (PAS un simple contour
+  plein sur fond noir). Violet = record piste, vert = record session,
+  orange = normal, gris neutre = reset au changement de tour ->
+  `session.sectorXSeconds` vs les références piste/session
+- Rapport engagé géant (poids 900, PAS un poids fin) -> `data.gear`, avec
+  le RPM affiché juste en dessous en plus petit, sans label, juste le
+  chiffre -> `data.rpm`. Pas de barre de couleur RPM.
+- Pédales : barres fines en pilule (hauteur ~12px), frein en rouge,
+  accélérateur en vert -> `data.brake` / `data.throttle`. Pas de label
+  sur ces barres.
+- Vitesse géante, sans unité affichée -> `data.speedKmh`. Couleurs
+  INVERSÉES par rapport au rapport engagé : fond blanc, texte noir
+  (`--bg`) — pendant que le rapport engagé reste fond sombre/texte clair.
+- Températures séparées en 2 cartes côte à côte : Air à GAUCHE, Piste à
+  DROITE (pas empilées), chacune avec une icône SVG thermomètre ->
+  `session.airTemp` / `session.trackTemp`.
+
+
+5. ZONE 4 — Session
+
+RACE / POS / LAP / TIME en 4 cellules -> `session.timeLeftSeconds`,
+`session.position`, `session.lap`, `session.timeOfDay`.
+
+Badge de connexion télémétrie en overlay (position absolute, coin
+supérieur droit du widget) : point + texte "LIVE" en vert quand la
+connexion WebSocket est active, point clignotant + texte en rouge quand
+elle est perdue. Vérifie comment l'état de connexion est actuellement
+exposé côté frontend (probablement déjà suivi pour la reconnexion
+WebSocket existante) pour brancher ce badge sur la vraie donnée plutôt
+que de la simuler.
+
+
+6. ZONE 5 — MFD droite (4 pages, même pagination que Zone 2)
+
+**Page Pneus** : UNE seule carte unifiée avec séparateurs internes fins
+(PAS 4 mini-cartes séparées avec des gaps). Cross layout FL/FR/RL/RR.
+Miroir HORIZONTAL uniquement (badge composé et icône pneu toujours à
+l'extérieur de la croix, valeurs vers le centre) — PAS de miroir
+vertical : les 4 cases lisent dans le MÊME ordre haut→bas (température
+pneu → température frein → pression → usure). Badge composé avec les 5
+couleurs de la convention motorsport (H=rouge, M=orange, S=blanc,
+W=bleu, I=vert) -> `tires[pos].compound`. Éléments largement dimensionnés
+pour combler l'espace disponible (voir tailles exactes dans le fichier
+n°3).
+
+**Page Carburant** : icône pompe à essence SVG + litres en grand ->
+`fuel.liters`. Jauge fine avec code de sévérité (bleu normal / orange bas
+/ rouge critique) — les seuils exacts (%) ne sont pas définis, propose
+des valeurs raisonnables (ex. <30% orange, <15% rouge) et signale-les moi
+pour validation plutôt que de les figer silencieusement. 4 stats
+secondaires en liste plate (pas de cartes) : temps tenable, à ravitailler,
+dernier tour, moyenne (5) -> `fuel.estimatedLaps`, `fuel.refuelLiters`,
+`fuel.lastLapConsumption`, `fuel.avgConsumptionPerLap`.
+
+**Page Classement** : ligne d'en-tête POS/PILOTE/GAP/INT. **Fenêtrage
+autour du joueur** (2 pilotes devant + le joueur + 2 derrière, PAS
+toujours le Top 5 absolu) — filtre `data.standings[]` autour de l'entrée
+`isPlayer:true`. Indicateur de taille du peloton dans l'en-tête de page
+("P{position}/{total}", le total = longueur du tableau standings). Icône
+SVG "meilleur tour" à côté du nom du pilote qui détient le meilleur tour
+de la session — vérifie si cette donnée existe déjà dans
+`data.standings[]` ou ailleurs ; si non disponible actuellement,
+signale-le plutôt que d'inventer.
+
+**Page Résumé** : PAS de "tour prédit" (retiré). Dernier Tour + Meilleur
+Tour en 2 cartes plates -> `session.lastLapTimeSeconds` /
+`session.bestLapTimeSeconds`. Plus 3 nouvelles stats en liste : Tour
+moyen, Arrêts effectués, Position gagnée/perdue depuis le départ (avec
+icône flèche + couleur verte/rouge selon le sens). Ces 3 métriques ne
+sont probablement pas encore calculées côté backend — vérifie et
+signale-moi ce qui manque plutôt que d'inventer des valeurs.
+
+
+7. ZONE 6 — Batterie
+
+Style minimaliste aligné sur la Zone 2 (fonds plats, séparateurs fins,
+pas de cartes à bordure épaisse). Jauge SoC = 70% de la largeur du
+widget, pourcentage en blanc et grand -> `data.hypercarBatteryPercent`.
+REGEN (vert) et DEPLOY (violet `--accent-2`, PAS rouge) empilés
+verticalement avec une séparation fine entre les deux ->
+`electronics.electricBoostPowerKw` (signe positif/négatif).
+
+⚠️ Point non tranché, à me signaler avant d'implémenter une logique
+définitive : ce widget devrait normalement être masqué/remplacé pour un
+véhicule thermique (sans hybridation) — ce point est volontairement
+laissé de côté pour l'instant, affiche-le tel quel (toujours visible)
+mais note-le comme TODO dans le code plutôt que de trancher toi-même.
+
+
+8. ZONE 7 — Récap électronique (garde son propre code couleur)
+
+Contrairement à la Zone 2, cette zone GARDE le code couleur complet par
+groupe (style "carte légèrement éclairée", même logique que les
+secteurs/indicateurs Zone 1/3) — c'est un choix assumé, les deux widgets
+affichent la même donnée avec deux traitements visuels différents.
+
+7 tuiles individuelles : TC, TC-CUT, TC-SLIP, ABS, BB, BB-MIG, et UNE
+tuile combinée ARB AV/AR (avec une séparation fine entre les 2 valeurs).
+La tuile ARB fait 50% plus large que les autres (`flex:1.5` contre
+`flex:0.917` pour les 6 autres, calcul pour que le total reste équivalent
+à 7 unités de largeur comme avant ce changement).
+
+Couleurs : TC/TC-CUT/TC-SLIP = bleu, ARB = orange, ABS = vert, BB/BB-MIG
+= rouge -> `electronics.tc/tcCut/tcSlip/frontAntiSway/rearAntiSway/abs/
+brakeBias/brakeMigration`.
+
+
+MÉTHODE DE TRAVAIL
+
+Avant de commencer, relis endurance.txt (ou son équivalent à jour dans le
+projet) pour la forme exacte de l'objet `data` et le mécanisme de rendu
+(`renderLiveTelemetry`), afin de brancher chaque élément sur la vraie
+donnée plutôt que d'improviser des noms de champs.
+
+Procède dans cet ordre, avec validation après chaque étape :
+1. Grille générale + tokens de couleur/typographie (structure statique,
+   sans données)
+2. Zone 1 (statut voiture)
+3. Zone 3 (widget central) — pas de bordure, vérifie ce point en premier
+   sur ce widget spécifiquement
+4. Zone 4 (session + badge de connexion)
+5. Zone 2 (les 4 pages + pagination)
+6. Zone 5 (les 4 pages + pagination)
+7. Zone 6 (batterie) — signale le point TODO du véhicule thermique avant
+   de considérer cette étape terminée
+8. Zone 7 (récap électronique)
+9. Branchement complet sur les données réelles (`data.*`), avec la liste
+   des champs manquants clairement signalée si certains n'existent pas
+   encore côté backend (meilleur tour par pilote, tour moyen, arrêts
+   effectués, position gagnée/perdue)
+
+Ne devine aucun nom de champ de données — si un champ mentionné dans ce
+prompt n'existe pas dans l'objet `data` actuel, arrête-toi sur ce point
+précis et demande plutôt que d'inventer une valeur statique déguisée en
+donnée réelle.
