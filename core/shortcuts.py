@@ -86,6 +86,19 @@ def _load_shortcuts_config() -> dict:
         with open(CONFIG_PATH, encoding="utf-8") as f:
             data = json.load(f)
         apps = [_normalize_app_entry(a, i) for i, a in enumerate(data.get("apps", []))]
+        # L'app compagnon (config_writer.py::set_app_order/swap_app_order/
+        # reorder_games) ne réordonne QUE le champ "order" des entrées, jamais
+        # leur position physique dans le tableau JSON (par design — voir les
+        # docstrings de ces fonctions). La tablette (web/js/shortcuts.js)
+        # affiche les apps/jeux dans l'ordre du tableau reçu sans re-trier :
+        # sans ce tri ici, une réorganisation faite dans le compagnon ne se
+        # répercutait jamais côté tablette. Un seul tri global par "order"
+        # suffit même si apps (slots 0-7) et jeux (liste libre) partagent le
+        # même champ avec des espaces de numérotation indépendants : le filtre
+        # par type appliqué ensuite côté client préserve l'ordre relatif au
+        # sein de chaque sous-ensemble, les égalités entre types n'important
+        # pas puisqu'ils sont affichés dans des widgets séparés.
+        apps.sort(key=lambda a: a.get("order", 0))
         macros = [_normalize_macro_entry(m, i) for i, m in enumerate(data.get("macros", []))]
         return {"apps": apps, "macros": macros}
     except (json.JSONDecodeError, OSError) as e:

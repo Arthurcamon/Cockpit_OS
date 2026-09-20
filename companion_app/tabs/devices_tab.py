@@ -31,14 +31,19 @@ def _format_duration(seconds) -> str:
 
 def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
     parent.grid_columnconfigure(0, weight=1)
-    parent.grid_rowconfigure(1, weight=1)
+    parent.grid_rowconfigure(0, weight=1)
 
-    header = ctk.CTkFrame(parent, fg_color="transparent")
-    header.grid(row=0, column=0, sticky="ew", pady=(0, 12))
-    ctk.CTkLabel(header, text="Appareils connectés", font=theme.font(18, "bold"), text_color=theme.TEXT_PRIMARY).pack(side="left")
+    panel = ctk.CTkFrame(parent, fg_color=theme.SURFACE_1, corner_radius=theme.RADIUS_PANEL)
+    panel.grid(row=0, column=0, sticky="nsew")
+    panel.grid_columnconfigure(0, weight=1)
+    panel.grid_rowconfigure(1, weight=1)
 
-    list_frame = ctk.CTkScrollableFrame(parent, fg_color=theme.SURFACE_2, corner_radius=10)
-    list_frame.grid(row=1, column=0, sticky="nsew")
+    header = ctk.CTkFrame(panel, fg_color="transparent")
+    header.grid(row=0, column=0, sticky="ew", padx=20, pady=(18, 12))
+    ctk.CTkLabel(header, text="Appareils connectés", font=theme.font(14, "bold"), text_color=theme.TEXT_SECONDARY).pack(side="left")
+
+    list_frame = ctk.CTkScrollableFrame(panel, fg_color="transparent")
+    list_frame.grid(row=1, column=0, sticky="nsew", padx=20, pady=(0, 20))
 
     def render(devices, error: str = None) -> None:
         for child in list_frame.winfo_children():
@@ -97,8 +102,8 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
 
 
 def _build_row(list_frame: ctk.CTkScrollableFrame, device: dict, do_kick) -> None:
-    row = ctk.CTkFrame(list_frame, fg_color=theme.SURFACE_1, corner_radius=8)
-    row.pack(fill="x", pady=4, padx=6)
+    row = ctk.CTkFrame(list_frame, fg_color=theme.SURFACE_2, corner_radius=theme.RADIUS_CARD)
+    row.pack(fill="x", pady=4, padx=2)
 
     info = ctk.CTkFrame(row, fg_color="transparent")
     info.pack(side="left", fill="both", expand=True, padx=(14, 10), pady=10)
@@ -109,7 +114,7 @@ def _build_row(list_frame: ctk.CTkScrollableFrame, device: dict, do_kick) -> Non
     ).pack(anchor="w")
 
     ctk.CTkButton(
-        row, text="Déconnecter", fg_color=theme.DANGER, hover_color=theme.DANGER_HOVER, text_color=theme.TEXT_PRIMARY,
-        font=theme.font(12, "bold"), width=110,
+        row, text="Déconnecter", fg_color=theme.DANGER_SOFT, hover_color=theme.DANGER_SOFT_HOVER, text_color=theme.DANGER,
+        border_width=1, border_color=theme.DANGER_BORDER, font=theme.font(12, "bold"), width=110,
         command=lambda: do_kick(device.get("id"), device.get("ip", "?")),
     ).pack(side="right", padx=12)

@@ -1,0 +1,101 @@
+{
+  "profile_name": "Test_LGM",
+  "saved_at": "2026-09-16T14:44:02",
+  "config": {
+    "_comment": "Édite ce fichier pour ajouter/retirer des apps/jeux/macros, sans toucher au code (ou via l'app compagnon CustomTkinter, qui écrit dans ce même fichier). `command` est une commande shell Windows exécutée telle quelle (null = pas encore configuré, l'app apparaît mais son lancement renverra une erreur explicite). `process_names` liste le(s) nom(s) d'exécutable (ex: 'Discord.exe') utilisés pour détecter si l'app tourne déjà et mettre sa fenêtre au premier plan au lieu d'en relancer une instance — laisse [] si tu ne connais pas le nom exact, ça retombera simplement sur un lancement à chaque fois. Redémarre le serveur après modification manuelle. `type` : 'app' (Apps rapides) ou 'game' (grille Jeux) — absent = traité comme 'app'. `icon_path` : icône carrée extraite d'un .exe/.lnk (optionnel, repli sur `icon_class` si absent). `cover_path` (jeux uniquement) : jaquette portrait récupérée automatiquement par le serveur via l'API Steam — ne pas éditer à la main, null tant qu'aucune correspondance n'est trouvée. `order` : position d'affichage. `macros` : séquences d'actions ('launch_app' référence un id ci-dessus, ou 'wait' en secondes). Les jeux Steam ne sont plus auto-détectés depuis le menu Démarrer — toute entrée 'game' doit être ajoutée ici (ou via l'app compagnon).",
+    "apps": [
+      {
+        "id": "histolabo",
+        "name": "HistoLabo",
+        "type": "app",
+        "icon_class": "icon-app",
+        "icon_path": "/assets/shortcut_icons/histolabo.png",
+        "category": "Personnalisé",
+        "command": "\"C:\\Program Files\\HistoLabo\\HistoLabo.exe\"",
+        "process_names": [
+          "HistoLabo.exe"
+        ],
+        "order": 1
+      },
+      {
+        "id": "canoe_12_0",
+        "name": "CANoe 12.0",
+        "type": "app",
+        "icon_class": "icon-app",
+        "icon_path": "/assets/shortcut_icons/canoe_12_0.png",
+        "category": "Personnalisé",
+        "command": "\"C:\\Program Files\\Vector CANoe 12.0__2\\Exec64\\CANoe64.exe\"",
+        "process_names": [
+          "CANoe64.exe"
+        ],
+        "order": 0
+      },
+      {
+        "id": "visual_studio_code",
+        "name": "Visual Studio Code",
+        "type": "app",
+        "icon_class": "icon-app",
+        "icon_path": "/assets/shortcut_icons/visual_studio_code.png",
+        "category": "Personnalisé",
+        "command": "\"C:\\Program Files\\Microsoft VS Code\\Code.exe\"",
+        "process_names": [
+          "Code.exe"
+        ],
+        "order": 4
+      },
+      {
+        "id": "firefox",
+        "name": "Firefox",
+        "type": "app",
+        "icon_class": "icon-app",
+        "icon_path": "/assets/shortcut_icons/firefox.png",
+        "category": "Personnalisé",
+        "command": "\"C:\\Program Files\\Mozilla Firefox\\firefox.exe\"",
+        "process_names": [
+          "firefox.exe"
+        ],
+        "order": 5
+      },
+      {
+        "id": "outlook",
+        "name": "Outlook",
+        "type": "app",
+        "icon_class": "icon-app",
+        "icon_path": "/assets/shortcut_icons/outlook.png",
+        "category": "Personnalisé",
+        "command": "\"C:\\Program Files (x86)\\Microsoft Office\\root\\Office16\\OUTLOOK.EXE\"",
+        "process_names": [
+          "OUTLOOK.EXE"
+        ],
+        "order": 2
+      },
+      {
+        "id": "interface_sdlin",
+        "name": "Interface SDLIN",
+        "type": "app",
+        "icon_class": "icon-app",
+        "icon_path": "/assets/shortcut_icons/interface_sdlin.png",
+        "category": "Personnalisé",
+        "command": "\"C:\\Program Files (x86)\\Interface SDLIN\\SDLin.exe\"",
+        "process_names": [
+          "SDLin.exe"
+        ],
+        "order": 6
+      },
+      {
+        "id": "spyder_6",
+        "name": "Spyder 6",
+        "type": "app",
+        "icon_class": "icon-app",
+        "icon_path": "/assets/shortcut_icons/spyder_6.png",
+        "category": "Personnalisé",
+        "command": "\"C:\\ProgramData\\spyder-6\\envs\\spyder-runtime\\Scripts\\spyder.exe\" \"%1 \"",
+        "process_names": [
+          "spyder.exe"
+        ],
+        "order": 3
+      }
+    ],
+    "macros": []
+  }
+}

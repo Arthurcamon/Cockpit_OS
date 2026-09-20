@@ -75,7 +75,7 @@ class TrayIcon:
         self.app.after(0, self._toggle_server)
 
     def _on_quit(self, icon=None, item=None) -> None:
-        self.app.after(0, self._handle_quit)
+        self.app.after(0, self.quit_app)
 
     # ── Handlers réels (thread principal Tkinter) ──
 
@@ -95,7 +95,12 @@ class TrayIcon:
         # (ex: start() ignoré silencieusement si déjà en cours).
         self.refresh_menu()
 
-    def _handle_quit(self) -> None:
+    def quit_app(self) -> None:
+        """Ferme réellement l'app (serveur compris, sur confirmation) — appelé
+        depuis le menu du tray ("Quitter") ET depuis la croix ✕ de la fenêtre
+        (app.py, WM_DELETE_WINDOW) : fermer la fenêtre ne doit plus la
+        laisser tourner en arrière-plan dans le tray, les deux chemins
+        déclenchent donc désormais la même fermeture complète."""
         if self.controller.state == "running":
             answer = messagebox.askyesnocancel(
                 "Quitter Cockpit OS Compagnon",

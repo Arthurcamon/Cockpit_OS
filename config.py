@@ -36,6 +36,24 @@ def _load_or_create_auth_token() -> str:
     return new_token
 
 
+def regenerate_auth_token() -> str:
+    """
+    Génère un nouveau jeton, l'écrit dans le fichier local (écrasant
+    l'ancien) et met à jour `settings.AUTH_TOKEN` en mémoire pour ce
+    processus. N'a aucun effet sur un processus serveur déjà démarré tant
+    qu'il n'est pas redémarré : celui-ci a lu `AUTH_TOKEN` une fois au
+    démarrage (voir `Settings.AUTH_TOKEN` ci-dessous) et le garde en
+    mémoire jusqu'à sa prochaine relecture du fichier au prochain lancement.
+    """
+    new_token = secrets.token_urlsafe(24)
+    try:
+        _TOKEN_FILE.write_text(new_token, encoding="utf-8")
+    except OSError:
+        pass  # Répertoire en lecture seule ou autre — nouveau token valide pour cette session uniquement
+    settings.AUTH_TOKEN = new_token
+    return new_token
+
+
 @dataclass
 class Settings:
     # Serveur

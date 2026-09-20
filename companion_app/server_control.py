@@ -25,6 +25,8 @@ import threading
 from pathlib import Path
 from typing import Callable, Optional
 
+import psutil
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MAIN_PY = PROJECT_ROOT / "main.py"
 
@@ -77,6 +79,50 @@ class ServerController:
         self._set_state("running")
         threading.Thread(target=self._read_output, daemon=True).start()
         threading.Thread(target=self._watch_process, args=(self._process,), daemon=True).start()
+
+    def reclaim_external_instance(self) -> bool:
+        """
+        Cherche une instance de main.py déjà en cours d'exécution mais PAS
+        suivie par ce ServerController (typiquement : le sous-processus
+        d'une précédente session du compagnon, orpheline parce que le
+        compagnon a été fermé/tué sans passer par stop() — le process
+        enfant, lui, survit à son parent sur Windows) — et la ferme.
+
+        "Prendre le contrôle" au sens fort (récupérer les logs déjà émis
+        par cette instance + activer les boutons sans la redémarrer) n'est
+        PAS possible : main.py journalise uniquement sur stdout (voir
+        docstring de module), et Windows ne permet pas de brancher a
+        posteriori une lecture sur le flux stdout d'un process qu'on n'a
+        pas soi-même lancé avec stdout=PIPE — ce flux n'existe déjà plus
+        une fois le process démarré sans lui. La seule voie possible est
+        donc : fermer l'instance orpheline, puis (à l'appelant de décider)
+        en relancer une fraîche via start(), qui sera cette fois suivie
+        normalement (logs + boutons actifs).
+
+        Retourne True si une instance orpheline a été trouvée (et fermée).
+        """
+        target = str(MAIN_PY)
+        for proc in psutil.process_iter(["pid", "cmdline"]):
+            try:
+                cmdline = proc.info.get("cmdline") or []
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+            # Comparaison sur le CHEMIN ABSOLU complet de main.py (celui du
+            # serveur, à la racine du projet) — jamais un simple nom de
+            # fichier : companion_app/main.py porte le même nom et ne doit
+            # jamais être confondu avec lui.
+            if not any(target in str(arg) for arg in cmdline):
+                continue
+            self.log_queue.put(f"--- Instance existante du serveur détectée (PID {proc.pid}, non suivie par cette session du compagnon) — fermeture avant reprise en main ---")
+            try:
+                proc.terminate()
+                proc.wait(timeout=5)
+            except psutil.TimeoutExpired:
+                proc.kill()
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+            return True
+        return False
 
     def _read_output(self) -> None:
         proc = self._process

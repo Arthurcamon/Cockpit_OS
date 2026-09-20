@@ -12,7 +12,7 @@ window.ShortcutsController = (function() {
   var isTabActive = false;
   var currentActionModal = null;
 
-  var APPS_PAGE_SIZE = 8;   // grille 4x2
+  var APPS_GRID_SLOTS = 8;  // grille 4x2 fixe, miroir de config_writer.py::APPS_GRID_SLOTS
   var GAMES_PAGE_SIZE = 3;  // 3 vignettes par page, cf. mockup
 
   var appsList = [];
@@ -229,42 +229,60 @@ window.ShortcutsController = (function() {
   function renderApps(apps) {
     appsList = apps || [];
     appsPage = 0;
-    renderAppsPage();
+    renderAppsGrid();
   }
 
-  function renderAppsPage() {
+  function renderAppsGrid() {
     var container = document.getElementById('shortcuts-dock-apps');
     if (!container) return;
 
-    var total = appsList.length;
-
-    if (total === 0) {
+    if (appsList.length === 0) {
       container.innerHTML = '<div class="rc-status-msg">Aucune application configurée</div>';
       renderPager('shortcuts-apps-pager', 0, 0, function() {});
       return;
     }
 
-    var pageCount = Math.max(1, Math.ceil(total / APPS_PAGE_SIZE));
-    appsPage = Math.max(0, Math.min(appsPage, pageCount - 1));
-    var start = appsPage * APPS_PAGE_SIZE;
-    var pageApps = appsList.slice(start, start + APPS_PAGE_SIZE);
+    // Miroir exact de la grille Apps rapides du compagnon (4x2, 8
+    // emplacements fixes — voir companion_app/config_writer.py::
+    // APPS_GRID_SLOTS) : "order" est un numéro d'EMPLACEMENT, pas une
+    // position de liste. Une case sans app assignée dans le compagnon doit
+    // rester vide ici aussi, jamais comblée en décalant les tuiles
+    // suivantes vers la gauche.
+    var slots = new Array(APPS_GRID_SLOTS).fill(null);
+    for (var i = 0; i < appsList.length; i++) {
+      var app = appsList[i];
+      var o = (typeof app.order === 'number') ? app.order : i;
+      if (o >= 0 && o < APPS_GRID_SLOTS && slots[o] === null) {
+        slots[o] = app;
+      } else {
+        // Emplacement invalide/dupliqué (config antérieure à la grille à
+        // emplacements fixes, ou dépassement déjà signalé côté compagnon) :
+        // repli sur le premier emplacement libre plutôt que de perdre
+        // l'app.
+        var free = slots.indexOf(null);
+        if (free !== -1) slots[free] = app;
+      }
+    }
 
     var html = '';
-    for (var i = 0; i < pageApps.length; i++) {
-      var app = pageApps[i];
-      var safeName = (app.name || app.id).replace(/'/g, "\\'");
-      html += '<button class="rc-app-tile" id="shortcuts-app-' + app.id + '" onclick="ShortcutsController.launchApp(\'' + app.id + '\', \'' + safeName + '\')">' +
+    for (var s = 0; s < APPS_GRID_SLOTS; s++) {
+      var slotApp = slots[s];
+      if (!slotApp) {
+        html += '<div class="rc-app-tile rc-app-tile--empty" aria-hidden="true"></div>';
+        continue;
+      }
+      var safeName = (slotApp.name || slotApp.id).replace(/'/g, "\\'");
+      html += '<button class="rc-app-tile" id="shortcuts-app-' + slotApp.id + '" onclick="ShortcutsController.launchApp(\'' + slotApp.id + '\', \'' + safeName + '\')">' +
                 '<span class="rc-app-tile__running-dot"></span>' +
-                '<span class="rc-app-tile__icon">' + appIcon(app) + '</span>' +
-                '<span class="rc-app-tile__name">' + (app.name || app.id) + '</span>' +
+                '<span class="rc-app-tile__icon">' + appIcon(slotApp) + '</span>' +
+                '<span class="rc-app-tile__name">' + (slotApp.name || slotApp.id) + '</span>' +
               '</button>';
     }
     container.innerHTML = html;
 
-    renderPager('shortcuts-apps-pager', pageCount, appsPage, function(page) {
-      appsPage = page;
-      renderAppsPage();
-    });
+    // Grille fixe à emplacement unique — plus de pagination pour les Apps
+    // (toujours masquée, pageCount <= 1).
+    renderPager('shortcuts-apps-pager', 1, 0, function() {});
 
     applyRunningStatus();
   }
@@ -295,10 +313,8 @@ window.ShortcutsController = (function() {
 
   // --- Statut "app déjà lancée" (badge sur la tuile) ---
   function applyRunningStatus() {
-    var start = appsPage * APPS_PAGE_SIZE;
-    var pageApps = appsList.slice(start, start + APPS_PAGE_SIZE);
-    for (var i = 0; i < pageApps.length; i++) {
-      var app = pageApps[i];
+    for (var i = 0; i < appsList.length; i++) {
+      var app = appsList[i];
       var tile = document.getElementById('shortcuts-app-' + app.id);
       if (tile) tile.classList.toggle('is-running', !!appsRunning[app.id]);
     }

@@ -24,15 +24,19 @@ COLOR_RAM = "#6f97ff"
 
 
 def _build_metric_card(parent: ctk.CTkFrame, title: str, color: str) -> dict:
-    card = ctk.CTkFrame(parent, fg_color=theme.SURFACE_2, corner_radius=10)
-    ctk.CTkLabel(card, text=title, font=theme.font(13, "bold"), text_color=theme.TEXT_SECONDARY).pack(anchor="w", padx=16, pady=(14, 4))
+    # Posée directement sur le fond de contenu de l'onglet (BG_APP) — c'est
+    # donc un panneau (SURFACE_1, coins RADIUS_PANEL) dans la hiérarchie
+    # panneau/carte, pas une carte : la barre de progression à l'intérieur
+    # (SURFACE_2) est l'élément imbriqué qui contraste dessus.
+    card = ctk.CTkFrame(parent, fg_color=theme.SURFACE_1, corner_radius=theme.RADIUS_PANEL)
+    ctk.CTkLabel(card, text=title, font=theme.font(13, "bold"), text_color=theme.TEXT_SECONDARY).pack(anchor="w", padx=18, pady=(16, 4))
     value_label = ctk.CTkLabel(card, text="—", font=theme.font(30, "bold"), text_color=theme.TEXT_PRIMARY)
-    value_label.pack(anchor="w", padx=16)
+    value_label.pack(anchor="w", padx=18)
     sub_label = ctk.CTkLabel(card, text="", font=theme.font(12), text_color=theme.TEXT_TERTIARY)
-    sub_label.pack(anchor="w", padx=16, pady=(2, 10))
-    bar = ctk.CTkProgressBar(card, progress_color=color, fg_color=theme.SURFACE_1, height=8, corner_radius=4)
+    sub_label.pack(anchor="w", padx=18, pady=(2, 10))
+    bar = ctk.CTkProgressBar(card, progress_color=color, fg_color=theme.SURFACE_2, height=8, corner_radius=4)
     bar.set(0)
-    bar.pack(fill="x", padx=16, pady=(0, 16))
+    bar.pack(fill="x", padx=18, pady=(0, 18))
     return {"card": card, "value": value_label, "sub": sub_label, "bar": bar}
 
 

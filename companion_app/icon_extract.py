@@ -27,6 +27,7 @@ non plus.
 """
 
 import configparser
+import re
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -173,3 +174,41 @@ def resolve_drop_info(path: str) -> Tuple[str, str, str]:
 
     # .exe (ou tout autre exécutable direct)
     return f'"{p}"', p.stem, p.name
+
+
+_QUOTED_FIRST_TOKEN_RE = re.compile(r'^"([^"]*)"')
+
+
+def path_from_command(command: Optional[str]) -> Optional[Path]:
+    """Extrait le chemin de fichier VÉRIFIABLE SUR DISQUE d'un `command` de
+    shortcuts_config.json (voir les 3 formes produites par
+    resolve_drop_info ci-dessus), ou None si `command` ne désigne pas un
+    chemin vérifiable :
+      - .exe/.lnk : '"<chemin>"' (+ arguments éventuels) -> <chemin>.
+      - .url      : 'start "" "<url>"' -> toujours None, l'URL est un
+        protocole (steam://...), jamais un fichier sur disque.
+    Utilisé par l'indicateur de chemin invalide (étape 10 du plan) — ne
+    JAMAIS afficher d'alerte pour une commande qu'on ne peut pas vérifier
+    (pas de faux positif sur les lancements par protocole)."""
+    if not command:
+        return None
+    cmd = command.strip()
+    if cmd.lower().startswith('start "" "'):
+        return None
+    m = _QUOTED_FIRST_TOKEN_RE.match(cmd)
+    if not m:
+        return None
+    raw = m.group(1)
+    if "://" in raw:
+        return None
+    return Path(raw)
+
+
+def command_path_exists(command: Optional[str]) -> Optional[bool]:
+    """True/False si `command` référence un chemin de fichier vérifiable
+    (voir path_from_command), None si non applicable (ex: .url/protocole)
+    — dans ce cas l'appelant ne doit afficher AUCUNE icône d'alerte."""
+    p = path_from_command(command)
+    if p is None:
+        return None
+    return p.exists()

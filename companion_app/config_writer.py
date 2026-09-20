@@ -40,6 +40,22 @@ def _write_raw(data: dict) -> None:
     os.replace(tmp_path, CONFIG_PATH)
 
 
+def read_full_config() -> dict:
+    """Contenu COMPLET de shortcuts_config.json (apps, macros, et tout
+    autre champ top-level tel que "_comment") — utilisé par
+    config_profiles.py pour enregistrer un snapshot fidèle, contrairement
+    à read_apps()/read_macros() qui n'exposent qu'un sous-ensemble."""
+    return _read_raw()
+
+
+def write_full_config(data: dict) -> None:
+    """Remplace ENTIÈREMENT shortcuts_config.json par `data` — utilisé par
+    config_profiles.py pour charger un profil. Aucune fusion, aucune
+    confirmation ici : l'appelant (UI) doit avoir déjà confirmé l'écrasement
+    avant d'appeler cette fonction."""
+    _write_raw(data)
+
+
 def read_apps() -> list:
     return _read_raw().get("apps", [])
 
@@ -62,13 +78,64 @@ def _unique_id(base_id: str, existing_ids: set) -> str:
     return f"{base_id}_{i}"
 
 
-def add_app(name: str, command: str, type_: str, icon_path: Optional[str], process_names: list) -> dict:
-    """Ajoute une nouvelle entrée "apps" (order = fin de liste). Retourne
-    l'entrée créée (avec son id définitif, utile pour l'affichage
-    immédiat sans relire tout le fichier)."""
+def _is_game(entry: dict) -> bool:
+    return entry.get("type") == "game"
+
+
+def find_duplicate_entries(command: str, process_names: list) -> list:
+    """Entrées existantes (apps ET jeux confondus) qui semblent désigner la
+    MÊME application qu'un ajout en cours — même `command` (comparaison
+    exacte insensible à la casse : les chemins Windows le sont) OU au
+    moins un `process_names` en commun (non vide des deux côtés). Appelé
+    avant l'ajout pour avertir plutôt que de laisser silencieusement deux
+    entrées lancer la même chose (étape 9 du plan)."""
+    command_norm = (command or "").strip().lower()
+    proc_set = {p.lower() for p in (process_names or []) if p}
+    duplicates = []
+    for a in read_apps():
+        existing_command = (a.get("command") or "").strip().lower()
+        existing_procs = {p.lower() for p in (a.get("process_names") or []) if p}
+        if command_norm and existing_command == command_norm:
+            duplicates.append(a)
+            continue
+        if proc_set and (proc_set & existing_procs):
+            duplicates.append(a)
+    return duplicates
+
+
+APPS_GRID_SLOTS = 8  # miroir exact de la grille Apps rapides tablette (4×2)
+
+
+def add_app(name: str, command: str, type_: str, icon_path: Optional[str], process_names: list, order: Optional[int] = None) -> dict:
+    """Ajoute une nouvelle entrée "apps". `order` a un sens différent selon
+    le type — voir APPS_GRID_SLOTS : pour "app", c'est un numéro
+    d'EMPLACEMENT dans la grille fixe 0..7 de la tablette (passé
+    explicitement par l'appelant qui sait sur quelle case vide le fichier a
+    été déposé) ; pour "game", c'est juste une position de fin de liste
+    (liste libre, non plafonnée). Si `order` est omis : premier emplacement
+    0..7 libre pour une app, fin de liste pour un jeu. Retourne l'entrée
+    créée (avec son id définitif)."""
     data = _read_raw()
     apps = data.setdefault("apps", [])
     existing_ids = {a.get("id") for a in apps}
+    same_type = [a for a in apps if _is_game(a) == (type_ == "game")]
+
+    if order is None:
+        if type_ == "game":
+            # max(...) + 1, PAS len(same_type) : les "order" de jeux ne sont
+            # réindexés 0..N-1 que par reorder_games() (glisser ▲▼), jamais
+            # par un ajout ou une suppression — une config où des jeux ont
+            # encore des "order" non contigus (résidu de l'ancien schéma où
+            # apps et jeux partageaient une seule position de liste globale,
+            # avant l'introduction de la grille Apps à emplacements fixes)
+            # ferait sinon collision avec un jeu existant et s'insérerait au
+            # milieu de la liste au lieu d'être ajouté à la fin.
+            existing_orders = [a.get("order") for a in same_type if isinstance(a.get("order"), int)]
+            order = (max(existing_orders) + 1) if existing_orders else 0
+        else:
+            used = {a.get("order") for a in same_type if isinstance(a.get("order"), int)}
+            order = next((i for i in range(APPS_GRID_SLOTS) if i not in used), len(same_type))
+
     entry = {
         "id": _unique_id(_slugify(name), existing_ids),
         "name": name,
@@ -78,7 +145,7 @@ def add_app(name: str, command: str, type_: str, icon_path: Optional[str], proce
         "category": "Personnalisé",
         "command": command,
         "process_names": process_names,
-        "order": len(apps),
+        "order": order,
     }
     if type_ == "game":
         entry["cover_path"] = None
@@ -113,16 +180,112 @@ def remove_app(app_id: str) -> bool:
     return True
 
 
-def reorder_apps(id_order: list) -> None:
-    """Réassigne "order" selon la position de chaque id dans `id_order`."""
+def macros_referencing_app(app_id: str) -> list:
+    """Macros contenant au moins une étape "launch_app" référençant
+    `app_id` — à appeler AVANT une suppression d'app/jeu pour avertir
+    l'utilisateur (voir apps_games_tab.py, étape 8 du plan) plutôt que de
+    laisser silencieusement une étape de macro devenir orpheline."""
+    return [
+        m for m in read_macros()
+        if any(s.get("type") == "launch_app" and s.get("app_id") == app_id for s in m.get("steps", []))
+    ]
+
+
+def strip_macro_references(app_id: str) -> None:
+    """Retire, dans TOUTES les macros, les étapes "launch_app" qui
+    référencent `app_id`. Fonction séparée de remove_app (qui reste une
+    simple suppression d'entrée, sans connaissance des macros) : à
+    appeler explicitement seulement après que l'utilisateur a confirmé
+    vouloir continuer malgré l'avertissement de macros_referencing_app."""
+    data = _read_raw()
+    macros = data.get("macros", [])
+    changed = False
+    for m in macros:
+        steps = m.get("steps", [])
+        new_steps = [s for s in steps if not (s.get("type") == "launch_app" and s.get("app_id") == app_id)]
+        if len(new_steps) != len(steps):
+            m["steps"] = new_steps
+            changed = True
+    if changed:
+        _write_raw(data)
+
+
+def reorder_games(id_order: list) -> None:
+    """Réassigne "order" (0..N-1) uniquement aux entrées "game" listées
+    dans `id_order` — ne touche JAMAIS les entrées "app" (grille à
+    emplacements fixes, gérée séparément via set_app_order/swap_app_order)."""
     data = _read_raw()
     apps = data.get("apps", [])
-    order_map = {app_id: i for i, app_id in enumerate(id_order)}
-    apps.sort(key=lambda a: order_map.get(a.get("id"), len(id_order)))
-    for i, app in enumerate(apps):
-        app["order"] = i
-    data["apps"] = apps
+    order_map = {gid: i for i, gid in enumerate(id_order)}
+    games = [a for a in apps if _is_game(a)]
+    games.sort(key=lambda a: order_map.get(a.get("id"), len(id_order)))
+    for i, g in enumerate(games):
+        g["order"] = i
     _write_raw(data)
+
+
+def set_app_order(app_id: str, order: int) -> bool:
+    """Assigne directement `app_id` à l'emplacement de grille `order`
+    (0..7) — écriture ciblée sur une seule entrée, pas de réindexation des
+    autres (une case vide reste vide tant qu'un fichier n'y est pas
+    explicitement déposé, jamais de compactage automatique)."""
+    return update_app(app_id, order=order)
+
+
+def swap_app_order(app_id_a: str, app_id_b: str) -> bool:
+    """Échange les emplacements de grille de deux entrées "app" (glisser-
+    déposer interne d'une tuile déjà assignée vers une autre case)."""
+    data = _read_raw()
+    apps = data.get("apps", [])
+    a = next((x for x in apps if x.get("id") == app_id_a), None)
+    b = next((x for x in apps if x.get("id") == app_id_b), None)
+    if a is None or b is None:
+        return False
+    a["order"], b["order"] = b.get("order", 0), a.get("order", 0)
+    _write_raw(data)
+    return True
+
+
+def normalize_app_grid_slots() -> None:
+    """Corrige les "order" des entrées "app" qui ne correspondent PAS à un
+    emplacement de grille valide (0..APPS_GRID_SLOTS-1, sans collision
+    avec une autre entrée) — reclasse UNIQUEMENT les entrées en conflit
+    dans le premier emplacement libre restant ; ne touche jamais un
+    "order" déjà valide (préserve les cases vides intentionnelles, pas de
+    compactage). Idempotente : aucune écriture si déjà cohérent. À
+    appeler avant toute lecture de la grille Apps — sert de migration
+    douce pour une config antérieure à l'introduction de la grille à
+    emplacements fixes (l'"order" y était une simple position de liste
+    globale, apps et jeux mélangés)."""
+    data = _read_raw()
+    apps = data.get("apps", [])
+    app_entries = [a for a in apps if not _is_game(a)]
+
+    used = set()
+    needs_slot = []
+    for a in app_entries:
+        o = a.get("order")
+        if isinstance(o, int) and 0 <= o < APPS_GRID_SLOTS and o not in used:
+            used.add(o)
+        else:
+            needs_slot.append(a)
+
+    if not needs_slot:
+        return
+
+    free_slots = [i for i in range(APPS_GRID_SLOTS) if i not in used]
+    changed = False
+    for a, slot in zip(needs_slot, free_slots):
+        a["order"] = slot
+        changed = True
+    # S'il reste des entrées sans emplacement libre (plus de
+    # APPS_GRID_SLOTS apps au total — ne devrait plus arriver une fois la
+    # limite appliquée à l'ajout, mais possible sur une config plus
+    # ancienne) : laissées avec leur "order" invalide, l'appelant (grille)
+    # les traite en overflow plutôt que de perdre l'entrée.
+
+    if changed:
+        _write_raw(data)
 
 
 # ── Macros ("launch_app" / "wait" uniquement — voir core/shortcuts.py::

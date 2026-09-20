@@ -98,6 +98,18 @@
 .rc-app-tile:active { transform: scale(0.96); }
 .rc-app-tile.is-loading { opacity: 0.6; pointer-events: none; }
 
+/* Case sans app assignée dans le compagnon (grille 4x2 à emplacements
+   fixes, voir ShortcutsController.renderAppsGrid) — occupe l'espace de la
+   grille pour préserver les positions des autres tuiles, sans rien
+   afficher ni réagir au toucher (lecture seule côté tablette, pas
+   d'affordance d'ajout comme dans l'éditeur du compagnon). */
+.rc-app-tile--empty {
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+  pointer-events: none;
+}
+
 /* Icône neutre, pas de badge coloré — la distinction entre apps se fait par
    la forme du glyphe, pas par une couleur d'identité (voir maquette de
    référence : dérogation sciemment actée au pattern --tile-*, cf. journal
