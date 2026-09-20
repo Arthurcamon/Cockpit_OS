@@ -44,7 +44,7 @@ UI.updateAudioApps = function(state) {
   var enduranceMasterText = el('vol-val-master');
   if (enduranceMasterSlider && activeEl !== enduranceMasterSlider) {
     enduranceMasterSlider.value = masterVol;
-    enduranceMasterSlider.style.setProperty('background', sliderFillBackground(masterVol), 'important');
+    paintSlider(enduranceMasterSlider, masterVol);
   }
   if (enduranceMasterText) {
     enduranceMasterText.textContent = masterVol + '%';
@@ -74,7 +74,10 @@ UI.updateAudioApps = function(state) {
     var amuted = !!appItem.muted;
     var targetKey = null;
 
-    if (nm.indexOf('deezer') !== -1 || nm.indexOf('spotify') !== -1 || nm === 'musique') targetKey = 'musique';
+    // Le backend (services/windows_audio.py) étiquette chaque appli avec son
+    // canal ; les noms en dur ci-dessous ne servent que de repli (ancien backend).
+    if (appItem.channel) targetKey = appItem.channel;
+    else if (nm.indexOf('deezer') !== -1 || nm.indexOf('spotify') !== -1 || nm === 'musique') targetKey = 'musique';
     else if (nm.indexOf('discord') !== -1 || nm === 'vocal') targetKey = 'vocal';
     else if (nm === 'jeu' || nm === 'simu') targetKey = 'jeu';
 
@@ -88,7 +91,7 @@ UI.updateAudioApps = function(state) {
 
       if (endSlider && activeEl !== endSlider) {
         endSlider.value = avol;
-        endSlider.style.setProperty('background', sliderFillBackground(avol), 'important');
+        paintSlider(endSlider, avol);
       }
       if (endText) endText.textContent = avol + '%';
       if (endMute) endMute.classList.toggle('muted', amuted);

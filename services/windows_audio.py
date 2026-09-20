@@ -45,6 +45,59 @@ else:
     logger.info("Système non-Windows détecté — audio en mode simulation")
 
 
+# ── Canaux du mixeur Endurance (onglet Volume) ─────────────────────────────
+# Le frontend envoie un NOM DE CANAL ("jeu", "musique", "vocal"), pas un nom de
+# process : c'est ici qu'il est traduit en mots-clés de process Windows. Avant,
+# seuls musique et vocal étaient connus pour le MUTE, et aucun pour le VOLUME —
+# donc "jeu" ne correspondait à aucun process et le curseur ne faisait rien.
+# Pour un jeu absent de la liste : ajouter un fragment de son nom de process
+# (visible dans Setup > Applications audio) au canal "jeu".
+_CHANNEL_KEYWORDS = {
+    "musique": ("deezer", "spotify", "music", "musique"),
+    "vocal": ("discord", "teams", "skype", "vocal"),
+    "jeu": (
+        "le mans ultimate", "lmu", "rfactor", "iracing", "assetto", "ac2-win64",
+        "automobilista", "ams2", "raceroom", "game", "jeu", "simu",
+    ),
+}
+_CHANNEL_ALIASES = {"music": "musique", "discord": "vocal", "simu": "jeu"}
+
+
+def _norm_name(name) -> str:
+    """Nom de process sans .exe, minuscules, sans espaces ni ponctuation
+    ("Le Mans Ultimate.exe" -> "lemansultimate")."""
+    return re.sub(r"[^a-z0-9]+", "", str(name or "").lower().replace(".exe", ""))
+
+
+def _targets_for(app_name) -> list:
+    """Mots-clés (normalisés) à chercher parmi les process pour `app_name` :
+    un canal du mixeur -> tous ses mots-clés ; sinon le nom tel quel."""
+    raw = str(app_name or "").lower().replace(".exe", "").strip()
+    channel = raw if raw in _CHANNEL_KEYWORDS else _CHANNEL_ALIASES.get(raw)
+    words = _CHANNEL_KEYWORDS[channel] if channel else ((raw,) if raw else ())
+    return [w for w in (_norm_name(x) for x in words) if w]
+
+
+def _session_matches(process_name, targets) -> bool:
+    proc = _norm_name(process_name)
+    if not proc:
+        return False
+    for t in targets:
+        # Le sens inverse (process contenu dans le mot-clé) exige 4 caractères :
+        # sinon un process au nom très court correspondrait à presque tout.
+        if t in proc or (len(proc) >= 4 and proc in t):
+            return True
+    return False
+
+
+def _channel_of(process_name):
+    """Canal du mixeur auquel appartient un process (ou None)."""
+    for channel, words in _CHANNEL_KEYWORDS.items():
+        if _session_matches(process_name, [w for w in (_norm_name(x) for x in words) if w]):
+            return channel
+    return None
+
+
 def _get_windows_audio_devices():
     if not IS_WINDOWS:
         return None, None
@@ -529,6 +582,7 @@ class WindowsAudioService:
                             "pid": session.Process.pid,
                             "volume": round(vol.GetMasterVolume(), 2),
                             "muted": bool(vol.GetMute()),
+                            "channel": _channel_of(pname_raw),
                         })
                 except Exception:
                     continue
@@ -592,6 +646,7 @@ class WindowsAudioService:
                     except Exception as e:
                         return {"type": "error", "message": str(e)}
 
+                targets = _targets_for(app_name)
                 sessions = AudioUtilities.GetAllSessions()
                 updated = False
                 for session in sessions:
@@ -601,12 +656,7 @@ class WindowsAudioService:
                             pname = session.Process.name().replace(".exe", "") if session.Process.name() else ""
 
                             pid_match = (pid is not None and str(spid) == str(pid))
-                            name_match = False
-                            if app_name:
-                                target = str(app_name).lower().replace(".exe", "").strip()
-                                proc = pname.lower().strip()
-                                if target and (target in proc or proc in target):
-                                    name_match = True
+                            name_match = bool(targets) and _session_matches(pname, targets)
 
                             if pid_match or name_match:
                                 session.SimpleAudioVolume.SetMasterVolume(value, None)
@@ -628,15 +678,7 @@ class WindowsAudioService:
                     self._with_volume_controller(lambda vc: vc.SetMute(new_mute, None))
                     return {"type": "audio.mute.updated", "muted": new_mute}
 
-                target = str(app_name).lower().replace(".exe", "").strip() if app_name else ""
-                if target in ("musique", "music"):
-                    targets = ["deezer", "spotify", "music", "musique"]
-                elif target in ("vocal", "discord"):
-                    targets = ["discord", "teams", "skype", "vocal"]
-                elif target in ("jeu", "simu"):
-                    targets = ["game", "jeu", "simu", "iracing", "assetto", "f1_23", "f1_24", "rfactor"]
-                else:
-                    targets = [target] if target else []
+                targets = _targets_for(app_name)
 
                 sessions = AudioUtilities.GetAllSessions()
                 final_muted = None
@@ -647,12 +689,7 @@ class WindowsAudioService:
                             pname = session.Process.name().replace(".exe", "").lower().strip() if session.Process.name() else ""
 
                             pid_match = (pid is not None and str(spid) == str(pid))
-                            name_match = False
-                            if targets:
-                                for t in targets:
-                                    if t and (t in pname or pname in t):
-                                        name_match = True
-                                        break
+                            name_match = bool(targets) and _session_matches(pname, targets)
 
                             if pid_match or name_match:
                                 vol = session.SimpleAudioVolume
