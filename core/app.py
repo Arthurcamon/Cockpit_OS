@@ -8,6 +8,7 @@ Responsable de :
 
 import asyncio
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
@@ -20,6 +21,7 @@ from core.websocket import handle_websocket, ws_manager
 from core.shortcuts import router as shortcuts_router, verify_token
 from core.telemetry import router as telemetry_router
 from core.setup import router as setup_router
+from core.remote import router as remote_router
 from config import settings
 
 logger = get_logger(__name__)
@@ -44,23 +46,37 @@ def create_app() -> FastAPI:
         version="1.0.0",
         docs_url="/api/docs",
         redoc_url=None,
+        lifespan=_lifespan,
     )
 
-    # Middleware CORS (utile en développement)
+    # CORS limité aux pages servies depuis le PC lui-même (ex. plugin SimHub
+    # qui poste la télémétrie depuis localhost:<son port>). La tablette est
+    # servie par ce serveur (même origine) et n'en a pas besoin ; une page web
+    # quelconque ouverte sur le PC ne peut plus lire les routes sans token
+    # (/api/status, /api/debug/*).
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
         allow_methods=["*"],
         allow_headers=["*"],
     )
 
-    # Middleware anti-cache : force le rechargement des fichiers statiques.
-    # Indispensable pour les tablettes/webviews qui ignorent souvent le cache-busting
-    # côté client (pas de Ctrl+Maj+R sur tactile).
+    # Politique de cache des fichiers statiques :
+    # - /css, /js, /tabs demandés avec ?v=APP_VERSION (change à chaque
+    #   démarrage du serveur) → cache long immuable, un redémarrage suffit à
+    #   invalider puisque l'URL change ;
+    # - /assets (icônes, jaquettes, logos) → cache court revalidé, ces fichiers
+    #   peuvent être remplacés par l'app compagnon sans changer de nom ;
+    # - tout le reste (dont "/" qui injecte la version) → jamais en cache.
     @app.middleware("http")
-    async def no_cache_middleware(request, call_next):
+    async def cache_policy_middleware(request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith(("/css", "/js", "/tabs", "/")):
+        path = request.url.path
+        if path.startswith(("/css/", "/js/", "/tabs/")) and request.query_params.get("v") == APP_VERSION:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif path.startswith("/assets/"):
+            response.headers["Cache-Control"] = "public, max-age=300, must-revalidate"
+        else:
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             response.headers["Pragma"] = "no-cache"
         return response
@@ -69,6 +85,7 @@ def create_app() -> FastAPI:
     app.include_router(shortcuts_router)
     app.include_router(telemetry_router)
     app.include_router(setup_router)
+    app.include_router(remote_router)
 
     # ── Routes API REST ────────────────────────────────────────────────────────
 
@@ -214,20 +231,27 @@ def create_app() -> FastAPI:
             },
         )
 
-    # ── Tâches de fond : polling média & audio Windows ─────────────────────────
-
-    @app.on_event("startup")
-    async def start_background_polling():
-        """Démarre le polling périodique de l'état média, audio et système Windows."""
-        asyncio.create_task(_media_polling_task())
-        asyncio.create_task(_audio_polling_task())
-        asyncio.create_task(_system_polling_task())
-        asyncio.create_task(_apps_polling_task())
-        asyncio.create_task(_wifi_polling_task())
-        asyncio.create_task(_game_covers_task())
-        logger.info("Cockpit OS démarré — polling média, audio, système, applications, Wi-Fi & jaquettes de jeux actif")
-
     return app
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    """Démarre les tâches de fond de polling au lancement du serveur et les
+    arrête proprement à sa fermeture."""
+    tasks = [
+        asyncio.create_task(_media_polling_task()),
+        asyncio.create_task(_audio_polling_task()),
+        asyncio.create_task(_system_polling_task()),
+        asyncio.create_task(_apps_polling_task()),
+        asyncio.create_task(_wifi_polling_task()),
+        asyncio.create_task(_game_state_polling_task()),
+        asyncio.create_task(_game_covers_task()),
+    ]
+    logger.info("Cockpit OS démarré — polling média, audio, système, applications, Wi-Fi, jeu en cours & jaquettes actif")
+    yield
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
 
 
 #: Diagnostic en mémoire pour /api/debug/media-poll — permet de vérifier que
@@ -306,22 +330,22 @@ async def _audio_polling_task():
 async def _system_polling_task():
     """
     Tâche de fond qui interroge régulièrement l'état système (CPU/RAM/
-    disques/réseau/GPU, onglet Setup) et diffuse l'état à tous les clients
-    connectés. Pas de diff-check ici : l'historique des sparklines change à
-    chaque tick par nature, donc quasiment toujours "différent".
+    disques/réseau/GPU, onglet Setup) et le diffuse aux clients abonnés au
+    sujet "system". Pas de diff-check ici : l'historique des sparklines change
+    à chaque tick par nature, donc quasiment toujours "différent".
     """
     from services.system_monitor import system_monitor_service
 
     while True:
         try:
-            if ws_manager.client_count > 0:
+            if ws_manager.has_subscribers("system"):
                 # refresh_state() (pas get_current_state()) : c'est la seule
                 # méthode qui doit déclencher une vraie lecture psutil, pour
                 # que psutil.cpu_percent() mesure toujours sur un intervalle
                 # d'~1s propre, jamais raccourci par une requête à la
                 # demande concurrente (voir services/system_monitor.py).
                 current_state = await system_monitor_service.refresh_state()
-                await ws_manager.broadcast(current_state)
+                await ws_manager.broadcast(current_state, topic="system")
 
         except Exception as e:
             logger.error(f"Erreur dans le polling système : {e}")
@@ -332,19 +356,20 @@ async def _system_polling_task():
 async def _apps_polling_task():
     """
     Tâche de fond qui interroge périodiquement les applications ouvertes
-    (fenêtres visibles + CPU/RAM/disque par processus, onglet Setup) et
-    diffuse l'état à tous les clients connectés. Intervalle plus long que le
+    (fenêtres visibles + CPU/RAM/disque par processus) et la diffuse aux
+    clients abonnés. Intervalle plus long que le
     polling système (2s vs 1s) : l'énumération de fenêtres + lecture par
     processus est plus coûteuse, et une grille d'apps n'a pas besoin de la
-    même fraîcheur qu'un sparkline temps réel.
+    même fraîcheur qu'un sparkline temps réel. Sujet "apps" : onglet Setup
+    (grille) et Raccourcis (point "app déjà lancée").
     """
     from services.process_monitor import process_monitor_service
 
     while True:
         try:
-            if ws_manager.client_count > 0:
+            if ws_manager.has_subscribers("apps"):
                 current_state = await process_monitor_service.refresh_state()
-                await ws_manager.broadcast(current_state)
+                await ws_manager.broadcast(current_state, topic="apps")
 
         except Exception as e:
             logger.error(f"Erreur dans le polling applications : {e}")
@@ -355,8 +380,8 @@ async def _apps_polling_task():
 async def _wifi_polling_task():
     """
     Tâche de fond qui interroge périodiquement l'état Wi-Fi (adaptateur,
-    réseau connecté, réseaux visibles, onglet Setup) et diffuse l'état à
-    tous les clients connectés. Intervalle plus long que les autres polls :
+    réseau connecté, réseaux visibles, onglet Setup) et le diffuse aux
+    clients abonnés au sujet "wifi". Intervalle plus long que les autres polls :
     chaque lecture lance un sous-processus netsh/PowerShell, plus coûteux
     qu'une lecture psutil — et diff-check comme le polling audio, l'état
     Wi-Fi ne change pas à chaque tick contrairement aux sparklines système.
@@ -367,14 +392,38 @@ async def _wifi_polling_task():
 
     while True:
         try:
-            if ws_manager.client_count > 0:
+            if ws_manager.has_subscribers("wifi"):
                 current_state = await wifi_service.refresh_state()
                 if current_state != last_state:
-                    await ws_manager.broadcast(current_state)
+                    await ws_manager.broadcast(current_state, topic="wifi")
                     last_state = current_state
 
         except Exception as e:
             logger.error(f"Erreur dans le polling Wi-Fi : {e}")
+
+        await asyncio.sleep(3.0)
+
+
+async def _game_state_polling_task():
+    """
+    Détecte le jeu réellement lancé sur le PC (voir core/shortcuts.py::
+    detect_running_game_sync) et diffuse "game.state" à tous les clients à
+    chaque changement — la notch du header en a besoin sur tous les onglets,
+    d'où une diffusion globale plutôt qu'un sujet d'abonnement. Coût faible :
+    une lecture de registre + une liste de noms de processus toutes les 3s.
+    """
+    from core import shortcuts
+
+    last_running = None
+    while True:
+        try:
+            if ws_manager.client_count > 0:
+                state = await shortcuts.refresh_game_state()
+                if state["running"] != last_running:
+                    await ws_manager.broadcast(state)
+                    last_running = state["running"]
+        except Exception as e:
+            logger.error(f"Erreur dans la détection du jeu en cours : {e}")
 
         await asyncio.sleep(3.0)
 

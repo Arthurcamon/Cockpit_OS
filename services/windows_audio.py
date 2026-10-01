@@ -11,6 +11,7 @@ import platform
 import re
 import subprocess
 from core.logger import get_logger
+from services.app_icons import icon_url_for_exe
 
 logger = get_logger(__name__)
 
@@ -577,9 +578,14 @@ class WindowsAudioService:
                         seen_names.add(pname_lower)
 
                         vol = session.SimpleAudioVolume
+                        try:
+                            icon_url = icon_url_for_exe(session.Process.exe())
+                        except Exception:
+                            icon_url = None
                         apps.append({
                             "name": pname,
                             "pid": session.Process.pid,
+                            "icon_url": icon_url,
                             "volume": round(vol.GetMasterVolume(), 2),
                             "muted": bool(vol.GetMute()),
                             "channel": _channel_of(pname_raw),

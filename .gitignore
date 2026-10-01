@@ -18,6 +18,9 @@ env/
 # source) — voir services/steam_covers.py
 assets/game_covers/
 
+# Icônes des applications ouvertes extraites à la volée — voir services/app_icons.py
+assets/app_icons/
+
 # Visual Studio
 .vs/
 
@@ -27,3 +30,6 @@ assets/game_covers/
 # OS
 Thumbs.db
 .DS_Store
+
+# Sorties des tests (journal serveur, captures) — voir tests/README.md
+tests/.output/

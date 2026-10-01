@@ -24,6 +24,7 @@ import platform
 import re
 import time
 from core.logger import get_logger
+from services.app_icons import icon_url_for_exe
 
 logger = get_logger(__name__)
 IS_WINDOWS = platform.system() == "Windows"
@@ -199,10 +200,17 @@ class ProcessMonitorService:
                 except (psutil.AccessDenied, AttributeError):
                     pass
 
+                try:
+                    icon_url = icon_url_for_exe(proc.exe())
+                except (psutil.AccessDenied, OSError):
+                    icon_url = None
+
                 display_name = self._friendly_name_for(exe_name) or title
                 apps.append({
                     "pid": pid,
-                    "name": display_name if len(display_name) <= 40 else display_name[:37] + "…",
+                    "exe": exe_name,
+                    "icon_url": icon_url,
+                    "name":display_name if len(display_name) <= 40 else display_name[:37] + "…",
                     "icon": self._icon_for(exe_name),
                     "cpu_pct": round(cpu_pct, 1),
                     "mem_mb": round(mem_mb, 0),

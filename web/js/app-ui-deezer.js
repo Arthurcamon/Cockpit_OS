@@ -126,18 +126,18 @@ UI.renderPlaylists = function(playlists) {
       var row = document.createElement('div');
       row.className = 'playlist-row-item fade-in';
       row.innerHTML =
-        '<div class="playlist-row-left" style="display: flex; align-items: center; gap: 16px; flex: 1; cursor: pointer; min-width: 0;">' +
-          '<img class="playlist-row-cover" src="' + esc(cover) + '" style="width: 56px; height: 56px; border-radius: 12px; object-fit: cover; border: 1px solid rgba(255,255,255,0.08); flex-shrink: 0;" />' +
-          '<div class="playlist-row-details" style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">' +
-            '<span class="playlist-row-title" style="font-size: 20px; font-weight: 600; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + esc(pl.title || 'Playlist') + '</span>' +
-            '<span class="playlist-row-meta" style="font-size: 17px; color: rgba(255,255,255,0.5);">' + esc(count) + '</span>' +
+        '<div class="playlist-row-left">' +
+          '<img class="playlist-row-cover" src="' + esc(cover) + '" />' +
+          '<div class="playlist-row-details">' +
+            '<span class="playlist-row-title">' + esc(pl.title || 'Playlist') + '</span>' +
+            '<span class="playlist-row-meta">' + esc(count) + '</span>' +
           '</div>' +
         '</div>' +
-        '<div class="playlist-row-actions" style="display: flex; align-items: center; gap: 12px; flex-shrink: 0;">' +
-          '<button class="playlist-row-play-btn" title="Lire la playlist directement" style="background: var(--accent, #7c6cf6); border: none; border-radius: 50%; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: white; transition: all 0.2s; box-shadow: 0 4px 12px rgba(124, 108, 246, 0.3); outline: none;">' +
-            '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18" style="transform: translateX(1px);"><polygon points="5 3 19 12 5 21 5 3"/></svg>' +
+        '<div class="playlist-row-actions">' +
+          '<button class="playlist-row-play-btn" title="Lire la playlist directement">' +
+            '<svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><polygon points="5 3 19 12 5 21 5 3"/></svg>' +
           '</button>' +
-          '<button class="playlist-row-open-btn" title="Voir les morceaux" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 10px 16px; font-size: 17px; font-weight: 500; color: #ffffff; cursor: pointer; transition: all 0.2s; outline: none;">' +
+          '<button class="playlist-row-open-btn" title="Voir les morceaux">' +
             'Ouvrir' +
           '</button>' +
         '</div>';
@@ -596,7 +596,7 @@ function createResultItem(item, filter) {
   div.innerHTML =
     (cover
       ? '<img class="result-item__img" src="' + esc(cover) + '" alt="' + esc(title) + '" loading="lazy" />'
-      : '<div class="result-item__img" style="background:var(--bg-elevated);display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--text-muted)">♪</div>'
+      : '<div class="result-item__img result-item__img--placeholder">♪</div>'
     ) +
     '<div class="result-item__info">' +
       '<p class="result-item__title">' + esc(title) + '</p>' +

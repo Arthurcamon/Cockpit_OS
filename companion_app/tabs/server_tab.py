@@ -57,7 +57,7 @@ def _mask_token(line: str) -> str:
 # `"GET /chemin?query HTTP/1.1" 200 OK`) qui noient le flux si affichées à
 # chaque appel — masquées par défaut, sans case à cocher ni double buffer à
 # maintenir : le flux affiché est simplement la version déjà filtrée.
-_ROUTINE_LOG_RE = re.compile(r'"(?:GET|POST) (?:/api/devices|/shortcuts/apps/status)(?:\?[^\s"]*)? HTTP/')
+_ROUTINE_LOG_RE = re.compile(r'"(?:GET|POST) (?:/api/devices)(?:\?[^\s"]*)? HTTP/')
 
 
 def _is_routine_log(line: str) -> bool:

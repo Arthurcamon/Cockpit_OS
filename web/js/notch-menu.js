@@ -157,26 +157,14 @@ document.addEventListener('DOMContentLoaded', function() {
 
   initNotchMenuSeekDrag();
 
-  // --- "Fermer le jeu" — action sensible, jamais directe (même flux de
-  // confirmation plein écran que Redémarrer/Éteindre/Fermer session). ---
+  // --- "Fermer le jeu" — aucune commande de fermeture à distance n'existe
+  // côté serveur. L'indicateur "en cours" suit désormais l'état réel du PC
+  // (game.state), il n'y a donc plus rien à "réinitialiser" à la main. ---
   var quitBtn = el('notchmenu-quit-btn');
   if (quitBtn) {
-    quitBtn.addEventListener('click', function(evt) {
-      if (quitBtn.disabled || !window.ShortcutsController) return;
-      var gameName = (State.steamRunning && State.steamRunning.name) || 'le jeu';
-      ShortcutsController.confirmGenericAction(
-        evt,
-        'Fermer ' + gameName + ' ?',
-        // Avertissement honnête : aucune commande de fermeture réelle
-        // n'existe côté serveur pour l'instant (voir gap signalé) — ce
-        // bouton ne fait que réinitialiser l'indicateur "en cours" de
-        // l'app, il ne termine pas le processus sur le PC.
-        'Cockpit OS ne peut pas encore fermer un jeu à distance sur le PC. Cette action réinitialise seulement l’indicateur "en cours" de l’application.',
-        function() {
-          State.steamRunning = null;
-          UI.updateHeaderGame({ status: 'idle' });
-        }
-      );
+    quitBtn.addEventListener('click', function() {
+      if (quitBtn.disabled) return;
+      UI.showToast('Fermeture à distance pas encore disponible — fermez le jeu depuis le PC', 'info');
     });
   }
 });

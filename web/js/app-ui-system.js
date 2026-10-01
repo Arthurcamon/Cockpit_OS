@@ -338,6 +338,41 @@ function appsPageCount() {
   return Math.max(1, Math.ceil(UI._appsList.length / APPS_PAGE_SIZE));
 }
 
+function createAppCard() {
+  var card = document.createElement('div');
+  card.className = 'app-card';
+  card.setAttribute('data-pid', '');
+  card.innerHTML =
+    '<div class="app-card-left"><span class="ic"></span><span class="name"></span></div>' +
+    '<div class="app-card-right">' +
+      '<div class="app-table">' +
+        '<div class="app-stat"><span class="lbl">CPU</span><span class="val" data-k="cpu"></span></div>' +
+        '<div class="app-stat"><span class="lbl">RAM</span><span class="val" data-k="ram"></span></div>' +
+        '<div class="app-stat"><span class="lbl">Disque</span><span class="val" data-k="disk"></span></div>' +
+        '<div class="app-stat"><span class="lbl">Réseau</span><span class="val" data-k="net"></span></div>' +
+      '</div>' +
+      '<div class="close-badge">✕ Fermer l\'app</div>' +
+    '</div>';
+  return card;
+}
+
+function setTextIfChanged(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
+function fillAppCard(card, app) {
+  card.setAttribute('data-pid', app.pid);
+  card.setAttribute('data-name', app.name);
+  var diskVal = (app.disk_mb_s === null || app.disk_mb_s === undefined) ? '—' : fmtNum(app.disk_mb_s, 1) + ' Mo/s';
+  var netVal = (app.net_mb_s === null || app.net_mb_s === undefined) ? '—' : fmtNum(app.net_mb_s, 1) + ' Mb/s';
+  renderAppIcon(card.querySelector('.ic'), app.icon_url, app.icon);
+  setTextIfChanged(card.querySelector('.name'), app.name || '');
+  setTextIfChanged(card.querySelector('[data-k="cpu"]'), fmtNum(app.cpu_pct, 1) + '%');
+  setTextIfChanged(card.querySelector('[data-k="ram"]'), app.mem_mb.toFixed(0) + ' Mo');
+  setTextIfChanged(card.querySelector('[data-k="disk"]'), diskVal);
+  setTextIfChanged(card.querySelector('[data-k="net"]'), netVal);
+}
+
 // direction : 'next'/'prev', pilote le sens de la transition d'entrée
 // (.app-grid.is-sliding-*, setup.css) ; omis au premier rendu ou lors d'un
 // simple rafraîchissement périodique (pas de transition à jouer depuis rien
@@ -358,32 +393,21 @@ function renderAppsPage(direction) {
   var start = UI._appsPage * APPS_PAGE_SIZE;
   var pageApps = UI._appsList.slice(start, start + APPS_PAGE_SIZE);
 
-  var html = '';
+  // Mise à jour en place (cartes réutilisées, seuls les textes changent) :
+  // reconstruire la grille à chaque tick de 2s pouvait avaler un appui sur
+  // "Fermer l'app" si le nœud était remplacé entre le toucher et le clic.
   for (var i = 0; i < pageApps.length; i++) {
-    var app = pageApps[i];
-    var diskVal = (app.disk_mb_s === null || app.disk_mb_s === undefined) ? '—' : fmtNum(app.disk_mb_s, 1) + ' Mo/s';
-    var netVal = (app.net_mb_s === null || app.net_mb_s === undefined) ? '—' : fmtNum(app.net_mb_s, 1) + ' Mb/s';
-    html +=
-      '<div class="app-card">' +
-        '<div class="app-card-left"><span class="ic">' + esc(app.icon) + '</span><span class="name">' + esc(app.name) + '</span></div>' +
-        '<div class="app-card-right">' +
-          '<div class="app-table">' +
-            '<div class="app-stat"><span class="lbl">CPU</span><span class="val">' + fmtNum(app.cpu_pct, 1) + '%</span></div>' +
-            '<div class="app-stat"><span class="lbl">RAM</span><span class="val">' + app.mem_mb.toFixed(0) + ' Mo</span></div>' +
-            '<div class="app-stat"><span class="lbl">Disque</span><span class="val">' + diskVal + '</span></div>' +
-            '<div class="app-stat"><span class="lbl">Réseau</span><span class="val">' + netVal + '</span></div>' +
-          '</div>' +
-          '<div class="close-badge" data-pid="' + app.pid + '" data-name="' + esc(app.name) + '">✕ Fermer l\'app</div>' +
-        '</div>' +
-      '</div>';
+    var card = container.children[i];
+    if (!card || !card.hasAttribute('data-pid')) {
+      var fresh = createAppCard();
+      if (card) container.replaceChild(fresh, card);
+      else container.appendChild(fresh);
+      card = fresh;
+    }
+    fillAppCard(card, pageApps[i]);
   }
-  container.innerHTML = html;
-
-  var badges = container.querySelectorAll('.close-badge');
-  for (var k = 0; k < badges.length; k++) {
-    badges[k].addEventListener('click', function() {
-      UI.confirmCloseApp(parseInt(this.getAttribute('data-pid'), 10), this.getAttribute('data-name'));
-    });
+  while (container.children.length > pageApps.length) {
+    container.removeChild(container.lastChild);
   }
 
   if (direction) {
@@ -468,6 +492,15 @@ function initAppsSwipe() {
       e.preventDefault();
     }
   }, true);
+
+  // Délégation unique pour "Fermer l'app" (les cartes sont réutilisées d'un
+  // tick à l'autre, pas d'écouteur à reposer à chaque rendu).
+  grid.addEventListener('click', function(e) {
+    var badge = e.target.closest('.close-badge');
+    var card = badge && badge.closest('.app-card[data-pid]');
+    if (!card) return;
+    UI.confirmCloseApp(parseInt(card.getAttribute('data-pid'), 10), card.getAttribute('data-name'));
+  });
 }
 
 UI.updateAppsGrid = function(state) {

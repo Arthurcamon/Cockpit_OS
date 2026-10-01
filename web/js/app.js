@@ -14,7 +14,6 @@ function ajaxGet(url) {
   return new Promise(function(resolve, reject) {
     var xhr = new XMLHttpRequest();
     xhr.open('GET', url, true);
-    xhr.setRequestHeader('Cache-Control', 'no-cache');
     xhr.onreadystatechange = function() {
       if (xhr.readyState === 4) {
         if (xhr.status >= 200 && xhr.status < 300) {
@@ -31,52 +30,77 @@ function ajaxGet(url) {
   });
 }
 
-function loadTabs() {
-  var v = (window.APP_VERSION && window.APP_VERSION.indexOf('__') === -1) ? window.APP_VERSION : Date.now();
-  var tabs = [
-    { id: 'tab-dashboard',   url: '/tabs/dashboard.html?v=' + v },
-    { id: 'tab-deezer',      url: '/tabs/deezer.html?v=' + v },
-    { id: 'tab-setup',       url: '/tabs/setup.html?v=' + v  },
-    { id: 'tab-endurance',   url: '/tabs/endurance.html?v=' + v },
-    { id: 'tab-shortcuts',   url: '/tabs/shortcuts.html?v=' + v },
-    { id: 'tab-automobile',  url: '/tabs/automobile.html?v=' + v }
-  ];
+var TAB_FRAGMENTS = ['shortcuts', 'setup', 'deezer', 'dashboard', 'endurance', 'automobile', 'remote', 'fanatec'];
 
-  var promises = [];
-  for (var i = 0; i < tabs.length; i++) {
-    (function(tab) {
-      var p = ajaxGet(tab.url)
-        .then(function(html) {
-          var container = el(tab.id);
-          if (container) {
-            container.innerHTML = html;
-            // Execute inline and external scripts manually since innerHTML does not run them
-            var sList = container.getElementsByTagName('script');
-            var scripts = [];
-            for (var j = 0; j < sList.length; j++) {
-              scripts.push(sList[j]);
-            }
-            for (var j = 0; j < scripts.length; j++) {
-              var oldScript = scripts[j];
-              var newScript = document.createElement('script');
-              for (var k = 0; k < oldScript.attributes.length; k++) {
-                var attr = oldScript.attributes[k];
-                newScript.setAttribute(attr.name, attr.value);
-              }
-              newScript.text = oldScript.innerHTML || oldScript.textContent || oldScript.text || '';
-              if (oldScript.parentNode) {
-                oldScript.parentNode.replaceChild(newScript, oldScript);
-              }
-            }
-          }
-        })
-        .catch(function(err) {
-          console.error('Impossible de charger l\'onglet ' + tab.url + ' :', err);
-        });
-      promises.push(p);
-    })(tabs[i]);
+// Chargés dès le démarrage : l'onglet par défaut, et Cockpit/Endurance dont
+// les scripts doivent tourner en continu (télémétrie /ws/telemetry, historique
+// des tours pour le calcul carburant) même quand ils ne sont pas affichés.
+// Les autres ne sont chargés qu'à leur première ouverture.
+var EAGER_TABS = ['shortcuts', 'dashboard', 'endurance'];
+
+var _tabLoads = {};
+
+function injectTabHtml(container, html) {
+  container.innerHTML = html;
+  // innerHTML n'exécute pas les <script> : on les recrée un par un.
+  var scripts = Array.prototype.slice.call(container.getElementsByTagName('script'));
+  for (var j = 0; j < scripts.length; j++) {
+    var oldScript = scripts[j];
+    var newScript = document.createElement('script');
+    for (var k = 0; k < oldScript.attributes.length; k++) {
+      var attr = oldScript.attributes[k];
+      newScript.setAttribute(attr.name, attr.value);
+    }
+    newScript.text = oldScript.innerHTML || oldScript.textContent || oldScript.text || '';
+    if (oldScript.parentNode) {
+      oldScript.parentNode.replaceChild(newScript, oldScript);
+    }
   }
-  return Promise.all(promises);
+}
+
+// Ré-applique le dernier état reçu du serveur à un onglet chargé après coup
+// (les messages arrivés avant son chargement n'avaient aucun DOM à mettre à jour).
+function replayStateIntoTab(name) {
+  if (name === 'setup') {
+    if (State.audioState) {
+      UI.updateAudioApps(State.audioState);
+      UI.updateSetupBluetooth(State.audioState);
+    }
+    if (State.systemState) UI.updateSystemPanel(State.systemState);
+    if (State.appsState) UI.updateAppsGrid(State.appsState);
+    if (State.wifiState) UI.updateSetupWifi(State.wifiState);
+  } else if (name === 'deezer') {
+    if (State.allPlaylists) UI.renderPlaylists(State.allPlaylists);
+    if (State.mediaState && State.mediaState.type) {
+      UI.updateDeezerMedia(State.mediaState);
+      UI.renderSessionPicker(State.mediaState.sessions || []);
+    }
+  }
+}
+
+function loadTab(name) {
+  if (TAB_FRAGMENTS.indexOf(name) === -1) return Promise.resolve();
+  if (!_tabLoads[name]) {
+    var v = (window.APP_VERSION && window.APP_VERSION.indexOf('__') === -1) ? window.APP_VERSION : Date.now();
+    var url = '/tabs/' + name + '.html?v=' + v;
+    _tabLoads[name] = ajaxGet(url)
+      .then(function(html) {
+        var container = el('tab-' + name);
+        if (!container) return;
+        injectTabHtml(container, html);
+        replayStateIntoTab(name);
+      })
+      .catch(function(err) {
+        // Oublié pour qu'une prochaine ouverture de l'onglet retente le chargement.
+        delete _tabLoads[name];
+        console.error('Impossible de charger l\'onglet ' + url + ' :', err);
+      });
+  }
+  return _tabLoads[name];
+}
+
+function loadTabs() {
+  return Promise.all(EAGER_TABS.map(loadTab));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -93,10 +117,24 @@ var TAB_CRUMB_LABELS = {
   deezer: 'Deezer',
   automobile: 'Automobile',
   dashboard: 'Cockpit',
-  endurance: 'Endurance'
+  endurance: 'Endurance',
+  remote: 'Remote',
+  fanatec: 'Fanatec'
 };
 
+// Retourne une promesse résolue une fois l'onglet affiché (chargement de son
+// fragment HTML compris s'il n'avait pas encore été ouvert).
 function activateTab(tabName) {
+  State.activeTab = tabName;
+  syncSubscriptions();
+  return loadTab(tabName).then(function() {
+    // Un autre onglet a été demandé pendant le chargement : il a priorité.
+    if (State.activeTab !== tabName) return;
+    showTab(tabName);
+  });
+}
+
+function showTab(tabName) {
   document.querySelectorAll('.tab-nav__btn').forEach(function(b) {
     b.classList.remove('tab-nav__btn--active');
   });
@@ -156,17 +194,33 @@ function activateTab(tabName) {
       window.ShortcutsController.onDeactivate();
     }
   }
+
+  // Gérer le cycle de vie de l'onglet Remote — la WebSocket /ws/remote
+  // (contrôle total clavier+souris) n'est ouverte que pendant que cet onglet
+  // est affiché, contrairement à /ws et /ws/telemetry qui restent connectées
+  // en permanence (voir web/js/remote.js).
+  if (tabName === 'remote') {
+    if (window.Remote && typeof window.Remote.onActivate === 'function') {
+      window.Remote.onActivate();
+    }
+  } else {
+    if (window.Remote && typeof window.Remote.onDeactivate === 'function') {
+      window.Remote.onDeactivate();
+    }
+  }
 }
 
 // Ouvre Cockpit ("dashboard") ou Endurance ("endurance") en plein écran
 // depuis le lanceur de l'onglet Automobile : masque header + rail de nav.
 function enterAutomobileFullscreen(dashName) {
-  activateTab(dashName);
-  // Le bouton "Automobile" du rail reste actif (le rail est masqué en plein
-  // écran, mais l'état reste cohérent si on en ressort).
-  var autoBtn = document.querySelector('.tab-nav__btn[data-tab="automobile"]');
-  if (autoBtn) autoBtn.classList.add('tab-nav__btn--active');
-  document.body.classList.add('automobile-fullscreen');
+  activateTab(dashName).then(function() {
+    if (State.activeTab !== dashName) return;
+    // Le bouton "Automobile" du rail reste actif (le rail est masqué en plein
+    // écran, mais l'état reste cohérent si on en ressort).
+    var autoBtn = document.querySelector('.tab-nav__btn[data-tab="automobile"]');
+    if (autoBtn) autoBtn.classList.add('tab-nav__btn--active');
+    document.body.classList.add('automobile-fullscreen');
+  });
 }
 
 // Quitte le plein écran et revient au lanceur Automobile.
@@ -182,6 +236,14 @@ function initEvents() {
       activateTab(btn.getAttribute('data-tab'));
     });
   });
+
+  // Écran éteint / app en arrière-plan : coupe les flux de supervision.
+  // Écran rallumé : reconnexion immédiate si le lien avec le PC était tombé.
+  document.addEventListener('visibilitychange', function() {
+    syncSubscriptions();
+    if (!document.hidden) reconnectNow();
+  });
+  window.addEventListener('online', reconnectNow);
 
   // ── Lanceur "Automobile" (Cockpit / Endurance en plein écran) ───────────
   document.addEventListener('click', function(e) {

@@ -14,13 +14,25 @@
 var NET_LONGPRESS_MS = 450;
 var _netCardsInited = false;
 
+// Mêmes pictogrammes que setup.html (cartes Wi-Fi/Bluetooth) — style trait
+// 1.7px des icônes de l'onglet Raccourcis, couleur héritée (currentColor).
+var NET_ICONS = {
+  wifi: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16.1a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/></svg>',
+  bluetooth: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>',
+  location: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+};
+
+function netEmptyStateHtml(icon, title, sub) {
+  return '<div class="empty-state"><div class="ic">' + NET_ICONS[icon] + '</div>' +
+    '<div class="t">' + esc(title) + '</div><div class="s">' + esc(sub) + '</div></div>';
+}
+
 function signalBarsHtml(pct) {
   var p = typeof pct === 'number' ? pct : 0;
-  var heights = [40, 65, 100];
   var thresholds = [1, 40, 70];
   var html = '<div class="signal-bars">';
   for (var i = 0; i < 3; i++) {
-    html += '<span class="' + (p >= thresholds[i] ? 'active' : '') + '" style="height:' + heights[i] + '%;"></span>';
+    html += '<span class="' + (p >= thresholds[i] ? 'active' : '') + '"></span>';
   }
   html += '</div>';
   return html;
@@ -34,21 +46,21 @@ function renderWifiOverlayColumn(state) {
   if (!list) return;
 
   if (!state || state.error) {
-    list.innerHTML = '<div class="empty-state"><div class="ic">📶</div><div class="t">Wi-Fi indisponible</div><div class="s">' +
-      esc((state && state.error) || 'Adaptateur introuvable') + '</div></div>';
+    list.innerHTML = netEmptyStateHtml('wifi', 'Wi-Fi indisponible', (state && state.error) || 'Adaptateur introuvable');
     return;
   }
   if (!enabled) {
-    list.innerHTML = '<div class="empty-state"><div class="ic">📶</div><div class="t">Wi-Fi désactivé</div><div class="s">Activez le Wi-Fi pour voir les réseaux à proximité.</div></div>';
+    list.innerHTML = netEmptyStateHtml('wifi', 'Wi-Fi désactivé', 'Activez le Wi-Fi pour voir les réseaux à proximité.');
     return;
   }
   if (state.location_disabled) {
-    list.innerHTML = '<div class="empty-state"><div class="ic">📍</div><div class="t">Réseaux non détectables</div><div class="s">Activez les Services de localisation sur le PC (Confidentialité et sécurité) pour voir les réseaux Wi-Fi à proximité.</div></div>';
+    list.innerHTML = netEmptyStateHtml('location', 'Réseaux non détectables',
+      'Activez les Services de localisation sur le PC (Confidentialité et sécurité) pour voir les réseaux Wi-Fi à proximité.');
     return;
   }
   var networks = state.networks || [];
   if (!networks.length) {
-    list.innerHTML = '<div class="empty-state"><div class="ic">📶</div><div class="t">Aucun réseau détecté</div><div class="s">Aucun réseau Wi-Fi à proximité pour le moment.</div></div>';
+    list.innerHTML = netEmptyStateHtml('wifi', 'Aucun réseau détecté', 'Aucun réseau Wi-Fi à proximité pour le moment.');
     return;
   }
 
@@ -79,12 +91,12 @@ function renderBluetoothOverlayColumn(bt) {
   if (!list) return;
 
   if (!enabled) {
-    list.innerHTML = '<div class="empty-state"><div class="ic">⚡</div><div class="t">Bluetooth désactivé</div><div class="s">Activez le Bluetooth pour voir les appareils appairés.</div></div>';
+    list.innerHTML = netEmptyStateHtml('bluetooth', 'Bluetooth désactivé', 'Activez le Bluetooth pour voir les appareils appairés.');
     return;
   }
   var devices = (bt && bt.devices) || [];
   if (!devices.length) {
-    list.innerHTML = '<div class="empty-state"><div class="ic">⚡</div><div class="t">Aucun appareil connu</div><div class="s">Les appareils déjà appairés au PC apparaîtront ici.</div></div>';
+    list.innerHTML = netEmptyStateHtml('bluetooth', 'Aucun appareil connu', 'Les appareils déjà appairés au PC apparaîtront ici.');
     return;
   }
 

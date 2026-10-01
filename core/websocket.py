@@ -20,6 +20,11 @@ from core.logger import get_logger
 
 logger = get_logger(__name__)
 
+# Flux coûteux côté PC (psutil, énumération de fenêtres, netsh) : un client
+# ne les reçoit — et le serveur ne les calcule — que s'il s'y est abonné
+# (message "subscribe", envoyé par le frontend selon l'onglet affiché).
+SUBSCRIBABLE_TOPICS = {"system", "apps", "wifi"}
+
 
 class WebSocketManager:
     """
@@ -45,6 +50,7 @@ class WebSocketManager:
             "ws": websocket,
             "ip": ip,
             "connected_at": time.time(),
+            "topics": set(),
         }
         logger.info(f"Client connecté ({ip}, id={conn_id}). Total : {len(self._connections)}")
         return conn_id
@@ -69,21 +75,39 @@ class WebSocketManager:
         except Exception as e:
             logger.warning(f"Erreur lors de l'envoi au client : {e}")
 
-    async def broadcast(self, message: dict) -> None:
-        """Diffuse un message JSON à tous les clients connectés."""
-        if not self._connections:
+    async def broadcast(self, message: dict, topic: Optional[str] = None) -> None:
+        """Diffuse un message JSON à tous les clients connectés, ou seulement
+        aux abonnés de `topic` si fourni. Envois en parallèle : un client lent
+        (téléphone en veille) ne retarde pas les autres."""
+        targets = [
+            info["ws"] for info in list(self._connections.values())
+            if topic is None or topic in info["topics"]
+        ]
+        if not targets:
             return
 
-        disconnected = []
-        for conn_id, info in list(self._connections.items()):
-            try:
-                await info["ws"].send_text(json.dumps(message))
-            except Exception:
-                disconnected.append(info["ws"])
+        payload = json.dumps(message)
+        results = await asyncio.gather(
+            *(ws.send_text(payload) for ws in targets),
+            return_exceptions=True,
+        )
+        for ws, result in zip(targets, results):
+            if isinstance(result, Exception):
+                self.disconnect(ws)
 
-        # Nettoyage des connexions mortes
-        for conn in disconnected:
-            self.disconnect(conn)
+    def set_topics(self, websocket: WebSocket, topics: set[str]) -> set[str]:
+        """Remplace les abonnements du client. Retourne les sujets nouvellement
+        ajoutés (à qui envoyer tout de suite l'état courant)."""
+        conn_id = self._find_id(websocket)
+        if conn_id is None:
+            return set()
+        info = self._connections[conn_id]
+        added = topics - info["topics"]
+        info["topics"] = topics
+        return added
+
+    def has_subscribers(self, topic: str) -> bool:
+        return any(topic in info["topics"] for info in self._connections.values())
 
     @property
     def client_count(self) -> int:
@@ -157,11 +181,13 @@ async def handle_websocket(websocket: WebSocket) -> None:
             # Chaque message est isolé : une erreur de traitement ne déconnecte pas le client
             try:
                 await _dispatch_message(websocket, data)
-            except Exception as dispatch_err:
-                logger.error(f"Erreur lors du traitement du message '{data.get('type')}' : {dispatch_err}")
+            except Exception:
+                # Détail complet (trace) dans les logs du serveur uniquement :
+                # le client reçoit un message générique, sans interne Python.
+                logger.exception(f"Erreur lors du traitement du message '{data.get('type')}'")
                 await ws_manager.send_to_client(websocket, {
                     "type": "error",
-                    "message": f"Erreur interne lors du traitement : {str(dispatch_err)}",
+                    "message": "Erreur interne du serveur — voir les logs du PC",
                 })
                 # La connexion reste ouverte
 
@@ -224,13 +250,6 @@ async def _handle_wifi_command(websocket: WebSocket, data: dict) -> None:
     await ws_manager.broadcast(fresh_state)
 
 
-async def _handle_wifi_state_request(websocket: WebSocket, data: dict) -> None:
-    """Demande de l'état Wi-Fi actuel (onglet Setup)."""
-    from services.wifi_service import wifi_service
-    state = await wifi_service.get_current_state()
-    await ws_manager.send_to_client(websocket, state)
-
-
 async def _handle_deezer_search(websocket: WebSocket, data: dict) -> None:
     """Recherche Deezer."""
     from services.deezer_api import deezer_api_service
@@ -238,6 +257,7 @@ async def _handle_deezer_search(websocket: WebSocket, data: dict) -> None:
     await ws_manager.send_to_client(websocket, {
         "type": "deezer.search.results",
         "results": results,
+        "query": data.get("query", ""),
         "filter": data.get("filter", "track"),
     })
 
@@ -325,13 +345,13 @@ async def _handle_deezer_play(websocket: WebSocket, data: dict) -> None:
         )
         logger.info(f"WS [deezer.play] <- Résultat CDP : {result}")
         await ws_manager.send_to_client(websocket, result)
-    except Exception as e:
+    except Exception:
         logger.exception("WS [deezer.play] <- Exception fatale lors du lancement de la piste")
         await ws_manager.send_to_client(websocket, {
             "type": "deezer.player.error",
             "track_id": data.get("track_id"),
             "title": data.get("title", ""),
-            "message": f"Erreur interne du serveur : {str(e)}"
+            "message": "Erreur interne du serveur — voir les logs du PC"
         })
 
 
@@ -349,18 +369,40 @@ async def _handle_audio_state_request(websocket: WebSocket, data: dict) -> None:
     await ws_manager.send_to_client(websocket, state)
 
 
-async def _handle_system_state_request(websocket: WebSocket, data: dict) -> None:
-    """Demande de l'état système actuel (onglet Setup)."""
+async def _handle_game_state_request(websocket: WebSocket, data: dict) -> None:
+    """Jeu en cours (notch du header) — envoyé à chaque (re)connexion."""
+    from core import shortcuts
+    await ws_manager.send_to_client(websocket, await shortcuts.refresh_game_state())
+
+
+async def _handle_subscribe(websocket: WebSocket, data: dict) -> None:
+    """Remplace les abonnements du client ({"topics": [...]}) et lui envoie
+    aussitôt le dernier état connu des sujets nouvellement suivis, sans
+    attendre le prochain tick de polling. Envoi en tâche de fond : la
+    première lecture Wi-Fi (netsh) prend plusieurs secondes et ne doit pas
+    retarder les commandes suivantes de ce client."""
     from services.system_monitor import system_monitor_service
-    state = await system_monitor_service.get_current_state()
-    await ws_manager.send_to_client(websocket, state)
-
-
-async def _handle_apps_state_request(websocket: WebSocket, data: dict) -> None:
-    """Demande de l'état des applications ouvertes actuel (onglet Setup)."""
     from services.process_monitor import process_monitor_service
-    state = await process_monitor_service.get_current_state()
-    await ws_manager.send_to_client(websocket, state)
+    from services.wifi_service import wifi_service
+
+    topics = {t for t in (data.get("topics") or []) if t in SUBSCRIBABLE_TOPICS}
+    added = ws_manager.set_topics(websocket, topics)
+
+    providers = {
+        "system": system_monitor_service,
+        "apps": process_monitor_service,
+        "wifi": wifi_service,
+    }
+    async def send_initial(topic: str) -> None:
+        try:
+            state = await providers[topic].get_current_state()
+        except Exception as e:
+            logger.error(f"Lecture initiale du sujet '{topic}' impossible : {e}")
+            return
+        await ws_manager.send_to_client(websocket, state)
+
+    for topic in added:
+        asyncio.create_task(send_initial(topic))
 
 
 async def _handle_deezer_artist_albums(websocket: WebSocket, data: dict) -> None:
@@ -393,15 +435,14 @@ _HANDLERS: dict[str, Callable[[WebSocket, dict], Awaitable[None]]] = {
     "audio.command": _handle_audio_command,
     "bluetooth.command": _handle_audio_command,
     "wifi.command": _handle_wifi_command,
-    "wifi.state.request": _handle_wifi_state_request,
+    "subscribe": _handle_subscribe,
+    "game.state.request": _handle_game_state_request,
     "deezer.search": _handle_deezer_search,
     "deezer.playlists": _handle_deezer_playlists,
     "deezer.playlist.tracks": _handle_deezer_playlist_tracks,
     "deezer.play": _handle_deezer_play,
     "media.state.request": _handle_media_state_request,
     "audio.state.request": _handle_audio_state_request,
-    "system.state.request": _handle_system_state_request,
-    "apps.state.request": _handle_apps_state_request,
     "deezer.artist.albums": _handle_deezer_artist_albums,
     "deezer.album.tracks": _handle_deezer_album_tracks,
 }

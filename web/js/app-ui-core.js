@@ -15,12 +15,50 @@
 var UI = {
 
   // ── Statut de connexion ──────────────────────────────────────────────────
+  // Met à jour TOUS les badges portant [data-ws-status-mirror] (le badge du
+  // header #ws-status, et celui de l'onglet Fanatec qui reprend le même état
+  // de connexion PC) — même mécanisme "un état, plusieurs miroirs DOM" que
+  // MEDIA_WIDGET_CONFIGS ci-dessous. Chaque miroir doit avoir EXACTEMENT la
+  // même forme que #ws-status (un span .status-badge__dot suivi d'un nœud
+  // texte brut, pas d'élément) pour que `badge.lastChild.textContent` cible
+  // bien le libellé.
   setStatus: function(status, label) {
-    var badge = el('ws-status');
-    if (!badge) return;
-    badge.className = 'status-badge status-badge--' + status;
-    badge.querySelector('.status-badge__dot').className = 'status-badge__dot';
-    badge.lastChild.textContent = ' ' + label;
+    var badges = document.querySelectorAll('[data-ws-status-mirror]');
+    for (var i = 0; i < badges.length; i++) {
+      var badge = badges[i];
+      // Ne remplace que les classes "status-badge*" : préserve toute classe
+      // propre à ce miroir précis (ex. .fz-pc-status, habillage en pastille
+      // de l'onglet Fanatec) qu'un `className =` complet aurait effacée.
+      var kept = [];
+      for (var j = 0; j < badge.classList.length; j++) {
+        if (badge.classList[j].indexOf('status-badge') !== 0) kept.push(badge.classList[j]);
+      }
+      badge.className = ['status-badge', 'status-badge--' + status].concat(kept).join(' ');
+      var dot = badge.querySelector('.status-badge__dot');
+      if (dot) dot.className = 'status-badge__dot';
+      if (badge.lastChild) badge.lastChild.textContent = ' ' + label;
+    }
+  },
+
+  // ── Mode hors ligne ──────────────────────────────────────────────────────
+  // Grise le contenu et affiche le bandeau "PC injoignable" (body.is-offline,
+  // style.css). Délai de grâce : une micro-coupure suivie d'une reconnexion
+  // rapide ne doit pas faire clignoter toute l'interface.
+  _offlineTimer: null,
+  setOffline: function(offline) {
+    if (!offline) {
+      clearTimeout(UI._offlineTimer);
+      UI._offlineTimer = null;
+      document.body.classList.remove('is-offline');
+      return;
+    }
+    // Délai compté depuis la PREMIÈRE coupure : les tentatives de reconnexion
+    // ratées qui suivent (toutes les 2-3s au début) ne doivent pas le relancer.
+    if (UI._offlineTimer || document.body.classList.contains('is-offline')) return;
+    UI._offlineTimer = setTimeout(function() {
+      UI._offlineTimer = null;
+      document.body.classList.add('is-offline');
+    }, 2500);
   },
 
   // ── Config par widget "état média" — un seul point de vérité pour du HTML
@@ -291,11 +329,9 @@ var UI = {
     this._refreshNotchShell();
   },
 
-  // ── Moitié jeu de la notch fermée + colonne jeu du sur-menu — PAS ENCORE
-  // BRANCHÉE à une source réelle confirmée par le PC (aucun endpoint ne
-  // suit "quel jeu est en cours" indépendamment de l'onglet Raccourcis :
-  // voir State.steamRunning, alimenté de façon optimiste par
-  // ShortcutsController.launchGame). Prête à être appelée avec
+  // ── Moitié jeu de la notch fermée + colonne jeu du sur-menu — pilotée par
+  // ShortcutsController.renderGameState, d'après le jeu réellement détecté
+  // sur le PC (message "game.state") et un éventuel lancement en attente.
   // state = {status:'idle'|'launching'|'running', name}. Pas de jaquette
   // reprise ici (même si le jeu en a une, cf. cover_path/shortcuts.js) :
   // glyphe manette générique sur la notch, fond neutre sur le sur-menu,
@@ -378,13 +414,13 @@ var UI = {
       var html = '<div class="skeleton-list">';
       for (var i = 0; i < 8; i++) {
         html +=
-          '<div class="skeleton-row" style="display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.02);">' +
-            '<div class="skeleton-bar" style="width: 24px; height: 16px; background: rgba(255,255,255,0.05); border-radius: 4px; animation: shimmer 1.5s infinite;"></div>' +
-            '<div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">' +
-              '<div class="skeleton-bar" style="width: 40%; height: 16px; background: rgba(255,255,255,0.05); border-radius: 4px; animation: shimmer 1.5s infinite;"></div>' +
-              '<div class="skeleton-bar" style="width: 25%; height: 12px; background: rgba(255,255,255,0.03); border-radius: 4px; animation: shimmer 1.5s infinite;"></div>' +
+          '<div class="skeleton-row">' +
+            '<div class="skeleton-bar skeleton-bar--num"></div>' +
+            '<div class="skeleton-row__body">' +
+              '<div class="skeleton-bar skeleton-bar--w40"></div>' +
+              '<div class="skeleton-bar skeleton-bar--sub skeleton-bar--faint skeleton-bar--w25"></div>' +
             '</div>' +
-            '<div class="skeleton-bar" style="width: 40px; height: 16px; background: rgba(255,255,255,0.03); border-radius: 4px; animation: shimmer 1.5s infinite;"></div>' +
+            '<div class="skeleton-bar skeleton-bar--dur skeleton-bar--faint"></div>' +
           '</div>';
       }
       html += '</div>';
@@ -412,11 +448,11 @@ var UI = {
       var html = '<div class="skeleton-list">';
       for (var i = 0; i < 6; i++) {
         html +=
-          '<div class="skeleton-row" style="display: flex; align-items: center; gap: 16px; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.02);">' +
-            '<div class="skeleton-bar" style="width: 48px; height: 48px; background: rgba(255,255,255,0.05); border-radius: 8px; animation: shimmer 1.5s infinite;"></div>' +
-            '<div style="flex: 1; display: flex; flex-direction: column; gap: 6px;">' +
-              '<div class="skeleton-bar" style="width: 50%; height: 16px; background: rgba(255,255,255,0.05); border-radius: 4px; animation: shimmer 1.5s infinite;"></div>' +
-              '<div class="skeleton-bar" style="width: 30%; height: 12px; background: rgba(255,255,255,0.03); border-radius: 4px; animation: shimmer 1.5s infinite;"></div>' +
+          '<div class="skeleton-row">' +
+            '<div class="skeleton-bar skeleton-bar--cover"></div>' +
+            '<div class="skeleton-row__body">' +
+              '<div class="skeleton-bar skeleton-bar--w50"></div>' +
+              '<div class="skeleton-bar skeleton-bar--sub skeleton-bar--faint skeleton-bar--w30"></div>' +
             '</div>' +
           '</div>';
       }
@@ -442,30 +478,22 @@ UI.showToast = function(msg, type, duration) {
   if (!toast) {
     toast = document.createElement('div');
     toast.id = 'cockpit-toast';
-    toast.style.cssText =
-      'position: fixed; bottom: calc(var(--footer-h) + 16px); left: 50%; ' +
-      'background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-pill); ' +
-      'padding: 10px 20px; font-size: 17px; font-weight: 500; z-index: 9999; ' +
-      'box-shadow: 0 8px 32px rgba(0,0,0,0.5); ' +
-      'opacity: 0; transform: translate(-50%, 14px); ' +
-      'transition: opacity 220ms ease, transform 220ms ease;';
+    toast.setAttribute('role', 'status');
     document.body.appendChild(toast);
   }
+  // Composant .toast de design-tokens.css (+ .app-toast, style.css, pour la
+  // position globale au-dessus de tout).
+  toast.className = 'toast app-toast' + (type === 'error' ? ' toast--error' : '');
   toast.textContent = msg;
-  toast.style.color = type === 'error' ? 'var(--error)' : 'var(--text-primary)';
   // Repart de l'état caché (reflow forcé) avant de rejouer le slide-in, pour
   // qu'un second toast déclenché pendant l'affichage du premier retrouve
   // bien son fondu d'entrée plutôt qu'un simple maintien à l'état visible.
   toast.style.transition = 'none';
-  toast.style.opacity = '0';
-  toast.style.transform = 'translate(-50%, 14px)';
   void toast.offsetWidth;
-  toast.style.transition = 'opacity 220ms ease, transform 220ms ease';
-  toast.style.opacity = '1';
-  toast.style.transform = 'translate(-50%, 0)';
+  toast.style.transition = '';
+  toast.classList.add('is-visible');
   clearTimeout(toast._timer);
   toast._timer = setTimeout(function() {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translate(-50%, 14px)';
+    toast.classList.remove('is-visible');
   }, duration);
 };

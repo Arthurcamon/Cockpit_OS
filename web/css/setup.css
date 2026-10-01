@@ -210,7 +210,8 @@
   border-right: 1px solid rgba(255, 255, 255, 0.07);
   padding: 8px 6px;
 }
-.app-card-left .ic { font-size: 26px; }
+.app-card-left .ic { font-size: 26px; line-height: 1; }
+.app-card-left .ic .app-icon-img { width: 36px; height: 36px; object-fit: contain; display: block; }
 .app-card-left .name {
   font-size: 16px;
   font-weight: 600;
@@ -258,6 +259,23 @@
 
 .app-item-info { display: flex; align-items: center; gap: 10px; width: 210px; flex-shrink: 0; overflow: hidden; }
 .app-item-icon { font-size: 19px; width: 28px; height: 28px; background: var(--rc-surface-2); border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.app-item-icon .app-icon-img { width: 20px; height: 20px; object-fit: contain; display: block; }
+
+.audio-app-mute-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 50%;
+  margin-right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rc-text-secondary);
+  transition: color 160ms ease, background 160ms ease;
+}
+.audio-app-mute-btn svg { width: 18px; height: 18px; }
+.audio-app-mute-btn:active { transform: scale(0.92); }
+.audio-app-mute-btn.muted { color: var(--rc-danger); background: var(--rc-danger-soft); }
 .audio-app-name-modern { font-size: 19px; font-weight: 500; color: var(--rc-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 .app-item-slider-wrapper { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -395,6 +413,15 @@
 
 .signal-bars { display: flex; align-items: flex-end; gap: 2px; height: 15px; flex-shrink: 0; }
 .signal-bars span { width: 4px; border-radius: 1px; background: var(--rc-text-tertiary); }
+.signal-bars span:nth-child(1) { height: 40%; }
+.signal-bars span:nth-child(2) { height: 65%; }
+.signal-bars span:nth-child(3) { height: 100%; }
+
+/* Pictogrammes SVG Wi-Fi/Bluetooth/localisation (cartes, sur-menu, états
+   vides) : dimensionnés sur la taille de police de leur conteneur .ic. */
+.net-card .ic svg,
+.net-overlay-head .ic svg,
+.net-overlay-col .empty-state .ic svg { width: 1em; height: 1em; display: block; }
 .signal-bars span.active { background: var(--notch-blue); }
 
 /* .empty-state de base vient de style.css (padding/couleur/centrage texte) —

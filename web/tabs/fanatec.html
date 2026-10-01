@@ -1,0 +1,62 @@
+<!-- ══ Onglet Fanatec — Option A (point d'entrée simple) ═══════════════════════
+     Pas d'API publique officielle Fanatec pour piloter FanaLab/le Tuning Menu
+     depuis un logiciel tiers (étude déjà faite). Cet onglet ne parle à AUCUN
+     moment directement au volant : statut de connexion au PC (miroir de
+     #ws-status, header), lien vers l'app mobile officielle Fanatec (qui fait
+     déjà ce qu'on veut : Tuning Menu sans fil + télémétrie), et une zone
+     "à venir" pour une intégration plus poussée — non implémentée, voir plus
+     bas. Classes préfixées `fz-`.
+     ════════════════════════════════════════════════════════════════════════ -->
+<div class="fz-screen">
+
+  <div class="fz-head">
+    <h1>Fanatec</h1>
+    <p>Pas d'intégration directe pour l'instant — voir plus bas pourquoi.</p>
+  </div>
+
+  <div class="fz-grid">
+
+    <div class="fz-card">
+      <div class="fz-card__title">Connexion au PC</div>
+      <span class="status-badge status-badge--disconnected fz-pc-status" data-ws-status-mirror>
+        <span class="status-badge__dot"></span>
+        Connexion…
+      </span>
+      <p class="fz-card__note">Même connexion que le reste de Cockpit OS (WebSocket <code>/ws</code>) — ce n'est PAS une liaison avec le volant lui-même, seulement avec ce PC.</p>
+    </div>
+
+    <div class="fz-card">
+      <div class="fz-card__title">Application Fanatec officielle</div>
+      <p class="fz-card__note">
+        Fanatec propose sa propre application mobile (Tuning Menu sans fil,
+        écran de télémétrie) — c'est déjà exactement ce qu'il faut pour régler
+        le volant depuis une tablette/un téléphone. Le bouton ci-dessous ouvre
+        sa fiche sur le Play Store : elle lance l'app directement si elle est
+        déjà installée sur cette tablette.
+      </p>
+      <a class="fz-btn" href="https://play.google.com/store/apps/details?id=com.corsair.fanatecapp" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        Ouvrir l'app Fanatec
+      </a>
+    </div>
+
+    <div class="fz-card fz-card--soon">
+      <div class="fz-card__title">À venir</div>
+      <p class="fz-card__note">
+        Une intégration plus poussée existe en théorie : le projet communautaire
+        <a href="https://github.com/kelchm/FanaBridge" target="_blank" rel="noopener">FanaBridge</a>
+        (MIT, non officiel) documente le protocole HID du wheelbase et permettrait
+        de lire/écrire ses réglages (force feedback, rotation, amortisseur…)
+        directement depuis Cockpit OS, sans passer par l'app Fanatec.
+      </p>
+      <p class="fz-card__note">
+        <strong>Non implémenté volontairement</strong> : ce protocole n'est pas
+        garanti dans le temps (peut casser à une mise à jour firmware) et
+        risquerait d'entrer en conflit si l'app Fanatec/FanaLab tourne en même
+        temps sur le même périphérique. À valider explicitement avant d'écrire
+        le moindre code qui parle au périphérique HID.
+      </p>
+    </div>
+
+  </div>
+</div>

@@ -17,18 +17,20 @@ window.ShortcutsController = (function() {
 
   var appsList = [];
   var appsPage = 0;
-  var appsRunning = {};
-  var appsStatusTimer = null;
 
   var gamesList = [];
   var gamesPage = 0;
 
-  // Jeu actuellement mis en évidence "en cours d'exécution" (groupe 4 des
-  // animations) — mémoire optimiste côté front uniquement, au même titre
-  // que activeSceneId ci-dessous : aucune détection de processus n'existe
-  // côté backend pour les jeux (launchGame déclenche juste "command", pas
-  // de endpoint de statut comme pour les apps via /apps/status).
+  // Jeu réellement lancé sur le PC, d'après le serveur (message
+  // "game.state", voir core/shortcuts.py::detect_running_game_sync) —
+  // { id, name } ou null. pendingLaunch : jeu demandé depuis la tablette
+  // mais pas encore détecté (Steam peut mettre plusieurs dizaines de
+  // secondes à démarrer un jeu).
+  var runningGame = null;
   var runningGameId = null;
+  var pendingLaunch = null;
+  var pendingLaunchTimer = null;
+  var LAUNCH_TIMEOUT_MS = 120000;
 
   // Macro actuellement mise en évidence (groupe 2 des animations) — mémoire
   // optimiste côté front uniquement : aucune notion de "scène active" n'est
@@ -303,7 +305,6 @@ window.ShortcutsController = (function() {
         setTimeout(function() {
           if (btn) btn.classList.remove('is-pressed', 'is-loading');
         }, 1200);
-        pollAppsStatus();
       })
       .catch(function(err) {
         toast('Échec du lancement : ' + appName, true);
@@ -312,27 +313,31 @@ window.ShortcutsController = (function() {
   }
 
   // --- Statut "app déjà lancée" (badge sur la tuile) ---
+  // Calculé à partir du flux WebSocket "apps.state" (sujet "apps", poussé
+  // toutes les ~2s pendant que l'onglet est affiché) : une app est lancée si
+  // l'un de ses process_names correspond à l'exécutable d'une fenêtre ouverte.
+  function runningExeSet() {
+    var set = {};
+    var apps = (State.appsState && State.appsState.apps) || [];
+    for (var i = 0; i < apps.length; i++) {
+      if (apps[i].exe) set[apps[i].exe.toLowerCase()] = true;
+    }
+    return set;
+  }
+
   function applyRunningStatus() {
+    var running = runningExeSet();
     for (var i = 0; i < appsList.length; i++) {
       var app = appsList[i];
       var tile = document.getElementById('shortcuts-app-' + app.id);
-      if (tile) tile.classList.toggle('is-running', !!appsRunning[app.id]);
+      if (!tile) continue;
+      var names = app.process_names || [];
+      var isRunning = false;
+      for (var j = 0; j < names.length; j++) {
+        if (running[String(names[j]).toLowerCase()]) { isRunning = true; break; }
+      }
+      tile.classList.toggle('is-running', isRunning);
     }
-  }
-
-  function pollAppsStatus() {
-    authFetch('/shortcuts/apps/status')
-      .then(function(res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.json();
-      })
-      .then(function(data) {
-        appsRunning = data || {};
-        applyRunningStatus();
-      })
-      .catch(function(err) {
-        console.warn('[Shortcuts] Error fetching apps status:', err);
-      });
   }
 
   // --- 2. JEUX ---
@@ -356,7 +361,7 @@ window.ShortcutsController = (function() {
       .catch(function(err) {
         console.warn('[Shortcuts] Error fetching games:', err);
         container.innerHTML = '<div class="rc-status-msg"><span>Erreur de chargement des jeux</span>' +
-          '<button style="margin-top:4px;padding:6px 14px;border-radius:999px;border:none;background:rgba(255,255,255,0.10);color:var(--text);font-size:15px;font-weight:600;cursor:pointer;" onclick="ShortcutsController.fetchGames()">Réessayer</button></div>';
+          '<button class="pill-btn" onclick="ShortcutsController.fetchGames()">Réessayer</button></div>';
       });
   }
 
@@ -522,7 +527,16 @@ window.ShortcutsController = (function() {
     // voir UI.updateHeaderGame (app-ui-core.js). Nom de champ conservé tel
     // quel (State.steamRunning) : renommer toucherait app-ui-core.js et
     // notch-menu.js pour un gain purement cosmétique, hors scope ici.
-    if (window.UI && UI.updateHeaderGame) UI.updateHeaderGame({ status: 'launching', name: gameName });
+    // "Lancement en cours" jusqu'à ce que le serveur détecte réellement le
+    // jeu (message game.state → applyGameState), ou abandon après
+    // LAUNCH_TIMEOUT_MS (jeu qui ne démarre pas, Steam fermé...).
+    pendingLaunch = { id: gameId, name: gameName };
+    clearTimeout(pendingLaunchTimer);
+    pendingLaunchTimer = setTimeout(function() {
+      pendingLaunch = null;
+      renderGameState();
+    }, LAUNCH_TIMEOUT_MS);
+    renderGameState();
 
     authFetch('/shortcuts/launch/' + encodeURIComponent(gameId), { method: 'POST' })
       .then(function(res) {
@@ -533,20 +547,39 @@ window.ShortcutsController = (function() {
         toast((data && data.message) || ('Démarrage de ' + gameName + '...'), false);
         setTimeout(function() {
           if (el) el.classList.remove('is-pressed', 'is-loading');
-          runningGameId = gameId;
-          applyGameRunningMarker();
-          window.State && (State.steamRunning = { appId: gameId, name: gameName });
-          if (window.UI && UI.updateHeaderGame) UI.updateHeaderGame({ status: 'running', name: gameName });
         }, 1500);
       })
       .catch(function(err) {
         toast('Échec du démarrage de ' + gameName, true);
         if (el) el.classList.remove('is-pressed', 'is-loading');
-        var prev = window.State && State.steamRunning;
-        if (window.UI && UI.updateHeaderGame) {
-          UI.updateHeaderGame(prev ? { status: 'running', name: prev.name } : { status: 'idle' });
-        }
+        pendingLaunch = null;
+        clearTimeout(pendingLaunchTimer);
+        renderGameState();
       });
+  }
+
+  // --- Jeu réellement en cours sur le PC (message WebSocket "game.state") ---
+  function applyGameState(running) {
+    runningGame = running || null;
+    if (runningGame && pendingLaunch && runningGame.id === pendingLaunch.id) {
+      pendingLaunch = null;
+      clearTimeout(pendingLaunchTimer);
+    }
+    renderGameState();
+  }
+
+  function renderGameState() {
+    runningGameId = runningGame ? runningGame.id : null;
+    State.steamRunning = runningGame ? { appId: runningGame.id, name: runningGame.name } : null;
+    applyGameRunningMarker();
+    if (!window.UI || !UI.updateHeaderGame) return;
+    if (pendingLaunch) {
+      UI.updateHeaderGame({ status: 'launching', name: pendingLaunch.name });
+    } else if (runningGame) {
+      UI.updateHeaderGame({ status: 'running', name: runningGame.name });
+    } else {
+      UI.updateHeaderGame({ status: 'idle' });
+    }
   }
 
   // --- 3. ACTIONS SYSTÈME & MODALES ---
@@ -711,21 +744,18 @@ window.ShortcutsController = (function() {
     fetchGames();
     fetchScenes();
     initGamesSwipe();
-
-    clearInterval(appsStatusTimer);
-    appsStatusTimer = setInterval(pollAppsStatus, 6000);
   }
 
   function onDeactivate() {
     isTabActive = false;
     closeModal();
-    clearInterval(appsStatusTimer);
-    appsStatusTimer = null;
   }
 
   return {
     onActivate: onActivate,
     onDeactivate: onDeactivate,
+    applyRunningStatus: applyRunningStatus,
+    applyGameState: applyGameState,
     fetchApps: fetchApps,
     launchApp: launchApp,
     fetchGames: fetchGames,

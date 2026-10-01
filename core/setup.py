@@ -47,8 +47,8 @@ async def close_app(pid: int):
         raise HTTPException(status_code=404, detail=f"Processus {pid} introuvable (déjà fermé ?)")
     except psutil.AccessDenied:
         raise HTTPException(status_code=403, detail=f"Accès refusé pour fermer le processus {pid}")
-    except Exception as e:
-        logger.error(f"[Setup] Échec fermeture processus {pid} : {e}")
-        raise HTTPException(status_code=500, detail=f"Échec de la fermeture : {e}")
+    except Exception:
+        logger.exception(f"[Setup] Échec fermeture processus {pid}")
+        raise HTTPException(status_code=500, detail="Échec de la fermeture — voir les logs du PC")
 
     return {"status": "ok", "pid": pid, "message": "Application fermée"}

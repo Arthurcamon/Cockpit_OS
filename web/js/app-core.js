@@ -129,8 +129,7 @@ var CONFIG = {
   // Le token (injecté par le serveur dans window.AUTH_TOKEN) authentifie la connexion WebSocket.
   WS_URL: (location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/ws?token=' + encodeURIComponent(window.AUTH_TOKEN || ''),
   WS_RECONNECT_DELAY_BASE: 2000, // ms de base avant reconnexion (croissance exponentielle)
-  WS_RECONNECT_DELAY_MAX: 30000, // plafond de la reconnexion
-  WS_MAX_RECONNECTS: 20,
+  WS_RECONNECT_DELAY_MAX: 30000, // plafond de la reconnexion (essais illimités)
   SEARCH_DEBOUNCE: 500,          // ms d'attente après la frappe
 };
 
@@ -142,14 +141,11 @@ var State = {
   ws: null,
   reconnectCount: 0,
   reconnectTimer: null,
+  activeTab: null,
   mediaState: {},
-  // Jeu actuellement "en cours" (mémoire optimiste, pas de détection PC
-  // réelle — voir ShortcutsController.launchGame, qui l'alimente, et
-  // UI.updateHeaderGame, qui en dérive la notch/le sur-menu du header).
-  // { appId, name } ou null si aucun jeu lancé depuis le démarrage de l'app.
-  // Nom de champ conservé (steamRunning) malgré la suppression de la
-  // détection Steam le 2026-09-14 — renommer toucherait aussi
-  // app-ui-core.js et notch-menu.js pour un gain purement cosmétique.
+  // Jeu réellement en cours sur le PC, détecté par le serveur (message
+  // "game.state", appliqué par ShortcutsController.applyGameState) —
+  // { appId, name } ou null.
   steamRunning: null,
   currentFilter: 'track',
   searchDebounceTimer: null,
@@ -211,6 +207,26 @@ function setText(id, text) {
 function setImg(id, src) {
   var node = el(id);
   if (node && src) { node.src = src; node.style.display = 'block'; }
+}
+
+// Icône d'application : vraie icône extraite de l'exécutable par le serveur
+// (iconUrl, services/app_icons.py) si disponible, sinon emoji de repli.
+// Ne touche au DOM que si quelque chose a changé (appelée à chaque tick).
+function renderAppIcon(container, iconUrl, fallbackEmoji) {
+  if (!container) return;
+  var img = container.firstElementChild;
+  if (iconUrl) {
+    if (img && img.tagName === 'IMG' && img.getAttribute('src') === iconUrl) return;
+    container.textContent = '';
+    img = document.createElement('img');
+    img.className = 'app-icon-img';
+    img.alt = '';
+    img.src = iconUrl;
+    img.onerror = function() { container.textContent = fallbackEmoji || ''; };
+    container.appendChild(img);
+  } else if (container.textContent !== (fallbackEmoji || '') || img) {
+    container.textContent = fallbackEmoji || '';
+  }
 }
 
 function esc(str) {

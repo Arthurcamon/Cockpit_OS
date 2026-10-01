@@ -61,8 +61,8 @@ class SystemMonitorService:
 
         # État mis en cache, rafraîchi UNIQUEMENT par le poll périodique
         # (voir get_current_state/refresh_state) — une requête à la demande
-        # (system.state.request, envoyée à chaque connexion/reconnexion
-        # WebSocket) ne doit jamais déclencher elle-même une nouvelle lecture
+        # (abonnement au sujet "system", envoyé à chaque ouverture de
+        # l'onglet Setup ou reconnexion WebSocket) ne doit jamais déclencher elle-même une nouvelle lecture
         # psutil.cpu_percent() : ce compteur mesure l'usage depuis le DERNIER
         # appel, donc des requêtes à la demande fréquentes (ex: reconnexions
         # répétées) le réinitialisaient sans cesse et faisaient chuter la
@@ -319,7 +319,7 @@ class SystemMonitorService:
     # ── État complet ────────────────────────────────────────────────────────
 
     async def get_current_state(self) -> dict:
-        """Snapshot pour une demande à la demande (system.state.request) —
+        """Snapshot envoyé à un nouvel abonné au sujet "system" —
         retourne le dernier état calculé par le poll périodique plutôt que
         de déclencher une nouvelle lecture (voir _cached_state, et le
         commentaire dans __init__ sur le bug de sous-échantillonnage du

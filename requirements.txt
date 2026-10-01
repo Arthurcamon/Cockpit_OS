@@ -4,11 +4,18 @@ httpx>=0.27.0
 python-multipart>=0.0.12
 certifi>=2024.0.0
 psutil>=6.0.0               # onglet Setup : CPU/RAM/disques/réseau (services/system_monitor.py)
+icoextract>=0.3.0           # onglet Setup : vraies icônes des applis ouvertes (services/app_icons.py) — optionnel, emoji sinon
+Pillow                      # idem (conversion PNG des icônes)
 
 # --- Dépendances Windows (obligatoires sur Windows) ---
 # Installez-les avec :
-#   pip install winsdk pycaw comtypes
+#   pip install winsdk pycaw comtypes pynput
 #
 # winsdk      : Windows Media Session (contrôle Firefox, Spotify, Deezer…)
 # pycaw       : Volume et applications audio Windows
 # comtypes    : Requis par pycaw
+# pynput      : Souris/clavier déportés (onglet Remote, services/remote_input.py) —
+#               préféré à pyautogui pour ce cas d'usage temps réel : pas de délai
+#               ni de garde-fou global entre les appels, état clavier réel
+#               (appui/relâchement séparés) nécessaire pour les combinaisons de
+#               touches. Voir le commentaire en tête de services/remote_input.py.

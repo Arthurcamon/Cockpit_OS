@@ -16,6 +16,17 @@
 UI._audioAppsInitialized = false;
 
 // ── Applications audio & Mixeur Volume ─────────────────────────────────────
+
+// Emoji de repli quand le serveur n'a pas pu extraire l'icône de l'exécutable.
+function audioAppFallbackIcon(name) {
+  var n = (name || '').toLowerCase();
+  if (n.indexOf('spotify') !== -1) return '🎵';
+  if (n.indexOf('deezer') !== -1) return '🎧';
+  if (n.indexOf('chrome') !== -1 || n.indexOf('edge') !== -1 || n.indexOf('firefox') !== -1) return '🌐';
+  if (n.indexOf('vlc') !== -1) return '🍊';
+  if (n.indexOf('discord') !== -1) return '💬';
+  return '🔊';
+}
 UI.updateAudioApps = function(state) {
   var container = el('audio-apps-list');
   var masterVol = state.master_volume !== undefined ? Math.round(state.master_volume * 100) : 100;
@@ -136,6 +147,8 @@ UI.updateAudioApps = function(state) {
       var muteBtn = container.querySelector('.audio-app-mute-btn[data-pid="' + app.pid + '"]');
       if (muteBtn) {
         muteBtn.classList.toggle('muted', !!app.muted);
+        var item = muteBtn.closest('.audio-app-item-modern');
+        if (item) renderAppIcon(item.querySelector('.app-item-icon'), app.icon_url, audioAppFallbackIcon(app.name));
       }
     });
     return;
@@ -177,28 +190,24 @@ UI.updateAudioApps = function(state) {
     var vol = Math.round((app.volume || 0) * 100);
 
     var displayName = getDisplayNameForApp(app.name);
-    var icon = '🔊';
-    var nameLower = (app.name || '').toLowerCase();
-    if (nameLower.indexOf('spotify') !== -1) icon = '🎵';
-    else if (nameLower.indexOf('deezer') !== -1) icon = '🎧';
-    else if (nameLower.indexOf('chrome') !== -1 || nameLower.indexOf('edge') !== -1 || nameLower.indexOf('firefox') !== -1) icon = '🌐';
-    else if (nameLower.indexOf('vlc') !== -1) icon = '🍊';
-    else if (nameLower.indexOf('discord') !== -1) icon = '💬';
+    var icon = audioAppFallbackIcon(app.name);
 
     div.innerHTML =
       '<div class="app-item-info">' +
-        '<button class="sim-mixer-icon-btn audio-app-mute-btn ' + (app.muted ? 'muted' : '') + '" data-pid="' + app.pid + '" title="Mute/Démute ' + esc(displayName) + '" style="width:36px!important;height:36px!important;min-width:36px!important;border-radius:50%!important;padding:0;margin-right:6px;">' +
-          '<svg viewBox="0 0 24 24" fill="currentColor" style="width:18px!important;height:18px!important;">' +
+        '<button class="audio-app-mute-btn ' + (app.muted ? 'muted' : '') + '" data-pid="' + app.pid + '" title="Mute/Démute ' + esc(displayName) + '">' +
+          '<svg viewBox="0 0 24 24" fill="currentColor">' +
             '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>' +
           '</svg>' +
         '</button>' +
-        '<span class="app-item-icon">' + icon + '</span>' +
+        '<span class="app-item-icon"></span>' +
         '<span class="audio-app-name-modern">' + esc(displayName) + '</span>' +
       '</div>' +
       '<div class="app-item-slider-wrapper">' +
         '<input type="range" class="audio-app-slider-modern" data-pid="' + app.pid + '" min="0" max="100" value="' + vol + '" />' +
         '<span class="audio-app-value-modern font-mono-value">' + vol + '%</span>' +
       '</div>';
+
+    renderAppIcon(div.querySelector('.app-item-icon'), app.icon_url, icon);
 
     var slider = div.querySelector('.audio-app-slider-modern');
     var valLabel = div.querySelector('.audio-app-value-modern');
@@ -235,181 +244,7 @@ UI.updateAudioApps = function(state) {
   });
 };
 
-// ── Périphériques Audio (Sortie & Entrée) ────────────────────────────────
-UI.updateAudioDevices = function(state) {
-  if (!state) return;
-
-  var outputs = state.output_devices || [];
-  var inputs = state.input_devices || [];
-
-  var outContainer = el('audio-output-devices');
-  if (outContainer) {
-    outContainer.innerHTML = '';
-    if (!outputs.length) {
-      outContainer.innerHTML = '<span class="empty-state" style="padding:4px;font-size:16px;">Aucun périphérique de sortie</span>';
-    } else {
-      outputs.forEach(function(dev) {
-        var button = document.createElement('button');
-        button.className = 'device-pill' + (dev.active ? ' device-pill--active' : '');
-        button.setAttribute('data-id', dev.id);
-        button.innerHTML = (dev.icon || '🔊') + ' ' + esc(dev.name) + (dev.active ? ' <span class="active-badge" style="font-size:14px;opacity:0.8;margin-left:4px;">(Actif)</span>' : '');
-        button.title = "Cliquer pour définir comme périphérique par défaut";
-        button.addEventListener('click', function() {
-          UI.selectAudioDevice(dev.id, 'output');
-        });
-        outContainer.appendChild(button);
-      });
-    }
-  }
-
-  var inContainer = el('audio-input-devices');
-  if (inContainer) {
-    inContainer.innerHTML = '';
-    if (!inputs.length) {
-      inContainer.innerHTML = '<span class="empty-state" style="padding:4px;font-size:16px;">Aucun périphérique d\'entrée</span>';
-    } else {
-      inputs.forEach(function(dev) {
-        var button = document.createElement('button');
-        button.className = 'device-pill' + (dev.active ? ' device-pill--active' : '');
-        button.setAttribute('data-id', dev.id);
-        button.innerHTML = (dev.icon || '🎙️') + ' ' + esc(dev.name) + (dev.active ? ' <span class="active-badge" style="font-size:14px;opacity:0.8;margin-left:4px;">(Actif)</span>' : '');
-        button.title = "Cliquer pour définir comme périphérique par défaut";
-        button.addEventListener('click', function() {
-          UI.selectAudioDevice(dev.id, 'input');
-        });
-        inContainer.appendChild(button);
-      });
-    }
-  }
-};
-
-UI.selectAudioDevice = function(deviceId, direction) {
-  var containerId = direction === 'output' ? 'audio-output-devices' : 'audio-input-devices';
-  var container = el(containerId);
-  if (container) {
-    var pills = container.querySelectorAll('.device-pill');
-    pills.forEach(function(pill) {
-      var isTarget = pill.getAttribute('data-id') === deviceId;
-      pill.classList.toggle('device-pill--active', isTarget);
-      var badge = pill.querySelector('.active-badge');
-      if (isTarget) {
-        if (!badge) {
-          var bSpan = document.createElement('span');
-          bSpan.className = 'active-badge';
-          bSpan.style.cssText = 'font-size:14px;opacity:0.8;margin-left:4px;';
-          bSpan.textContent = '(Actif)';
-          pill.appendChild(bSpan);
-        }
-      } else {
-        if (badge) badge.remove();
-      }
-    });
-  }
-  send({
-    type: 'audio.command',
-    command: 'audio.device.set_default',
-    device_id: deviceId,
-    direction: direction
-  });
-  UI.showToast("Périphérique " + (direction === 'output' ? 'de sortie' : 'd\'entrée') + " sélectionné", "info");
-};
-
-// ── Options & Gestion Bluetooth ──────────────────────────────────────────
-UI.updateBluetooth = function(state) {
-  if (!state || !state.bluetooth) return;
-  var bt = state.bluetooth;
-  var isEnabled = !!bt.enabled;
-  var rawDevices = bt.devices || [];
-
-  // Seuls les éléments déjà connus / appairés par l'ordinateur
-  var devices = rawDevices.filter(function(dev) {
-    return dev && dev.paired !== false;
-  });
-
-  // Dédupliquer les sous-protocoles/transports ayant le même nom nettoyé
-  var seenNames = {};
-  var uniqueDevices = [];
-  devices.forEach(function(dev) {
-    var normName = (dev.name || '').toLowerCase().trim();
-    if (!seenNames[normName]) {
-      seenNames[normName] = dev;
-      uniqueDevices.push(dev);
-    } else {
-      // Si une entrée avec le même nom est connectée, mettre à jour le statut global
-      if (dev.connected) {
-        seenNames[normName].connected = true;
-        seenNames[normName].id = dev.id;
-      }
-    }
-  });
-  devices = uniqueDevices;
-
-  // Trier la liste pour placer les appareils CONNECTÉS EN PREMIER
-  devices.sort(function(a, b) {
-    if (a.connected && !b.connected) return -1;
-    if (!a.connected && b.connected) return 1;
-    return (a.name || '').localeCompare(b.name || '');
-  });
-
-  var badge = el('bluetooth-status-badge');
-  if (badge) {
-    badge.textContent = isEnabled ? 'Activé' : 'Désactivé';
-    badge.className = 'bluetooth-status-badge' + (isEnabled ? '' : ' bluetooth-status-badge--disabled');
-  }
-
-  var toggle = el('bluetooth-power-toggle');
-  if (toggle && document.activeElement !== toggle) {
-    toggle.checked = isEnabled;
-  }
-
-  var container = el('bluetooth-devices-list');
-  if (!container) return;
-
-  container.innerHTML = '';
-
-  if (!isEnabled) {
-    container.innerHTML = '<p class="empty-state" style="padding:16px 0;">Le Bluetooth est désactivé</p>';
-    return;
-  }
-
-  if (!devices.length) {
-    container.innerHTML = '<p class="empty-state" style="padding:16px 0;">Aucun appareil Bluetooth connu</p>';
-    return;
-  }
-
-  devices.forEach(function(dev) {
-    var item = document.createElement('div');
-    item.className = 'bluetooth-item' + (dev.connected ? ' bluetooth-item--active' : '');
-    item.setAttribute('data-bt-id', dev.id);
-
-    var icon = dev.icon || '📶';
-    var statusText = dev.connected ? 'Connecté' : (dev.paired ? 'Appairé' : 'Non connecté');
-    var batteryText = dev.battery !== null && dev.battery !== undefined ? '🔋 ' + dev.battery + '%' : '';
-
-    item.innerHTML =
-      '<span class="bluetooth-item__icon">' + icon + '</span>' +
-      '<div class="bluetooth-item__info">' +
-        '<span class="bluetooth-item__name">' + esc(dev.name) + '</span>' +
-        '<div class="bluetooth-item__meta">' +
-          '<span class="bt-status-label">' + statusText + '</span>' +
-          (batteryText ? '<span class="bluetooth-item__battery">' + batteryText + '</span>' : '') +
-        '</div>' +
-      '</div>' +
-      '<button class="bluetooth-item__btn ' + (dev.connected ? 'bluetooth-item__btn--disconnect' : 'bluetooth-item__btn--connect') + '">' +
-        (dev.connected ? 'Déconnecter' : 'Connecter') +
-      '</button>';
-
-    var btn = item.querySelector('.bluetooth-item__btn');
-    if (btn) {
-      btn.addEventListener('click', function() {
-        UI.toggleBluetoothDeviceConnection(dev.id, !dev.connected);
-      });
-    }
-
-    container.appendChild(item);
-  });
-};
-
+// ── Bluetooth (actions réutilisées par le widget Réseau de Setup) ────────
 UI.toggleBluetoothPower = function(enabled) {
   send({
     type: 'bluetooth.command',
@@ -419,31 +254,7 @@ UI.toggleBluetoothPower = function(enabled) {
   UI.showToast("Bluetooth " + (enabled ? "activé" : "désactivé"), "info");
 };
 
-UI.scanBluetooth = function() {
-  send({
-    type: 'bluetooth.command',
-    command: 'bluetooth.scan'
-  });
-  UI.showToast("Recherche des appareils Bluetooth...", "info");
-};
-
 UI.toggleBluetoothDeviceConnection = function(deviceId, connect) {
-  var container = el('bluetooth-devices-list');
-  if (container) {
-    var item = container.querySelector('[data-bt-id="' + deviceId + '"]');
-    if (item) {
-      item.classList.toggle('bluetooth-item--active', connect);
-      var btn = item.querySelector('.bluetooth-item__btn');
-      if (btn) {
-        btn.textContent = connect ? 'Déconnecter' : 'Connecter';
-        btn.className = 'bluetooth-item__btn ' + (connect ? 'bluetooth-item__btn--disconnect' : 'bluetooth-item__btn--connect');
-      }
-      var metaStatus = item.querySelector('.bt-status-label');
-      if (metaStatus) {
-        metaStatus.textContent = connect ? 'Connecté' : 'Non connecté';
-      }
-    }
-  }
   send({
     type: 'bluetooth.command',
     command: connect ? 'bluetooth.connect' : 'bluetooth.disconnect',

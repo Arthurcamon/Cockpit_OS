@@ -155,6 +155,9 @@ var Deezer = {
     }, 400);
   },
   openAlbum: function(albumId, title, coverUrl, artistName) {
+    // Contexte posé avant la requête : une réponse tardive d'une playlist ou
+    // d'un autre album ouvert juste avant ne doit pas s'afficher ici.
+    State.tracksContext = { albumId: albumId };
     UI.showTracksSkeleton(); // Affiche le squelette de chargement des morceaux de l'album
     send({ type: 'deezer.album.tracks', album_id: albumId });
     el('dz-tracks-title').textContent = title || 'Album';
@@ -164,6 +167,7 @@ var Deezer = {
     pushBreadcrumb(title || 'Album', 'tracks', { type: 'album', id: albumId, title: title, coverUrl: coverUrl, artistName: artistName });
   },
   openArtist: function(artistId, name, imgUrl) {
+    State.albumsContext = { artistId: artistId };
     UI.showAlbumsSkeleton(); // Affiche le squelette de chargement des albums
     send({ type: 'deezer.artist.albums', artist_id: artistId });
     el('dz-artist-name').textContent = name || 'Artiste';
@@ -172,6 +176,7 @@ var Deezer = {
     pushBreadcrumb(name || 'Artiste', 'albums', { type: 'artist', id: artistId, name: name, imgUrl: imgUrl });
   },
   search: function(query, filter) {
+    State.lastSearch = { query: query, filter: filter };
     UI.showSearchResultsSkeleton(); // Affiche le squelette de chargement des résultats de recherche
     send({ type: 'deezer.search', query: query, filter: filter });
   },

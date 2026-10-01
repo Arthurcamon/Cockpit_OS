@@ -10,6 +10,10 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 function connectWS() {
+  // Une connexion est déjà en cours ou ouverte : ne pas en empiler une deuxième
+  // (appel possible depuis le réveil de l'écran ou le retour du réseau).
+  if (State.ws && (State.ws.readyState === WebSocket.CONNECTING || State.ws.readyState === WebSocket.OPEN)) return;
+  clearTimeout(State.reconnectTimer);
   UI.setStatus('connecting', 'Connexion…');
 
   var ws = new WebSocket(CONFIG.WS_URL);
@@ -18,13 +22,13 @@ function connectWS() {
   ws.onopen = function() {
     State.reconnectCount = 0;
     UI.setStatus('connected', 'Connecté au PC');
+    UI.setOffline(false);
     // Demande de l'état initial au démarrage
     send({ type: 'media.state.request' });
     send({ type: 'audio.state.request' });
-    send({ type: 'system.state.request' });
-    send({ type: 'apps.state.request' });
-    send({ type: 'wifi.state.request' });
+    send({ type: 'game.state.request' });
     send({ type: 'deezer.playlists' });
+    syncSubscriptions();
   };
 
   ws.onmessage = function(event) {
@@ -34,20 +38,21 @@ function connectWS() {
   };
 
   ws.onerror = function() {
+    if (ws !== State.ws) return;
     UI.setStatus('disconnected', 'Erreur');
   };
 
   ws.onclose = function() {
+    if (ws !== State.ws) return;
     UI.setStatus('disconnected', 'Déconnecté');
+    UI.setOffline(true);
     scheduleReconnect();
   };
 }
 
+// Tablette allumée en permanence : on ne renonce jamais, l'attente plafonne
+// à WS_RECONNECT_DELAY_MAX entre deux essais.
 function scheduleReconnect() {
-  if (State.reconnectCount >= CONFIG.WS_MAX_RECONNECTS) {
-    UI.setStatus('disconnected', 'Reconnexion impossible');
-    return;
-  }
   State.reconnectCount++;
   // Backoff exponentiel avec gigue pour éviter les tempêtes de reconnexion
   var jitter = Math.random() * 500;
@@ -60,11 +65,31 @@ function scheduleReconnect() {
   State.reconnectTimer = setTimeout(connectWS, delay);
 }
 
+// Réessai immédiat, sans attendre la fin du délai en cours : écran rallumé,
+// réseau revenu, ou bouton "Réessayer" du bandeau hors ligne.
+function reconnectNow() {
+  if (State.ws && State.ws.readyState === WebSocket.OPEN) return;
+  State.reconnectCount = 0;
+  connectWS();
+}
+
 /** Envoie un objet JSON via WebSocket. */
 function send(obj) {
   if (State.ws && State.ws.readyState === WebSocket.OPEN) {
     State.ws.send(JSON.stringify(obj));
   }
+}
+
+// Flux coûteux côté PC, demandés uniquement par les onglets qui les
+// affichent — et coupés quand l'écran de la tablette est éteint/masqué.
+var TAB_TOPICS = {
+  setup: ['system', 'apps', 'wifi'],
+  shortcuts: ['apps']
+};
+
+function syncSubscriptions() {
+  var topics = document.hidden ? [] : (TAB_TOPICS[State.activeTab] || []);
+  send({ type: 'subscribe', topics: topics });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -285,8 +310,6 @@ function handleMessage(data) {
     case 'audio.state':
       State.audioState = data;
       UI.updateAudioApps(data);
-      UI.updateAudioDevices(data);
-      UI.updateBluetooth(data);
       UI.updateSetupBluetooth(data);
       break;
 
@@ -300,6 +323,10 @@ function handleMessage(data) {
       UI.updateSetupWifi(data);
       break;
 
+    case 'game.state':
+      if (window.ShortcutsController) window.ShortcutsController.applyGameState(data.running);
+      break;
+
     case 'wifi.error':
       if (data.message) UI.showToast(data.message, 'error');
       break;
@@ -307,10 +334,15 @@ function handleMessage(data) {
     case 'apps.state':
       State.appsState = data;
       UI.updateAppsGrid(data);
+      if (window.ShortcutsController) window.ShortcutsController.applyRunningStatus();
       break;
 
     case 'deezer.playlists.results':
       var playlistsResult = data.playlists || [];
+      // Stocké ici (et pas seulement dans renderPlaylists, qui sort tôt si
+      // l'onglet Deezer n'est pas encore chargé) pour pouvoir le rendre à
+      // l'ouverture différée de l'onglet.
+      State.allPlaylists = playlistsResult;
       console.log("[Deezer] Playlists reçues dans le navigateur :", playlistsResult.map(function(p) { return p.id + ' - ' + p.title; }));
       UI.renderPlaylists(playlistsResult);
       break;
@@ -381,15 +413,21 @@ function handleMessage(data) {
       }
       break;
 
+    // Réponses tardives ignorées si l'utilisateur a déjà ouvert autre chose
+    // entre la demande et l'arrivée de la réponse.
     case 'deezer.album.tracks.results':
+      if (!State.tracksContext || String(State.tracksContext.albumId) !== String(data.album_id)) break;
       UI.renderTracks(data.tracks || [], { albumId: data.album_id });
       break;
 
     case 'deezer.artist.albums.results':
+      if (!State.albumsContext || String(State.albumsContext.artistId) !== String(data.artist_id)) break;
       UI.renderAlbums(data.albums || []);
       break;
 
     case 'deezer.search.results':
+      if (State.lastSearch && data.query !== undefined &&
+          (data.query !== State.lastSearch.query || data.filter !== State.lastSearch.filter)) break;
       UI.renderSearchResults(data.results || [], data.filter);
       break;
 

@@ -1,0 +1,144 @@
+<!-- ══ Onglet Remote — souris + clavier déportés ═══════════════════════════════
+     Référence : Downloads/onglet-remote.html (maquette). Palette et tokens de
+     design-tokens.css existant, pas une nouvelle charte (--notch-blue,
+     --accent-2, --rc-surface-1/2, --rc-text-*, --danger, --rc-connected-dot).
+     Toutes les classes sont préfixées `rt-` (voir la convention déjà en place
+     dans endurance.css : ce préfixe évite toute collision avec les classes
+     génériques d'autres onglets).
+
+     ÉCARTS ASSUMÉS PAR RAPPORT À LA MAQUETTE (voir web/js/remote.js pour le
+     détail du fonctionnement) :
+       • Une touche Retour arrière (⌫) est ajoutée en fin de 1ʳᵉ rangée — la
+         maquette n'en a aucune, ce qui rendrait le clavier inutilisable pour
+         corriger une frappe.
+       • La touche "▲▼" de la maquette (un seul pavé, deux glyphes) est
+         scindée en deux zones tactiles empilées (Haut / Bas) : un seul bouton
+         ne peut pas envoyer deux touches différentes.
+       • Aucune touche Tabulation n'est ajoutée (absente de la maquette,
+         moins bloquante que l'absence de Retour arrière) — Alt+Tab reste
+         disponible via la rangée de raccourcis.
+     ════════════════════════════════════════════════════════════════════════ -->
+<div class="rt-screen">
+
+  <!-- Pavé tactile — voir remote.js pour la reconnaissance de geste (tap /
+       appui long / glisser / 2 doigts). Contour neutre au repos, dégradé
+       bleu→violet + glow (mêmes tokens que la notch du header, --notch-border/
+       --notch-glow) tant qu'un doigt est posé (.is-active, posée en JS). -->
+  <div class="rt-touchpad" id="rt-touchpad">
+    <div class="rt-touchpad__corner">PAVÉ TACTILE</div>
+    <div class="rt-status" id="rt-status-badge">
+      <span class="rt-status__dot"></span>
+      <span id="rt-status-label">CONNEXION…</span>
+    </div>
+    <div class="rt-touchpad__hint">
+      <div class="rt-touchpad__icon">✋</div>
+      <div class="rt-touchpad__legend">
+        <div><b>Glisser</b>Déplacer le curseur</div>
+        <div><b>Tap</b>Clic gauche</div>
+        <div><b>Appui long</b>Clic droit</div>
+        <div><b>2 doigts</b>Défilement</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rangée de raccourcis — chaque bouton envoie UN SEUL message
+       {"type":"shortcut","name":...} : la combinaison est assemblée et
+       séquencée côté serveur (services/remote_input.py), jamais reconstruite
+       à partir de deux appuis réseau séparés (ordre non garanti). -->
+  <div class="rt-shortcuts" id="rt-shortcuts">
+    <button type="button" class="rt-sc" data-shortcut="alt_tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="14" y="15" width="7" height="7" rx="1"/><rect x="3" y="15" width="7" height="7" rx="1"/></svg>Alt + Tab</button>
+    <button type="button" class="rt-sc" data-shortcut="win"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Win</button>
+    <button type="button" class="rt-sc rt-sc--danger" data-shortcut="escape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>Échap</button>
+    <button type="button" class="rt-sc" data-shortcut="screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Capture d'écran</button>
+    <button type="button" class="rt-sc" data-shortcut="ctrl_alt_del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><line x1="4" y1="10" x2="20" y2="10"/></svg>Ctrl + Alt + Suppr</button>
+    <button type="button" class="rt-sc" data-shortcut="close_window"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>Fermer fenêtre</button>
+    <button type="button" class="rt-sc" data-shortcut="show_desktop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Bureau</button>
+  </div>
+
+  <!-- Clavier AZERTY — toujours visible. Attributs consommés par remote.js :
+         data-char="<défaut>" [data-shift-char="<Maj>"] : caractère injecté
+           tel quel côté PC (Unicode, indépendant de la disposition du PC) ;
+           le JS calcule lui-même lequel des deux envoyer (Maj tenu / Verr.
+           Maj actif — voir plus bas).
+         data-named="<nom>"   : touche non imprimable, appui+relâchement
+           immédiat (Entrée, ⌫, ◄▲▼►).
+         data-mod="<nom>"     : modificateur RÉELLEMENT maintenu côté PC tant
+           que le doigt reste posé (Ctrl/Alt/Alt Gr/Win/Maj).
+         data-toggle="capslock" : bascule Verr. Maj (persistant, contrairement
+           aux modificateurs ci-dessus qui ne sont maintenus qu'au toucher). -->
+  <div class="rt-keyboard" id="rt-keyboard">
+    <div class="rt-kb-row">
+      <button type="button" class="rt-key" data-char="&amp;" data-shift-char="1">&amp;<span class="rt-key__sub">1</span></button>
+      <button type="button" class="rt-key" data-char="é" data-shift-char="2">é<span class="rt-key__sub">2</span></button>
+      <button type="button" class="rt-key" data-char="&quot;" data-shift-char="3">"<span class="rt-key__sub">3</span></button>
+      <button type="button" class="rt-key" data-char="'" data-shift-char="4">'<span class="rt-key__sub">4</span></button>
+      <button type="button" class="rt-key" data-char="(" data-shift-char="5">(<span class="rt-key__sub">5</span></button>
+      <button type="button" class="rt-key" data-char="-" data-shift-char="6">-<span class="rt-key__sub">6</span></button>
+      <button type="button" class="rt-key" data-char="è" data-shift-char="7">è<span class="rt-key__sub">7</span></button>
+      <button type="button" class="rt-key" data-char="_" data-shift-char="8">_<span class="rt-key__sub">8</span></button>
+      <button type="button" class="rt-key" data-char="ç" data-shift-char="9">ç<span class="rt-key__sub">9</span></button>
+      <button type="button" class="rt-key" data-char="à" data-shift-char="0">à<span class="rt-key__sub">0</span></button>
+      <button type="button" class="rt-key" data-char=")" data-shift-char="°">)<span class="rt-key__sub">°</span></button>
+      <button type="button" class="rt-key" data-char="=" data-shift-char="+">=<span class="rt-key__sub">+</span></button>
+      <!-- Retour arrière — ajouté, voir l'en-tête de ce fichier. -->
+      <button type="button" class="rt-key rt-key--wide" data-named="backspace" aria-label="Retour arrière">⌫</button>
+    </div>
+    <div class="rt-kb-row">
+      <button type="button" class="rt-key rt-key--wide" data-char="a" data-shift-char="A">A</button>
+      <button type="button" class="rt-key" data-char="z" data-shift-char="Z">Z</button>
+      <button type="button" class="rt-key" data-char="e" data-shift-char="E">E</button>
+      <button type="button" class="rt-key" data-char="r" data-shift-char="R">R</button>
+      <button type="button" class="rt-key" data-char="t" data-shift-char="T">T</button>
+      <button type="button" class="rt-key" data-char="y" data-shift-char="Y">Y</button>
+      <button type="button" class="rt-key" data-char="u" data-shift-char="U">U</button>
+      <button type="button" class="rt-key" data-char="i" data-shift-char="I">I</button>
+      <button type="button" class="rt-key" data-char="o" data-shift-char="O">O</button>
+      <button type="button" class="rt-key" data-char="p" data-shift-char="P">P</button>
+      <button type="button" class="rt-key" data-char="^" data-shift-char="¨">^</button>
+      <button type="button" class="rt-key rt-key--wide rt-key--enter" data-named="enter">Entrée</button>
+    </div>
+    <div class="rt-kb-row">
+      <button type="button" class="rt-key rt-key--xwide" data-toggle="capslock">Verr. Maj</button>
+      <button type="button" class="rt-key" data-char="q" data-shift-char="Q">Q</button>
+      <button type="button" class="rt-key" data-char="s" data-shift-char="S">S</button>
+      <button type="button" class="rt-key" data-char="d" data-shift-char="D">D</button>
+      <button type="button" class="rt-key" data-char="f" data-shift-char="F">F</button>
+      <button type="button" class="rt-key" data-char="g" data-shift-char="G">G</button>
+      <button type="button" class="rt-key" data-char="h" data-shift-char="H">H</button>
+      <button type="button" class="rt-key" data-char="j" data-shift-char="J">J</button>
+      <button type="button" class="rt-key" data-char="k" data-shift-char="K">K</button>
+      <button type="button" class="rt-key" data-char="l" data-shift-char="L">L</button>
+      <button type="button" class="rt-key" data-char="m" data-shift-char="M">M</button>
+      <button type="button" class="rt-key rt-key--xwide" data-char="ù" data-shift-char="%">ù</button>
+    </div>
+    <div class="rt-kb-row">
+      <button type="button" class="rt-key rt-key--xwide rt-key--mod" data-mod="shift">Shift</button>
+      <button type="button" class="rt-key" data-char="w" data-shift-char="W">W</button>
+      <button type="button" class="rt-key" data-char="x" data-shift-char="X">X</button>
+      <button type="button" class="rt-key" data-char="c" data-shift-char="C">C</button>
+      <button type="button" class="rt-key" data-char="v" data-shift-char="V">V</button>
+      <button type="button" class="rt-key" data-char="b" data-shift-char="B">B</button>
+      <button type="button" class="rt-key" data-char="n" data-shift-char="N">N</button>
+      <button type="button" class="rt-key" data-char="," data-shift-char="?">,</button>
+      <button type="button" class="rt-key" data-char=";" data-shift-char=".">;</button>
+      <button type="button" class="rt-key" data-char=":" data-shift-char="/">:</button>
+      <button type="button" class="rt-key" data-char="!" data-shift-char="§">!</button>
+      <button type="button" class="rt-key rt-key--xwide rt-key--mod" data-mod="shift">Shift</button>
+    </div>
+    <div class="rt-kb-row">
+      <button type="button" class="rt-key rt-key--wide rt-key--mod" data-mod="ctrl">Ctrl</button>
+      <button type="button" class="rt-key rt-key--mod" data-mod="win">Win</button>
+      <button type="button" class="rt-key rt-key--mod" data-mod="alt">Alt</button>
+      <button type="button" class="rt-key rt-key--space" data-named="space">Espace</button>
+      <button type="button" class="rt-key rt-key--mod" data-mod="altgr">Alt Gr</button>
+      <button type="button" class="rt-key rt-key--mod" data-mod="ctrl">Ctrl</button>
+      <button type="button" class="rt-key" data-named="left" aria-label="Gauche">◄</button>
+      <div class="rt-key rt-key--updown">
+        <button type="button" class="rt-key__half" data-named="up" aria-label="Haut">▲</button>
+        <button type="button" class="rt-key__half" data-named="down" aria-label="Bas">▼</button>
+      </div>
+      <button type="button" class="rt-key" data-named="right" aria-label="Droite">►</button>
+    </div>
+  </div>
+
+</div>

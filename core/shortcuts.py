@@ -7,6 +7,7 @@ import ctypes
 import json
 import os
 import platform
+import re
 import subprocess
 from pathlib import Path
 
@@ -149,6 +150,69 @@ def get_games_missing_cover() -> list[dict]:
     return [a for a in _SHORTCUTS_CONFIG["apps"] if a.get("type") == "game" and not a.get("cover_path")]
 
 
+# --- Jeu en cours d'exécution (notch du header, vignettes Jeux) ---
+# Deux sources, la première qui répond l'emporte :
+#  1. jeux Steam (command "steam://rungameid/<id>") : Steam écrit l'id du jeu
+#     lancé dans HKCU\Software\Valve\Steam\RunningAppID (0 sinon) — fiable
+#     même quand on ignore le nom de l'exécutable (process_names vide) ;
+#  2. tout jeu ayant des process_names : présence d'un de ces processus.
+
+_STEAM_RUNGAMEID_RE = re.compile(r"steam://rungameid/(\d+)", re.IGNORECASE)
+
+
+def _read_steam_running_appid() -> int:
+    if not _IS_WINDOWS:
+        return 0
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as key:
+            value, _ = winreg.QueryValueEx(key, "RunningAppID")
+            return int(value or 0)
+    except (OSError, ValueError):
+        return 0
+
+
+def _running_process_names() -> set[str]:
+    try:
+        import psutil
+    except ImportError:
+        return set()
+    names = set()
+    for proc in psutil.process_iter(["name"]):
+        name = proc.info.get("name")
+        if name:
+            names.add(name.lower())
+    return names
+
+
+def detect_running_game_sync() -> dict | None:
+    """{"id", "name"} du premier jeu configuré actuellement lancé, sinon None.
+    Bloquant (registre + liste des processus) : à appeler via to_thread."""
+    games = [a for a in _SHORTCUTS_CONFIG["apps"] if a.get("type") == "game"]
+    if not games:
+        return None
+
+    steam_appid = _read_steam_running_appid()
+    process_names = None
+    for game in games:
+        match = _STEAM_RUNGAMEID_RE.search(game.get("command") or "")
+        if match and steam_appid and int(match.group(1)) == steam_appid:
+            return {"id": game["id"], "name": game.get("name") or game["id"]}
+
+        wanted = {p.lower() for p in (game.get("process_names") or []) if p}
+        if wanted:
+            if process_names is None:
+                process_names = _running_process_names()
+            if wanted & process_names:
+                return {"id": game["id"], "name": game.get("name") or game["id"]}
+    return None
+
+
+async def refresh_game_state() -> dict:
+    running = await asyncio.to_thread(detect_running_game_sync)
+    return {"type": "game.state", "running": running}
+
+
 # --- Fenêtres ouvertes : repli si l'énumération Win32 échoue ---
 
 MOCK_WINDOWS = [
@@ -164,23 +228,6 @@ MOCK_WINDOWS = [
 async def get_apps():
     """Retourne la liste des applications rapides (depuis shortcuts_config.json)."""
     return _SHORTCUTS_CONFIG["apps"]
-
-
-@router.get("/apps/status")
-async def get_apps_status():
-    """
-    Retourne, pour chaque app configurée, si elle est actuellement ouverte
-    (même détection Win32 que /launch — voir _find_window_for_process_names).
-    Utilisé par le client pour afficher un indicateur "déjà lancée" sur les
-    tuiles Apps rapides.
-    """
-    if platform.system() != "Windows":
-        return {app["id"]: False for app in _SHORTCUTS_CONFIG["apps"]}
-
-    return {
-        app["id"]: _find_window_for_process_names(app.get("process_names") or []) is not None
-        for app in _SHORTCUTS_CONFIG["apps"]
-    }
 
 
 # ── Détection "app déjà ouverte" (focus au lieu de relancer) ────────────────
@@ -278,9 +325,9 @@ async def _launch_app_by_id(app_id: str) -> dict:
 
     try:
         subprocess.Popen(command, shell=True, creationflags=_CREATE_NO_WINDOW)
-    except OSError as e:
-        logger.error(f"[Shortcuts] Échec lancement '{app_id}' ({command!r}) : {e}")
-        raise HTTPException(status_code=500, detail=f"Échec du lancement de '{name}' : {e}")
+    except OSError:
+        logger.exception(f"[Shortcuts] Échec lancement '{app_id}' ({command!r})")
+        raise HTTPException(status_code=500, detail=f"Échec du lancement de '{name}' — voir les logs du PC")
 
     return {"status": "ok", "app_id": app_id, "action": "launched", "message": f"Application '{name}' lancée"}
 
@@ -336,9 +383,9 @@ async def system_action(action: str):
 
     try:
         await asyncio.to_thread(_run_system_action_sync, action)
-    except (OSError, subprocess.CalledProcessError) as e:
-        logger.error(f"[Shortcuts] Échec action système '{action}' : {e}")
-        raise HTTPException(status_code=500, detail=f"Échec de l'action système '{action}' : {e}")
+    except (OSError, subprocess.CalledProcessError):
+        logger.exception(f"[Shortcuts] Échec action système '{action}'")
+        raise HTTPException(status_code=500, detail=f"Échec de l'action système '{action}' — voir les logs du PC")
 
     delay_note = " (dans 10s)" if action in ("restart", "shutdown") else ""
     return {"status": "ok", "action": action, "message": f"Action système '{action}' exécutée avec succès{delay_note}"}
