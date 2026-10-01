@@ -1,0 +1,5 @@
+# Dépendances des tests uniquement (en plus de ../requirements.txt).
+# Après installation : les tests navigateur utilisent Microsoft Edge déjà installé
+# (channel="msedge"), aucun « playwright install » n'est nécessaire.
+playwright
+websockets
