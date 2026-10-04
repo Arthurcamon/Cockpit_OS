@@ -62,8 +62,8 @@ var UI = {
   },
 
   // ── Config par widget "état média" — un seul point de vérité pour du HTML
-  // qui apparaît à 5 endroits différents dans l'UI (onglet Média, mini-player,
-  // Dashboard, Deezer, sync Endurance). Voir _renderMediaWidget ci-dessous.
+  // qui apparaît à plusieurs endroits de l'UI (notch, sur-menu de la notch,
+  // Dashboard, Deezer, Endurance). Voir _renderMediaWidget ci-dessous.
   MEDIA_WIDGET_CONFIGS: {
     media: {
       titleId: 'media-title', artistId: 'media-artist', albumId: 'media-album',
@@ -81,11 +81,6 @@ var UI = {
       shuffleId: 'sim-media-shuffle', repeatId: 'sim-media-repeat', repeatIconId: 'sim-media-repeat-icon',
       progress: { fillId: 'sim-media-progress', thumbId: 'sim-media-progress-thumb', posId: 'sim-media-pos', durId: 'sim-media-dur' },
     },
-    mini: {
-      titleId: 'mini-title', artistId: 'mini-artist',
-      coverImgId: 'mini-cover', coverPlaceholderId: 'mini-cover-placeholder',
-      playIconId: 'mini-play-icon',
-    },
     notch: {
       titleId: 'notch-title', artistId: 'notch-sub',
       // Version raccourcie par rapport aux autres widgets média — la notch
@@ -95,7 +90,7 @@ var UI = {
       coverImgId: 'notch-cover', coverPlaceholderId: 'notch-cover-placeholder',
     },
     // Sur-menu de la notch (étape 1) — même source State.mediaState, mêmes
-    // commandes Media.* que le mini-lecteur/l'onglet Média, juste un jeu
+    // commandes Media.* que les autres lecteurs, juste un jeu
     // d'IDs à part pour ce widget-ci.
     notchMenu: {
       titleId: 'notchmenu-title', artistId: 'notchmenu-artist',
@@ -243,11 +238,6 @@ var UI = {
     thumbs.forEach(function(thumb) { thumb.style.left = pct + '%'; });
     posEls.forEach(function(posEl) { posEl.textContent = formatTime(position); });
     durEls.forEach(function(durEl) { durEl.textContent = formatTime(duration); });
-  },
-
-  // ── Mini-lecteur (footer) ────────────────────────────────────────────────
-  updateMiniPlayer: function(state) {
-    this._renderMediaWidget(this.MEDIA_WIDGET_CONFIGS.mini, state);
   },
 
   // ── Notch (header) — mémorise l'état de chaque moitié (musique/jeu) pour

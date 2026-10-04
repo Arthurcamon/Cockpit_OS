@@ -81,24 +81,42 @@
      depuis qu'il vit dans .app-main et se dimensionne par son propre padding
      (36px 44px 0), comme dans la maquette de référence — voir .header,
      style.css, et le journal de refonte. */
-  /* Header + rail agrandis par rapport à la maquette (demandes explicites du
-     2026-09-03, hors-maquette assumé) — deux facteurs séparés, réutilisés
-     dans toutes les valeurs de style.css scopées à leur composant via
-     calc(Npx * var(--xxx-scale)). Rien d'autre (panels, tuiles, grille)
-     n'est concerné : ces facteurs ne doivent pas se propager ailleurs.
-     --nav-scale : rail à +10% (une seule demande, jamais retouchée) — la
-     largeur du rail (--nav-w, mark, icônes) suit toujours ce facteur, pas
-     concernée par la maquette finale de Raccourcis (point 7, sidebar).
+  /* Facteur d'échelle du header, réutilisé dans les valeurs de style.css
+     scopées à ce composant via calc(Npx * var(--header-scale)). Rien d'autre
+     (panels, tuiles, grille) n'est concerné : ne pas le propager ailleurs.
      --header-scale : était à ×1,6 (quatre agrandissements successifs du
      2026-09-03, avant la maquette finale) — remis à 1 (2026-09-04, retour
      "taille exacte de la maquette" demandé après le point 8) : le header et
      la notch (dimensions uniquement — sa bordure dégradée/son glow restent
      des valeurs statiques, jamais concernées par ce facteur) reprennent
      leurs tailles littérales. */
-  --nav-scale: 1.1;
   --header-scale: 1;
-  --nav-w: calc(148px * var(--nav-scale)); /* base maquette : 148px */
   --footer-h: 0px;
+
+  /* ── Bandeau d'onglets (rail) — référence docs/design/bandeau-onglets-
+     reference.html. Valeurs de la référence (en px CSS d'un écran de bureau)
+     reprises telles quelles × --rail-scale (1,5, option B validée le
+     2026-10-01) : le canevas 1920×1200 s'affiche pixel pour pixel sur la
+     tablette, où les libellés de 11px seraient illisibles. Préfixe --rail-*
+     car --bg/--accent existent déjà ici avec d'autres valeurs. */
+  --rail-scale: 1.5;
+  --nav-w:              calc(104px * var(--rail-scale));
+  --rail-bg:            rgba(18, 23, 42, .72);
+  --rail-border:        rgba(167, 179, 204, .09);
+  --rail-accent:        var(--notch-blue);          /* #6F97FF */
+  --rail-notch-ring:    var(--bg-app);              /* #04050A — creuse l'encoche */
+  --rail-indicator-bg:     #1A2644;
+  --rail-indicator-border: rgba(111, 151, 255, .55);
+  --rail-indicator-glow:   rgba(111, 151, 255, .28);
+  --rail-tab-fg:        #7E89A6;                    /* onglet inactif */
+  --rail-tab-fg-active: #D3DEFF;                    /* onglet actif */
+  --rail-tab-size: calc(68px * var(--rail-scale));
+  --rail-tab-gap:  calc(6px * var(--rail-scale));
+  --rail-pad-y:    calc(10px * var(--rail-scale));
+  --rail-pad-x:    calc(8px * var(--rail-scale));
+  --rail-pop-out:  calc(12px * var(--rail-scale));  /* décalage à droite de l'actif */
+  --rail-ease-spring: cubic-bezier(.34, 1.36, .5, 1); /* léger rebond à l'arrivée */
+  --rail-dur: .38s;
 
   /* ── Onglet Raccourcis — palette littérale de la maquette de référence
      ──────────────────────────────────────────────────────────────────────

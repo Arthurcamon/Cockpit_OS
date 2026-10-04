@@ -66,9 +66,13 @@ UI.updateAudioApps = function(state) {
   // jamais un changement fait ailleurs (Windows, autre onglet, autre
   // slider) : c'était le bug rapporté ("pas synchro avec le PC").
   var notchVolSlider = el('notchmenu-volume-slider');
-  if (notchVolSlider && activeEl !== notchVolSlider) {
+  // Sauf pendant (et juste après) un réglage au doigt : sur tablette le curseur
+  // n'a pas le focus pendant qu'on le glisse, et l'état diffusé toutes les 0,5 s
+  // le ramenait en arrière sous le doigt (voir isMasterVolumeHeld, endurance.js).
+  var notchHeld = typeof window.isMasterVolumeHeld === 'function' && window.isMasterVolumeHeld();
+  if (notchVolSlider && activeEl !== notchVolSlider && !notchHeld) {
     notchVolSlider.value = masterVol;
-    notchVolSlider.style.setProperty('background', sliderFillBackground(masterVol), 'important');
+    notchVolSlider.style.setProperty('--p', masterVol);   // remplissage (voir .notch-menu__vol-slider)
   }
   var notchMuteIcon = el('notchmenu-mute');
   if (notchMuteIcon) notchMuteIcon.classList.toggle('muted', masterMuted);

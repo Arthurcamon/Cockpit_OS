@@ -671,12 +671,40 @@ body {
 .notch-menu__vol-icon svg { width: 26px; height: 26px; }
 .notch-menu__vol-icon.muted { color: var(--rc-danger); }
 .notch-menu__vol-slider {
+  /* Curseur dessiné à la main (plus natif) pour avoir une vraie cible tactile :
+     zone de toucher de 72 px de haut, piste de 16 px, poignée de 44 px. Le
+     remplissage suit --p (0 à 100), posé en JS à chaque changement de valeur. */
+  --p: 100;
+  -webkit-appearance: none;
+  appearance: none;
   flex: 1;
-  height: 10px;
-  border-radius: 5px;
-  accent-color: var(--notch-blue);
+  min-width: 0;
+  height: 72px;
+  margin: 0;
+  background: transparent;
   cursor: pointer;
+  touch-action: none;   /* le glissement appartient au curseur, pas à un geste de page */
 }
+.notch-menu__vol-slider::-webkit-slider-runnable-track {
+  height: 16px;
+  border-radius: 8px;
+  /* le remplissage s'arrête au centre de la poignée (44 px) */
+  background: linear-gradient(to right,
+    var(--notch-blue) calc(22px + (100% - 44px) * var(--p) / 100),
+    rgba(255, 255, 255, 0.12) calc(22px + (100% - 44px) * var(--p) / 100));
+}
+.notch-menu__vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 44px;
+  height: 44px;
+  margin-top: -14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+.notch-menu__vol-slider::-moz-range-track { height: 16px; border-radius: 8px; background: rgba(255, 255, 255, 0.12); }
+.notch-menu__vol-slider::-moz-range-progress { height: 16px; border-radius: 8px; background: var(--notch-blue); }
+.notch-menu__vol-slider::-moz-range-thumb { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #ffffff; }
 
 /* --- Colonne jeu (droite, plus étroite) ---
    Le décalage négatif (= --notch-seam) fait chevaucher les 2 boîtes de
@@ -798,127 +826,157 @@ body {
   min-height: 0;
 }
 
-/* ── Navigation verticale (bandeau gauche) — dimensions/style littéraux de
-   la maquette de référence (largeur, mark, nav-item, couleurs) : demande
-   explicite "exactement le même que dans la maquette" du 2026-09-03,
-   remplace les valeurs précédemment agrandies. ───────────────────────────── */
+/* ── Bandeau d'onglets (colonne gauche, pleine hauteur) ─────────────────────
+   Référence visuelle et comportementale : docs/design/bandeau-onglets-
+   reference.html — logo seul en haut, pilule centrée verticalement, pastille
+   qui glisse (avec un léger rebond) derrière l'onglet actif et dépasse à
+   droite, barre d'accent sur le bord gauche. Dimensions = référence ×
+   --rail-scale (voir design-tokens.css). La position verticale de la
+   pastille (--rail-y) est mesurée par moveRailIndicator() (app.js).
+   Jamais grisé hors ligne : seul le contenu des onglets l'est (body.is-offline). */
 .tab-nav {
+  position: relative;
+  z-index: 10;
   display: flex;
   flex-direction: column;
   align-items: center;
   width: var(--nav-w);
   height: 100%;
   flex-shrink: 0;
-  padding-top: calc(36px * var(--nav-scale));
-  gap: calc(4px * var(--nav-scale));
-  border-right: 1px solid rgba(255, 255, 255, 0.04);
-  overflow-y: auto;
-  overflow-x: hidden;
-  z-index: 10;
 }
-.tab-nav::-webkit-scrollbar { width: 4px; }
-.tab-nav::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.10); border-radius: 4px; }
 
 .tab-nav__mark {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: calc(88px * var(--rail-scale));
   display: flex;
   align-items: center;
   justify-content: center;
-  width: calc(54px * var(--nav-scale));
-  height: calc(54px * var(--nav-scale));
-  margin-bottom: calc(44px * var(--nav-scale));
-  border-radius: calc(16px * var(--nav-scale));
-  /* Point 7 (maquette finale) : plus de bordure lourde sur le mark, fond
-     neutre --rc-surface-1 (comme les panneaux) au lieu de transparent. */
-  background: var(--rc-surface-1);
-  color: var(--rc-text-secondary);
-  font-size: calc(25px * var(--nav-scale));
-  font-weight: 300;
-  flex-shrink: 0;
+}
+.tab-nav__mark span {
+  width: calc(48px * var(--rail-scale));
+  height: calc(48px * var(--rail-scale));
+  border-radius: calc(16px * var(--rail-scale));
+  background: var(--rail-bg);
+  border: 1px solid rgba(167, 179, 204, .10);
+  color: #A7B3CC;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tab-nav__mark svg {
+  width: calc(20px * var(--rail-scale));
+  height: calc(20px * var(--rail-scale));
 }
 
+/* Pilule — centrage vertical par margin:auto dans la colonne flex. */
+.tab-nav__rail {
+  margin: auto 0;
+  position: relative;
+  width: calc(var(--rail-tab-size) + 2 * var(--rail-pad-x));
+  padding: var(--rail-pad-y) var(--rail-pad-x);
+  display: flex;
+  flex-direction: column;
+  gap: var(--rail-tab-gap);
+  background: var(--rail-bg);
+  border: 1px solid var(--rail-border);
+  border-radius: calc(30px * var(--rail-scale));
+  box-shadow: 0 calc(20px * var(--rail-scale)) calc(50px * var(--rail-scale)) rgba(0, 0, 0, .35);
+  box-sizing: border-box;
+}
+
+/* Pastille derrière l'onglet actif. 1re ombre = anneau couleur du fond →
+   effet d'encoche dans la pilule. */
+.tab-nav__indicator {
+  position: absolute;
+  left: var(--rail-pad-x);
+  top: var(--rail-pad-y);
+  width: var(--rail-tab-size);
+  height: var(--rail-tab-size);
+  border-radius: calc(20px * var(--rail-scale));
+  background: var(--rail-indicator-bg);
+  border: 1px solid var(--rail-indicator-border);
+  box-sizing: border-box;
+  box-shadow: 0 0 0 calc(5px * var(--rail-scale)) var(--rail-notch-ring),
+              0 calc(8px * var(--rail-scale)) calc(26px * var(--rail-scale)) var(--rail-indicator-glow);
+  transform: translate(var(--rail-pop-out), var(--rail-y, 0px));
+  transition: transform var(--rail-dur) var(--rail-ease-spring);
+  pointer-events: none;
+}
+
+/* Barre d'accent sur le bord gauche, qui suit la pastille. */
+.tab-nav__bar {
+  position: absolute;
+  left: -1px;
+  top: calc(var(--rail-pad-y) + (var(--rail-tab-size) - 28px * var(--rail-scale)) / 2);
+  width: calc(3px * var(--rail-scale));
+  height: calc(28px * var(--rail-scale));
+  border-radius: 0 calc(3px * var(--rail-scale)) calc(3px * var(--rail-scale)) 0;
+  background: var(--rail-accent);
+  transform: translateY(var(--rail-y, 0px));
+  transition: transform var(--rail-dur) var(--rail-ease-spring);
+  pointer-events: none;
+}
+
+/* Aucun onglet actif (Cockpit/Endurance ouverts sans bouton dédié, avant
+   que « Automobile » ne soit marqué) : pas de pastille orpheline. */
+.tab-nav__rail:not(.has-active) .tab-nav__indicator,
+.tab-nav__rail:not(.has-active) .tab-nav__bar {
+  visibility: hidden;
+}
+
+/* Onglets */
 .tab-nav__btn {
+  position: relative;
+  z-index: 1; /* au-dessus de la pastille */
+  width: var(--rail-tab-size);
+  height: var(--rail-tab-size);
+  flex-shrink: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  border-radius: calc(18px * var(--rail-scale));
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: calc(10px * var(--nav-scale));
-  width: calc(120px * var(--nav-scale));
-  height: calc(92px * var(--nav-scale));
-  flex-shrink: 0;
-  border-radius: calc(18px * var(--nav-scale));
-  background: none;
-  border: none;
-  color: var(--rc-text-tertiary);
-  font-size: calc(18.5px * var(--nav-scale));
-  font-weight: 500;
-  letter-spacing: 0.2px;
-  cursor: pointer;
-  transition: color 0.22s ease, transform 0.2s ease;
-  text-align: center;
-  position: relative;
+  gap: calc(6px * var(--rail-scale));
+  color: var(--rail-tab-fg);
+  font: inherit;
+  transition: transform var(--rail-dur) var(--rail-ease-spring), color .25s;
+  -webkit-tap-highlight-color: transparent;
   user-select: none;
   box-sizing: border-box;
 }
-
 .tab-nav__btn svg {
-  width: calc(27px * var(--nav-scale));
-  height: calc(27px * var(--nav-scale));
+  width: calc(22px * var(--rail-scale));
+  height: calc(22px * var(--rail-scale));
   flex-shrink: 0;
-  stroke-width: 1.7px;
-  opacity: 0.7;
-  transition: all 0.22s ease;
-  color: inherit;
+  stroke-width: 1.7;
 }
-
 .tab-nav__label {
-  display: block;
-  font-size: calc(18.5px * var(--nav-scale));
+  font-size: calc(11px * var(--rail-scale));
   font-weight: 500;
+  letter-spacing: .01em;
   line-height: 1.15;
-  letter-spacing: 0.2px;
-  color: inherit;
-  transition: color 0.22s ease;
-  font-family: var(--font, inherit);
 }
 
-.tab-nav__btn:hover {
-  color: var(--text-soft, rgba(244, 243, 246, 0.62));
+.tab-nav__btn[aria-current="page"] {
+  color: var(--rail-tab-fg-active);
+  transform: translateX(var(--rail-pop-out)); /* suit la pastille */
+}
+.tab-nav__btn[aria-current="page"] svg { stroke-width: 2.1; }
+.tab-nav__btn[aria-current="page"] .tab-nav__label { font-weight: 700; }
+
+.tab-nav__btn:focus-visible {
+  outline: 2px solid var(--rail-accent);
+  outline-offset: 2px;
 }
 
-.tab-nav__btn:active {
-  transform: scale(0.97);
+@media (prefers-reduced-motion: reduce) {
+  .tab-nav__indicator, .tab-nav__bar, .tab-nav__btn { transition: none; }
 }
-
-/* Actif (maquette finale, point 7 — remplace la règle du 2026-09-03 qui
-   excluait tout fond en pilule) : fond accent translucide sur tout l'item,
-   icône ET libellé colorés en accent — plus seulement l'icône. */
-.tab-nav__btn--active,
-.tab-nav__btn.tab-nav__btn--active,
-.tab-nav__btn.active {
-  background: var(--rc-accent-soft);
-  border: none;
-  color: var(--notch-blue);
-}
-
-.tab-nav__btn--active .tab-nav__label,
-.tab-nav__btn.tab-nav__btn--active .tab-nav__label,
-.tab-nav__btn.active .tab-nav__label {
-  color: var(--notch-blue);
-}
-
-.tab-nav__btn--active svg,
-.tab-nav__btn.tab-nav__btn--active svg,
-.tab-nav__btn.active svg {
-  color: var(--notch-blue);
-  opacity: 1;
-  filter: none;
-  transform: none;
-}
-
-/* Ancien tiroir déroulant "Automobile" (.tab-nav__group/.tab-nav__chevron/
-   .tab-nav__submenu/.tab-nav__btn--sub) supprimé le 2026-08-25 : "Automobile"
-   est maintenant un onglet plein comme les autres, qui ouvre un lanceur
-   Cockpit/Endurance en plein écran (voir web/css/automobile.css). */
 
 /* ── Contenu des onglets ────────────────────────────────────────────────── */
 .tab-content {
@@ -1027,86 +1085,6 @@ body.is-offline .offline-banner {
 }
 .toast--error { color: var(--rc-danger); }
 
-/* ── Mini-player (footer) ───────────────────────────────────────────────── */
-.mini-player, #mini-player {
-  display: none ;
-}
-
-.mini-player__cover {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.05);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  font-size: 24px;
-  flex-shrink: 0;
-  position: relative;
-}
-
-.mini-player__cover img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.mini-player__info { overflow: hidden; min-width: 0; }
-
-.mini-player__title {
-  font-size: 18px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mini-player__artist {
-  font-size: 16px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mini-player__controls {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.mini-player__progress {
-  display: none; /* Simplifié dans le footer */
-}
-
-/* ── Boutons de contrôle ────────────────────────────────────────────────── */
-.ctrl-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  color: var(--text-secondary);
-  transition: 180ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.ctrl-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
-.ctrl-btn:active { transform: scale(0.9); background: var(--bg-elevated); }
-
-.ctrl-btn--primary {
-  width: 56px;
-  height: 56px;
-  background: var(--accent);
-  color: #ffffff;
-}
-.ctrl-btn--primary:hover { background: var(--accent-strong); }
-
-
 /* ── Grilles ────────────────────────────────────────────────────────────── */
 .grid { display: grid; gap: 14px; }
 
@@ -1116,34 +1094,6 @@ body.is-offline .offline-banner {
    .search-filters, .section-header, .section-title, .refresh-btn,
    .playlist-hero (conteneur bare), .btn/.btn--primary supprimés : aucune
    référence nulle part (deezer.html utilise les classes "-modern"). */
-
-/* ── Fossile pré-restructuration de l'onglet Media ──────────────────────────
-   .media-player / .media-cover* / .media-info* / .media-controls / .volume-*
-   (hors mini-player) / .audio-section / .audio-app-item(-name/-slider/-value,
-   non-"modern") supprimés le 2026-08-25 : media.html utilise depuis sa
-   restructuration des classes entièrement différentes (.media-cover-container,
-   .media-title-text, etc. — voir web/css/media.css), et aucune de ces classes
-   n'était plus référencée nulle part (HTML ou JS).
-   .progress-bar / .progress-bar__fill conservés ci-dessous : encore utilisés
-   par le mini-player (index.html, actuellement display:none — décision de
-   suppression/réactivation pas encore tranchée, voir audit initial). */
-.progress-bar {
-  flex: 1;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 2px;
-  overflow: hidden;
-  cursor: pointer;
-  position: relative;
-}
-
-.progress-bar__fill {
-  height: 100%;
-  background: var(--accent);
-  border-radius: inherit;
-  width: 0%;
-  transition: width 0.5s linear;
-}
 
 /* .session-picker*, .session-chip* et .skeleton-grid/.skeleton-card
    (+@keyframes shimmer) déplacés dans web/css/deezer.css (2026-08-25). */
@@ -1200,7 +1150,6 @@ body.is-offline .offline-banner {
   .tab-panel { padding: 12px 20px 12px; gap: 10px; }
   #tab-shortcuts.tab-panel--active { padding: 18px 24px 18px; }
 
-  .tab-nav { padding-top: 24px; }
 
 
   .bluetooth-item { padding: 6px 12px; min-height: 40px; }
@@ -1210,11 +1159,9 @@ body.is-offline .offline-banner {
 
 /* ── Écrans étroits (téléphones type Galaxy A8) : sidebar icônes seules ── */
 @media (max-width: 600px) {
-  :root { --nav-w: 64px; }
+  :root { --rail-scale: .8; }
   .tab-nav__mark { display: none; }
-  .tab-nav__btn { width: 56px; height: 56px; }
   .tab-nav__label { display: none; }
-  .tab-nav__btn svg { width: 22px; height: 22px; }
   .notch { display: none !important; }
   .header__app-name { display: none; }
 }
@@ -1225,9 +1172,6 @@ body.is-offline .offline-banner {
   .tab-panel {
     top: 0; right: 0; bottom: 0; left: 0;
   }
-  .mini-player__cover img {
-    top: 0; right: 0; bottom: 0; left: 0;
-  }
   .card__cover-placeholder {
     top: 0; right: 0; bottom: 0; left: 0;
   }
@@ -1236,7 +1180,6 @@ body.is-offline .offline-banner {
   }
 
   /* Fallback pour object-fit non supporté */
-  .mini-player__cover img,
   .card__cover img,
   .result-item__img,
   .playlist-hero__img,
@@ -1273,18 +1216,14 @@ body.is-offline .offline-banner {
     margin-right: 6px;
   }
 
-  .tab-nav {
-    display: flex;
-    flex-direction: column;
-  }
   .tab-nav__btn {
-    margin-bottom: 10px;
+    margin-bottom: var(--rail-tab-gap);
   }
   .tab-nav__btn:last-child {
     margin-bottom: 0;
   }
   .tab-nav__btn > svg {
-    margin-bottom: 6px;
+    margin-bottom: calc(6px * var(--rail-scale));
   }
 
   .tab-panel--active {
@@ -1296,32 +1235,6 @@ body.is-offline .offline-banner {
   }
   .tab-panel--active > *:last-child {
     margin-bottom: 0;
-  }
-
-  .mini-player {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-  }
-  .mini-player__cover {
-    margin-right: 12px;
-  }
-  .mini-player__info {
-    flex: 1;
-    min-width: 0;
-    margin-right: 12px;
-  }
-  .mini-player__controls {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    margin-right: 12px;
-  }
-  .mini-player__controls > * {
-    margin-right: 4px;
-  }
-  .mini-player__controls > *:last-child {
-    margin-right: 0;
   }
 
   .tracks-list {
@@ -1519,15 +1432,7 @@ html, body {
    l'onglet actif — exactement les deux défauts interdits par le design system.
    Le style "Soft Glass" de .header (plus haut dans ce fichier) fait foi. */
 
-.mini-player {
-  background: #07070a ;
-  border-top: 1px solid rgba(255, 255, 255, 0.06) ;
-  height: var(--footer-h) ;
-}
-
-
 #tab-dashboard.tab-panel--active,
-#tab-media.tab-panel--active,
 #tab-endurance.tab-panel--active {
   display: flex !important;
 }

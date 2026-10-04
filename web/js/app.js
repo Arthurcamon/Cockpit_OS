@@ -108,7 +108,7 @@ function loadTabs() {
 // ═══════════════════════════════════════════════════════════════════════════
 
 // Active l'onglet `tabName` : bouton de rail + panneau correspondants,
-// plus les effets de bord habituels (mini-player, cycle de vie Raccourcis).
+// plus les effets de bord habituels (cycle de vie Raccourcis / Remote).
 // Réutilisée à la fois par le clic direct sur le rail et par le lanceur
 // Automobile (qui active "dashboard"/"endurance" sans bouton de rail dédié).
 var TAB_CRUMB_LABELS = {
@@ -134,12 +134,38 @@ function activateTab(tabName) {
   });
 }
 
-function showTab(tabName) {
+// Marque le bouton du bandeau `tabName` comme actif (classe + aria-current)
+// et fait glisser la pastille dessous. Sans bouton correspondant (Cockpit,
+// Endurance), aucun onglet n'est marqué et la pastille est masquée.
+function setActiveNavButton(tabName) {
+  var active = null;
   document.querySelectorAll('.tab-nav__btn').forEach(function(b) {
-    b.classList.remove('tab-nav__btn--active');
+    var isActive = b.getAttribute('data-tab') === tabName;
+    b.classList.toggle('tab-nav__btn--active', isActive);
+    if (isActive) {
+      b.setAttribute('aria-current', 'page');
+      active = b;
+    } else {
+      b.removeAttribute('aria-current');
+    }
   });
-  var navBtn = document.querySelector('.tab-nav__btn[data-tab="' + tabName + '"]');
-  if (navBtn) navBtn.classList.add('tab-nav__btn--active');
+  moveRailIndicator(active);
+}
+
+// Position mesurée (offsetTop) plutôt que calculée, pour rester juste si la
+// taille ou l'écart des onglets change en CSS. Bandeau masqué (plein écran
+// Automobile) : rien à mesurer, la position est recalculée au retour.
+function moveRailIndicator(activeBtn) {
+  var rail = document.querySelector('.tab-nav__rail');
+  if (!rail) return;
+  rail.classList.toggle('has-active', !!activeBtn);
+  if (!activeBtn || !rail.offsetParent) return;
+  var first = rail.querySelector('.tab-nav__btn');
+  rail.style.setProperty('--rail-y', (activeBtn.offsetTop - first.offsetTop) + 'px');
+}
+
+function showTab(tabName) {
+  setActiveNavButton(tabName);
 
   var tabEl = el('tab-' + tabName);
   var previousEl = document.querySelector('.tab-panel--active');
@@ -180,10 +206,6 @@ function showTab(tabName) {
     UI.updateAudioApps(State.audioState);
   }
 
-  // Masquer le mini-player pour tous les onglets
-  var mini = el('mini-player');
-  if (mini) mini.style.display = 'none';
-
   // Gérer le cycle de vie de l'onglet Raccourcis
   if (tabName === 'shortcuts') {
     if (window.ShortcutsController && typeof window.ShortcutsController.onActivate === 'function') {
@@ -208,6 +230,13 @@ function showTab(tabName) {
       window.Remote.onDeactivate();
     }
   }
+
+  // Onglet Endurance : son bandeau a son propre bouton retour, le bouton ✕
+  // global du plein écran est masqué tant qu'il est affiché (web/js/endurance.js).
+  if (window.Endurance) {
+    if (tabName === 'endurance') window.Endurance.onActivate();
+    else window.Endurance.onDeactivate();
+  }
 }
 
 // Ouvre Cockpit ("dashboard") ou Endurance ("endurance") en plein écran
@@ -217,8 +246,7 @@ function enterAutomobileFullscreen(dashName) {
     if (State.activeTab !== dashName) return;
     // Le bouton "Automobile" du rail reste actif (le rail est masqué en plein
     // écran, mais l'état reste cohérent si on en ressort).
-    var autoBtn = document.querySelector('.tab-nav__btn[data-tab="automobile"]');
-    if (autoBtn) autoBtn.classList.add('tab-nav__btn--active');
+    setActiveNavButton('automobile');
     document.body.classList.add('automobile-fullscreen');
   });
 }
@@ -257,43 +285,11 @@ function initEvents() {
     }
   });
 
-  // ── Mini-player ─────────────────────────────────────────────────────────
-  var miniPrev = el('mini-prev');
-  if (miniPrev) {
-    miniPrev.addEventListener('click', function() {
-      console.log("[Click Handler] Clic sur #mini-prev détecté. State.customQueueActive =", State.customQueueActive, "State.customQueueIndex =", State.customQueueIndex);
-      if (State.customQueueActive) {
-        playPreviousQueueTrack();
-        console.log("[Click Handler] Après playPreviousQueueTrack() sur #mini-prev. State.customQueueIndex =", State.customQueueIndex);
-      } else {
-        Media.command('previous');
-      }
-    });
-  }
-  var miniPlay = el('mini-play');
-  if (miniPlay) {
-    miniPlay.addEventListener('click', function() { Media.command('toggle'); });
-  }
-  var miniNext = el('mini-next');
-  if (miniNext) {
-    miniNext.addEventListener('click', function() {
-      if (State.customQueueActive) {
-        playNextQueueTrack();
-      } else {
-        Media.command('next');
-      }
-    });
-  }
-
   // OPTIMISATION 5 : Consolidation des écouteurs 'click' et 'input' globaux
   document.addEventListener('click', function(e) {
-    // 1. Boutons de contrôle média — l'onglet Médias (transport #media-*) a
-    // été remplacé par l'onglet Setup (supervision système, pas de lecteur) ;
-    // #dash-media-*/#dz-media-* restent (mini-lecteurs Dashboard/Deezer).
+    // 1. Boutons de contrôle média des lecteurs Dashboard (#dash-media-*)
+    // et Deezer (#dz-media-*).
     if (e.target.closest('#dash-media-prev') || e.target.closest('#dz-media-prev')) {
-      var btnEl = e.target.closest('#dash-media-prev') || e.target.closest('#dz-media-prev');
-      var btnId = btnEl ? btnEl.id : 'unknown-prev';
-      console.log("[Click Handler] Clic sur #" + btnId + " détecté. State.customQueueActive =", State.customQueueActive, "State.customQueueIndex =", State.customQueueIndex);
       if (State.customQueueActive) {
         playPreviousQueueTrack();
       } else {
@@ -422,7 +418,6 @@ function initEvents() {
       sortTracks(val);
     } else if (e.target.id === 'dz-playlists-sort-select') {
       var val = e.target.value;
-      console.log("[Deezer] Tri des playlists modifié pour :", val);
       State.playlistSortMode = val;
       UI.renderPlaylists(State.allPlaylists || []);
     }

@@ -1,64 +1,25 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   COCKPIT OS — ONGLET ENDURANCE (refonte complète, plan en 9 étapes)
+   COCKPIT OS — ONGLET ENDURANCE v2
 
-   Références visuelles — seules ces 3 maquettes font foi (voir
-   Design_code/mockups/prompt-endurance-implementation.txt pour le plan) :
-     1. Design_code/mockups/endurance-regles-design.html   (dashboard, 7 zones)
-     2. Design_code/mockups/zone2-mfd-gauche-v3.html       (Zone 2, 4 pages)
-     3. Design_code/mockups/zone5-mfd-droite.html          (Zone 5, 4 pages)
+   SEULE référence visuelle : Design_code/mockups/Main.dc.html (export Claude
+   Design, 1920 × 1200). Les valeurs ci-dessous (tailles, couleurs, rayons,
+   espacements) sont celles des attributs style="…" de la maquette, recopiées
+   telles quelles. Réimplémentation « vanilla » : ni dc-runtime ni support.js.
 
-   Avancement : étapes 1-8/9 (grille + tokens + typographie ; Zones 1 à 7).
-   Reste : étape 9 = branchement sur les données réelles (data.*).
-   Zones : 1 statut voiture · 2 MFD gauche · 3 central · 4 session ·
-           5 MFD droite · 6 batterie · 7 récap électronique.
+   Mise à l'échelle : aucune ici. Tout est en pixels du canevas 1920 × 1200 ;
+   c'est #app-shell (applyAppScale, app-core.js) qui réduit ou agrandit le
+   canevas entier pour tenir dans la fenêtre réelle.
 
-   ── Conventions de ce fichier ──────────────────────────────────────────────
-   • TOUTES les classes sont préfixées `ed-` (états : `is-*`). Ce n'est pas
-     cosmétique : 48 noms de classes génériques des maquettes (.v, .l, .on,
-     .ic, .lbl, .val, .d, .pos, .play, .speed, .session-item, .purple...)
-     existent déjà, non scopés, dans setup.css / style.css / shortcuts.css —
-     sans préfixe, ces règles s'appliqueraient à cet onglet.
-   • Tokens locaux `--ed-*` plutôt que de réutiliser les noms globaux : les
-     valeurs de la maquette diffèrent de celles de design-tokens.css pour
-     --accent (#6f97ff ici, #3b82f6 global), --success/--ok, --warning/--warn
-     et les rayons (16/12/9 ici, 20/14/10 global). Là où la valeur est
-     strictement identique à un token global (fond, surfaces, textes), le
-     token local n'est qu'un alias var() — un seul point de vérité. Les
-     couleurs de fonction sont définies par triplet RGB (voir le bloc de
-     tokens) car la maquette en dérive des teintes à opacité variable.
-   • ÉCARTS ASSUMÉS PAR RAPPORT AUX MAQUETTES (lisibilité sur la tablette, sur
-     demande) : les textes secondaires de la zone 5 (unités °C/PSI/%, libellés
-     Carburant et Résumé, en-tête et colonnes du Classement) et le libellé de
-     page des deux MFD sont plus grands que dans la maquette (13/12/11/14/15px
-     -> 16 à 32px) ; les colonnes POS/GAP/INT du Classement s'élargissent en
-     conséquence. Même chose pour les zones 2, 3 et 4 (libellés 9-15px ->
-     15-24px, boutons du Volume 52 -> 80px, colonne des noms 110 -> 150px).
-     Le reste suit les maquettes à la lettre.
-   • PALETTE (changement de direction demandé après les maquettes) : les
-     couleurs suivent désormais un dashboard SimHub de référence — noir pur,
-     gris neutre #262626 pour les cartes, couleurs pleines et saturées (vert
-     #00ff00, rouge #ff0000, violet #c900d4, jaune #ffe252, bleu ciel #00bdf6
-     pour TC, bleu #0011ff pour les phares) au lieu des teintes pastel des
-     maquettes. Tout passe par les tokens ci-dessous ; les rôles suivants
-     changent de couleur : dernier tour = jaune, meilleur tour = violet, secteur
-     normal = jaune, carte du rapport et températures = gris.
-   • L'ancien CSS de cet onglet (2 688 lignes, sélecteurs `body #tab-endurance
-     ...` + !important partout) est intégralement remplacé. Il reste du CSS
-     Endurance mort dans style.css (lignes ~1839-4321, entrelacé avec les
-     règles du Dashboard) : sans effet ici puisque plus aucune classe `sim-*`
-     n'est utilisée, mais à nettoyer séparément et avec précaution.
+   Classes préfixées `en-` (états : `is-*`). Logique : web/js/endurance.js.
+   Ancienne version (7 zones, classes `ed-`) : archive/endurance-v1/.
+
+   AVANCEMENT — étapes 1.1 (structure : bandeau du haut, changement de page,
+   bandeau course compact, bas d'écran Réglages + Batterie) 1.2 (page
+   Course) 1.3 (page Médias & son), 1.4 (Button box), 1.5 (Classement) et 1.6
+   (Fanatec, interface seule). Les 5 pages sont en place.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* Roboto 700/800/900 (maquette). @import DOIT rester en tête de fichier : dans
-   l'ancienne version il venait après d'autres règles, donc était ignoré par le
-   navigateur (Roboto ne se chargeait jamais depuis Google). Hors ligne, le
-   repli 'Roboto', sans-serif tombe sur la Roboto système d'Android (Tab A8). */
-@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@700;800;900&display=swap');
-
-/* ── Panneau de l'onglet : plein cadre, sans marge ─────────────────────────
-   Spécificité (1,0,1) > `#tab-endurance` (1,0,0) de style.css (padding 10/12px,
-   fond noir pur) — pas besoin de !important. display/visibilité restent
-   pilotés par `#tab-endurance.tab-panel--active` (style.css). */
+/* ── Panneau de l'onglet : plein cadre, sans marge ni défilement ──────────── */
 body #tab-endurance {
   padding: 0;
   overflow: hidden;
@@ -69,827 +30,775 @@ body #tab-endurance {
   bottom: 0;
   height: 100%;
   box-sizing: border-box;
-  background: var(--bg-app);
+  background: #000000;
 }
 
-/* Mini-lecteur masqué sur cette page (comportement conservé de l'ancien CSS). */
-body.endurance-tab-active #mini-player,
-body.endurance-tab-active .mini-player {
-  display: none;
+/* Le bouton ✕ global du plein écran Automobile est remplacé, sur cet onglet,
+   par le bouton retour du bandeau (classe posée par Endurance.onActivate). */
+body.endurance-active #automobile-exit-btn { display: none; }
+
+/* ── Tokens (couleurs de la maquette) ─────────────────────────────────────── */
+.en-root {
+  --en-bg: #000000;
+  --en-panel: #0A0D18;
+  --en-line: #232A44;
+  --en-text: #FFFFFF;
+  --en-text-2: #A7B3CC;
+  --en-text-3: #626C85;
+  --en-blue: #6F97FF;
+  --en-violet: #A66FFF;
+  --en-green: #4ADE95;
+  --en-orange: #FFAB5C;
+  --en-red: #FF7A6B;
+  --en-cyan: #22D3EE;
 }
 
-/* ── Tokens locaux ───────────────────────────────────────────────────────── */
-.ed-dashboard {
-  /* alias : valeurs strictement identiques aux tokens globaux */
-  /* Noir pur et gris NEUTRE (plus de bleu nuit) — relevé sur la référence. */
-  --ed-bg:             #000000;
-  --ed-surface-1:      #262626;   /* cartes : rapport engagé, températures */
-  --ed-surface-2:      #262626;   /* pistes de jauge, pastilles, base des secteurs */
-  --ed-text:           var(--rc-text-primary);   /* #ffffff */
-  --ed-text-secondary: #a0a0a0;
-  --ed-text-tertiary:  #7e7e7e;   /* libellés (RACE, POS, PREDICTED...) */
-
-  --ed-border: #ffffff;
-  --ed-inactive: #666666;  /* icône/texte d'un indicateur éteint (littéral de la maquette) */
-
-  /* Couleurs de fonction — SOURCE UNIQUE = le triplet RGB. La maquette pose
-     partout des teintes à opacité variable (fond 10-12 %, bordure 50-55 %,
-     glow 14-18 %) : impossible à composer depuis un token hex sans
-     color-mix() (Chrome ≥ 111 seulement), d'où rgba(var(--ed-x-rgb), a).
-     Les jetons pleins en découlent. --ed-accent-2 et --ed-danger valent les
-     mêmes hex que --accent-2 / --rc-danger (design-tokens.css) ; --ed-accent,
-     --ed-ok, --ed-warn diffèrent du --accent/--success/--warning global. */
-  --ed-accent-rgb:     0, 189, 246;  /* bleu ciel : TC, onglet actif, niveau audio, seek, pneu froid */
-  --ed-accent-2-rgb: 201,   0, 212;  /* violet : record piste, meilleur tour, DEPLOY */
-  --ed-ok-rgb:         0, 255,   0;  /* vert : accélérateur, delta plus rapide, ABS, REGEN, DRS, pneu OK */
-  --ed-warn-rgb:     255, 226,  82;  /* jaune : PIT, secteur normal, dernier tour, composé M, prudence */
-  --ed-danger-rgb:   255,   0,   0;  /* rouge : Moteur, frein, BB, delta plus lent, sortie/danger */
-  --ed-cyan-rgb:      43, 221, 226;  /* cyan : Essuie-glaces (PAS --ed-accent) */
-  --ed-blue-rgb:       0,  17, 255;  /* bleu franc : Phares (fond plein quand allumés) */
-  --ed-orange-rgb:   255, 138,   0;  /* orange : ARB (le jaune est déjà PIT / secteur normal) */
-
-  --ed-accent:   rgb(var(--ed-accent-rgb));
-  --ed-accent-2: rgb(var(--ed-accent-2-rgb));
-  --ed-ok:       rgb(var(--ed-ok-rgb));
-  --ed-warn:     rgb(var(--ed-warn-rgb));
-  --ed-danger:   rgb(var(--ed-danger-rgb));
-  --ed-cyan:     rgb(var(--ed-cyan-rgb));
-
-  --ed-radius-lg: 16px;
-  --ed-radius-md: 12px;
-  --ed-radius-sm: 9px;
-}
-
-/* ── Grille générale : canevas natif 1920×1200 (Galaxy Tab A8) ─────────────
-   Le panneau mesure déjà 1920×1200 (canevas .app-shell), donc 100 % ×
-   100 % — aucune mise à l'échelle propre à l'onglet. */
-.ed-dashboard {
-  display: grid;
-  grid-template-columns: 37fr 18fr 37fr;
-  grid-template-rows: 142px 1fr 142px;
-  gap: 14px;
-  padding: 14px;
-  width: 100%;
-  height: 100%;
+/* ── Cadre 1920 × 1200 ────────────────────────────────────────────────────── */
+.en-root {
+  width: 1920px;
+  height: 1200px;
   box-sizing: border-box;
-  overflow: hidden;
-  background: var(--ed-bg);
-  color: var(--ed-text);
-
-  /* Typographie : Roboto 700 par défaut (800/900 posés par élément).
-     font-size/line-height remis aux valeurs "navigateur" de la maquette :
-     l'app pose html,body { font-size:19px; line-height:1.5 } qui, hérité,
-     décalerait toutes les hauteurs de ligne par rapport à la maquette. */
-  font-family: 'Roboto', 'Segoe UI', sans-serif;
-  font-weight: 700;
-  font-size: 16px;
-  line-height: normal;
-  font-variant-numeric: tabular-nums;   /* chiffres à largeur fixe partout */
-  user-select: none;
-}
-
-/* ── Widgets : contour blanc 2px (tous sauf central et récap) ────────────── */
-.ed-widget {
-  border: 2px solid var(--ed-border);
-  border-radius: var(--ed-radius-lg);
-  background: var(--ed-bg);
-  padding: 12px 16px;
-  overflow: hidden;
-}
-
-/* Zone 3 : même contour blanc que les autres widgets (la maquette d'origine le
-   voulait SANS bordure ; sur le noir de la page il « flottait » seul au milieu
-   de l'onglet). Fond noir : ce sont les cartes internes (rapport engagé,
-   températures) qui sont grises (--ed-surface-1), comme dans la référence. */
-.ed-widget-central {
-  border: 2px solid var(--ed-border);
-  border-radius: var(--ed-radius-lg);
-  background: var(--ed-bg);
-  padding: 12px 18px;
-}
-
-/* ── Placement des 7 zones ───────────────────────────────────────────────── */
-.ed-car-status     { grid-column: 1;     grid-row: 1; }
-.ed-mfd-left       { grid-column: 1;     grid-row: 2; display: flex; flex-direction: column; padding: 0; }
-.ed-central        { grid-column: 2;     grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 14px; min-height: 0; align-items: center; }
-.ed-session        { grid-column: 3;     grid-row: 1; display: flex; align-items: center; position: relative; }
-.ed-mfd-right      { grid-column: 3;     grid-row: 2; display: flex; flex-direction: column; padding: 0; }
-.ed-battery        { grid-column: 1;     grid-row: 3; display: flex; align-items: stretch; gap: 16px; padding: 14px 20px; }
-.ed-settings-recap { grid-column: 2 / span 2; grid-row: 3; display: flex; gap: 14px; }
-
-/* ═══ ZONE 1 — statut voiture ═══════════════════════════════════════════════
-   5 indicateurs (Phares, Essuie-glaces, PIT, Moteur, DRS), flex:1 chacun,
-   qui remplissent toute la largeur et la hauteur du widget. Ce sont des
-   <button> : l'ancienne version les rendait déjà cliquables (basculer
-   phares/essuie-glaces/limiteur/moteur/DRS côté simulateur) — le câblage
-   revient à l'étape 9, via data-action.
-   PIT et DRS restent du TEXTE brut (choix explicite du plan), le reste en SVG.
-
-   Deux états seulement, comme le plan :
-     éteint  — fond ~2,5 % blanc, bordure 12 % blanc, icône/texte gris ;
-     is-on   — fond teinté 12 %, bordure 55 %, glow doux, couleur pleine.
-   La couleur vient de --ed-tone (triplet RGB posé par la classe de fonction). */
-.ed-car-status {
-  display: flex;
-  align-items: stretch;
-  gap: 14px;
-  padding: 14px 18px;
-}
-
-.ed-stat-ic {
-  --ed-tone: 255, 255, 255;
-  flex: 1;
   position: relative;
+  overflow: hidden;
+  background: var(--en-bg);
+  color: var(--en-text);
+  font-family: 'Saira Semi Condensed', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: normal;          /* l'app pose line-height:1.5 sur body */
+  font-variant-numeric: tabular-nums;
+  padding: 21px;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid rgba(255, 255, 255, 0.12);
-  border-radius: var(--ed-radius-lg);
-  background: rgba(255, 255, 255, 0.025);
-  color: var(--ed-inactive);
-  cursor: pointer;
-  touch-action: manipulation;
+  flex-direction: column;
+  gap: 18px;
+  user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-.ed-stat-ic svg { width: 54px; height: 54px; }
-.ed-stat-txt { font-size: 23px; font-weight: 800; letter-spacing: 1px; }
+.en-root *, .en-root *::before, .en-root *::after { box-sizing: border-box; }
+.en-root button { font-family: inherit; margin: 0; cursor: pointer; touch-action: manipulation; }
 
-.ed-stat-ic--lights  { --ed-tone: var(--ed-blue-rgb); }
-.ed-stat-ic--wipers  { --ed-tone: var(--ed-cyan-rgb); }
-.ed-stat-ic--pit     { --ed-tone: var(--ed-warn-rgb); }
-.ed-stat-ic--engine  { --ed-tone: var(--ed-danger-rgb); }
-.ed-stat-ic--drs     { --ed-tone: var(--ed-ok-rgb); }
-
-.ed-stat-ic.is-on {
-  background: rgba(var(--ed-tone), 0.12);
-  border-color: rgba(var(--ed-tone), 0.55);
-  color: rgb(var(--ed-tone));
-  box-shadow: 0 0 16px rgba(var(--ed-tone), 0.18);
+.en-panel {
+  background: var(--en-panel);
+  border: 1.5px solid var(--en-line);
+  border-radius: 27px;
 }
-/* Phares : le bleu franc #0011ff est illisible en icône sur fond sombre — allumés,
-   la tuile est PLEINE avec une icône blanche (comme la référence). */
-.ed-stat-ic--lights.is-on {
-  background: rgb(var(--ed-tone));
-  border-color: rgb(var(--ed-tone));
-  color: #ffffff;
-  box-shadow: 0 0 18px rgba(var(--ed-tone), 0.45);
-}
-
-/* Badge du mode d'essuie-glaces (data.wipersMode) — n'a de sens qu'allumé. */
-.ed-stat-badge {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  padding: 1px 7px;
-  border-radius: 20px;
-  background: rgba(0, 0, 0, 0.4);
+.en-cap {            /* petit titre de panneau en capitales */
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--en-text-2);
 }
-.ed-stat-ic:not(.is-on) .ed-stat-badge { display: none; }
-
-/* ═══ ZONE 3 — widget central ════════════════════════════════════════════════
-   Le widget dominant : cadré comme les autres (contour blanc, voir
-   .ed-widget-central plus haut). De haut en bas : delta, secteurs, rapport +
-   RPM, pédales, vitesse, températures. Les éléments se partagent la hauteur
-   par flex (gear 4 / pédales 0,3 / vitesse 1 / températures 1,3), pas par
-   des hauteurs fixes.
-
-   Les anciens LED de shift-light et la barre RPM colorée n'existent plus :
-   absents de la maquette ("Pas de barre de couleur RPM"). */
-
-/* Delta : vert = plus rapide (négatif), rouge = plus lent, gris = pas de
-   donnée ("--"). Texte sombre sur les deux teintes pleines. */
-.ed-delta-pill {
-  flex: 0 0 auto;
-  width: 100%;
-  padding: 20px 0;
-  border-radius: var(--ed-radius-md);
-  background: var(--ed-surface-2);
-  color: var(--ed-text-tertiary);
-  text-align: center;
-  font-size: 36px;
-  font-weight: 900;
-}
-.ed-delta-pill.is-faster { background: var(--ed-ok);     color: var(--ed-bg); }
-.ed-delta-pill.is-slower { background: var(--ed-danger); color: var(--ed-bg); }
-
-/* Secteurs : style "carte légèrement éclairée" (fond 12 %, bordure 55 %,
-   glow 18 %), pas un simple contour plein. Gris neutre = état de base ET
-   remise à zéro au changement de tour. */
-.ed-sectors {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 6px;
-  width: 100%;
-}
-.ed-sector {
-  --ed-tone: 255, 255, 255;
-  flex: 1;
-  padding: 10px 0;
-  border: 1.5px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--ed-radius-sm);
-  background: var(--ed-surface-2);
-  color: var(--ed-text-tertiary);
-  text-align: center;
-  font-size: 22px;   /* maquette : 16px */
-  font-weight: 900;
-}
-.ed-sector.is-track-record   { --ed-tone: var(--ed-accent-2-rgb); }  /* violet */
-.ed-sector.is-session-record { --ed-tone: var(--ed-ok-rgb); }        /* vert   */
-.ed-sector.is-normal         { --ed-tone: var(--ed-warn-rgb); }      /* jaune  */
-.ed-sector.is-track-record,
-.ed-sector.is-session-record,
-.ed-sector.is-normal {
-  background: rgba(var(--ed-tone), 0.12);
-  border-color: rgba(var(--ed-tone), 0.55);
-  color: rgb(var(--ed-tone));
-  box-shadow: 0 0 16px rgba(var(--ed-tone), 0.18);
-}
-/* Secteur EN COURS (session.currentSectorIndex) : anneau blanc par-dessus la
-   couleur éventuelle, sans changer l'encombrement. Après les règles de couleur. */
-.ed-sector.is-current {
-  border-color: #ffffff;
-  box-shadow: inset 0 0 0 1.5px #ffffff, 0 0 16px rgba(var(--ed-tone), 0.18);
-}
-
-/* Rapport engagé : géant, poids 900 (pas un poids fin), fond sombre / texte
-   clair — inversé par rapport à la carte vitesse plus bas. RPM juste dessous,
-   sans label. */
-.ed-gear-card {
-  flex: 4;
-  width: 100%;
-  min-height: 0;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--ed-radius-lg);
-  background: var(--ed-surface-1);
-}
-.ed-gear {
-  font-size: 230px;
-  font-weight: 900;
-  line-height: 0.85;
-  color: var(--ed-text);
-}
-.ed-rpm {
-  margin-top: 2px;
-  font-size: 30px;   /* maquette : 24px */
-  font-weight: 700;
-  color: var(--ed-text-tertiary);
-}
-
-/* Pédales : barres fines en pilule, sans label — frein (rouge) au-dessus,
-   accélérateur (vert) dessous. La largeur du remplissage est posée en
-   style="width:N%" (par le rendu télémétrie, étape 9). */
-.ed-pedals {
-  flex: 0.3;
-  width: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 10px;
-}
-.ed-pedal {
-  position: relative;
-  height: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  background: var(--ed-bg);
-  overflow: hidden;
-}
-.ed-pedal-fill {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  border-radius: 999px;
-}
-.ed-pedal--brake    .ed-pedal-fill { background: var(--ed-danger); }
-.ed-pedal--throttle .ed-pedal-fill { background: var(--ed-ok); }
-
-/* Vitesse : géante, sans unité. Couleurs INVERSÉES par rapport au rapport
-   engagé : fond blanc, texte noir (--ed-bg). */
-.ed-speed-card {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--ed-radius-lg);
-  background: #ffffff;
-  color: var(--ed-bg);
-}
-.ed-speed {
-  font-size: 80px;
-  font-weight: 900;
-  line-height: 0.9;
-}
-
-/* Températures : 2 cartes côte à côte, Air à GAUCHE, Piste à DROITE. */
-.ed-temps {
-  flex: 1.3;
-  display: flex;
-  gap: 10px;
-  width: 100%;
-}
-.ed-temp-card {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border-radius: var(--ed-radius-md);
-  background: var(--ed-surface-1);
-}
-.ed-temp-ic { font-size: 26px; color: var(--ed-text-tertiary); }
-.ed-temp-l  { font-size: 18px; letter-spacing: 0.5px; color: var(--ed-text-tertiary); }
-.ed-temp-v  { font-size: 38px; font-weight: 900; color: var(--ed-text); }
-
-/* ═══ ZONE 4 — session ═══════════════════════════════════════════════════════
-   4 cellules égales (RACE / POS / LAP / TIME) séparées par un filet fin, et
-   un badge de connexion télémétrie en overlay (coin haut-droit).
-
-   Badge : LIVE (vert, point fixe) quand la connexion est active ; en
-   .is-offline, le texte devient OFFLINE, rouge, et le point clignote. Les deux
-   textes sont dans le DOM et CSS choisit lequel afficher : le câblage (étape
-   9) n'a qu'une classe à basculer. Le point clignote via `opacity` seule
-   (pas de reflow, léger pour la Tab A8). */
-.ed-telemetry-badge {
-  position: absolute;
-  top: 10px;
-  right: 14px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 17px;   /* maquette : 11px */
-  font-weight: 800;
-  letter-spacing: 0.5px;
-  color: var(--ed-ok);
-}
-.ed-telemetry-badge .ed-tb-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--ed-ok);
-  box-shadow: 0 0 8px rgba(var(--ed-ok-rgb), 0.6);
-}
-.ed-telemetry-badge .ed-tb-off { display: none; }
-.ed-telemetry-badge.is-offline { color: var(--ed-danger); }
-.ed-telemetry-badge.is-offline .ed-tb-live { display: none; }
-.ed-telemetry-badge.is-offline .ed-tb-off  { display: inline; }
-.ed-telemetry-badge.is-offline .ed-tb-dot {
-  background: var(--ed-danger);
-  box-shadow: 0 0 8px rgba(var(--ed-danger-rgb), 0.6);
-  animation: ed-blink-dot 1.4s ease-in-out infinite;
-}
-@keyframes ed-blink-dot {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0.3; }
-}
-
-.ed-session-item {
-  flex: 1;
-  text-align: center;
-  border-right: 1px solid var(--ed-surface-2);
-}
-.ed-session-item:last-child { border-right: none; }
-.ed-session-v { font-size: 41px; font-weight: 900; }
-.ed-session-l { margin-top: 5px; font-size: 20px; letter-spacing: 1px; color: var(--ed-text-tertiary); }
-
-/* ═══ ZONES 2 ET 5 — MFD : pagination (remplace les onglets) ════════════════
-   Libellé de page centré en haut, points en bas (actif = pilule allongée en
-   --ed-accent), comme la pagination du Steam/Jeux de l'onglet Raccourcis.
-   Navigation : tap sur un point, ou balayage horizontal du corps de page
-   (voir le script de endurance.html : démarre hors des jauges pour ne jamais
-   entrer en conflit avec un glissement de volume/seek).
-   La zone 5 réutilise ces mêmes classes (étape 6). */
-.ed-page-head {
+.en-sep {            /* filet vertical du bandeau */
+  width: 1.5px;
+  align-self: stretch;
+  margin: 14px 0;
+  background: var(--en-line);
   flex-shrink: 0;
-  padding: 16px 0 0;
-  text-align: center;
-  font-size: 16px;   /* maquette : 13px — illisible sur la tablette (canevas 1920px réduit) */
-  font-weight: 800;
-  letter-spacing: 1.5px;
-  color: var(--ed-text-secondary);
 }
-.ed-pages {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  touch-action: pan-y;   /* le balayage horizontal nous appartient, pas au navigateur */
-}
-.ed-tab-body {
-  flex: 1;
-  min-height: 0;
-  padding: 28px 30px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-.ed-page { display: none; }
-.ed-page.is-active { display: flex; }
-.ed-page.is-entering-next { animation: ed-page-in-next 220ms ease-out; }
-.ed-page.is-entering-prev { animation: ed-page-in-prev 220ms ease-out; }
-@keyframes ed-page-in-next { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
-@keyframes ed-page-in-prev { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
 
-.ed-page-dots {
+/* Télémétrie hors ligne : tout ce qui porte des données passe à 45 %. */
+.en-data { transition: opacity 200ms ease; }
+.en-root.is-offline .en-data { opacity: 0.45; }
+
+/* ═══ BANDEAU DU HAUT (un seul panneau) ═════════════════════════════════════ */
+.en-top {
+  height: 96px;
   flex-shrink: 0;
   display: flex;
-  justify-content: center;
-  gap: 6px;
-  padding: 12px 0 16px;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
 }
-.ed-dot {
-  position: relative;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ed-surface-2);
-  cursor: pointer;
-}
-/* Zone tactile étendue sans toucher à la géométrie (le pas des points est de
-   14px : on ne peut pas dépasser ±3px en largeur, mais toute la hauteur de la
-   rangée compte). */
-.ed-dot::before { content: ''; position: absolute; inset: -14px -3px; }
-.ed-dot.is-active { width: 24px; border-radius: 5px; background: var(--ed-accent); }
+.en-top__nav  { flex: 45; min-width: 0; height: 100%; display: flex; align-items: center; }
+.en-top__info { flex: 55; min-width: 0; height: 100%; display: flex; align-items: center; }
+.en-top__pad  { padding: 0 12px; display: flex; align-items: center; }
 
-/* Jauge réutilisable (<input type="range">) : piste fine + poignée blanche
-   utilisable au doigt. --ed-p (0..1) = position, posée en JS à chaque
-   `input`. Le remplissage s'arrête au CENTRE de la poignée (la poignée
-   native parcourt [thumb/2 ; largeur − thumb/2], d'où le calc). */
-/* .ed-gauge = conteneur de la hauteur EXACTE de la piste (8px, ou 4px en
-   --thin) : la mise en page (centrage vertical des lignes, espacements)
-   reste identique à celle de la maquette, où la piste n'est qu'un trait fin.
-   L'input, lui, est plus haut (= la poignée, 26/20px) et déborde, centré,
-   du conteneur : zone tactile confortable sans rien décaler. */
-.ed-gauge { --ed-track-h: 8px; --ed-thumb: 26px; position: relative; flex: none; width: 100%; height: var(--ed-track-h); }
-.ed-gauge--thin { --ed-track-h: 4px; --ed-thumb: 20px; }
-/* flex:none ci-dessus (et non flex:1) : dans le mixeur, le conteneur est une
-   colonne — flex:1 y fixerait la hauteur à 0 et écraserait height. Seule la
-   jauge du lecteur, dans une ligne, s'étire en largeur. */
-.ed-vol-row .ed-gauge { flex: 1; width: auto; }
-.ed-range {
-  --ed-p: 0;
-  --ed-fill-stop: calc(var(--ed-thumb) / 2 + (100% - var(--ed-thumb)) * var(--ed-p));
-  -webkit-appearance: none;
-  appearance: none;
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 100%;
-  height: var(--ed-thumb);
-  transform: translateY(-50%);
+.en-back {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 1.5px solid var(--en-line);
+  border-radius: 18px;
   background: transparent;
-  cursor: pointer;
+  color: var(--en-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
-.ed-range::-webkit-slider-runnable-track {
-  height: var(--ed-track-h);
-  border-radius: 4px;
-  background: linear-gradient(to right, var(--ed-accent) var(--ed-fill-stop), var(--ed-surface-2) var(--ed-fill-stop));
-}
-.ed-range--thin::-webkit-slider-runnable-track {
-  border-radius: 2px;
-  background: linear-gradient(to right, var(--ed-accent) var(--ed-fill-stop), rgba(255, 255, 255, 0.1) var(--ed-fill-stop));
-}
-.ed-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: var(--ed-thumb);
-  height: var(--ed-thumb);
-  margin-top: calc((var(--ed-track-h) - var(--ed-thumb)) / 2);
-  border-radius: 50%;
-  background: #ffffff;
-}
-.ed-range::-moz-range-track { height: var(--ed-track-h); border-radius: 4px; background: var(--ed-surface-2); }
-.ed-range::-moz-range-progress { height: var(--ed-track-h); border-radius: 4px; background: var(--ed-accent); }
-.ed-range::-moz-range-thumb { width: var(--ed-thumb); height: var(--ed-thumb); border: none; border-radius: 50%; background: #ffffff; }
 
-/* ── Page 1 · Lecteur ────────────────────────────────────────────────────── */
-.ed-player-tab { justify-content: space-between; align-items: center; background: var(--ed-bg); }
-.ed-player-cover {
-  position: relative;
-  flex-shrink: 0;
-  width: 320px;      /* dimensions FIXES : width:100% + aspect-ratio + max-height cassait le carré */
-  height: 320px;
+.en-tabs {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0 10px;
+}
+.en-tab {
+  height: 72px;
+  padding: 0 2px;
+  border: 2px solid transparent;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--en-text-2);
+  font-size: 20px;
+  font-weight: 600;
+  white-space: nowrap;
   overflow: hidden;
-  border-radius: 20px;
-  background: var(--ed-surface-2);
-  color: var(--ed-text-tertiary);
+  text-overflow: ellipsis;
 }
-.ed-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
-.ed-cover-ph { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 64px; }
-.ed-source-badge {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.4);
-  font-size: 18px;   /* maquette : 12px */
-  font-weight: 800;
-  letter-spacing: 0.5px;
-}
-/* Le JS partagé vide ce libellé quand aucun lecteur n'est actif : une pastille
-   sombre vide ressemblerait à un défaut d'affichage. */
-.ed-source-badge:empty { display: none; }
-.ed-player-meta { text-align: center; }
-.ed-player-title { font-size: 32px; font-weight: 800; }
-.ed-player-artist { margin-top: 6px; font-size: 22px; color: var(--ed-text-tertiary); }
-.ed-progress-row { width: 100%; }
-.ed-progress-times { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 20px; color: var(--ed-text-tertiary); }
-.ed-progress-track { position: relative; height: 8px; border-radius: 4px; background: var(--ed-surface-2); cursor: pointer; }
-.ed-progress-track::before { content: ''; position: absolute; inset: -18px 0; }  /* zone tactile du seek */
-.ed-progress-fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 4px; background: var(--ed-accent); }
-.ed-progress-thumb { position: absolute; top: 50%; width: 26px; height: 26px; border-radius: 50%; background: #ffffff; transform: translate(-50%, -50%); }
-.ed-transport { display: flex; align-items: center; justify-content: center; gap: 30px; }
-.ed-t-btn { width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; font-size: 26px; color: var(--ed-text-secondary); }
-.ed-t-btn svg { width: 24px; height: 24px; }
-/* `.active` = classe posée par le JS partagé (UI._renderMediaWidget) ; `.is-on` = état statique. */
-.ed-t-btn.is-on, .ed-t-btn.active { color: var(--ed-accent); }
-.ed-t-btn--play { width: 76px; height: 76px; border-radius: 50%; background: var(--ed-accent); color: var(--ed-bg); font-size: 30px; }
-.ed-t-btn--play svg { width: 22px; height: 22px; }
-.ed-vol-row { width: 100%; display: flex; align-items: center; gap: 16px; }
-/* Pas de display:flex ici : la maquette laisse le SVG en ligne dans une ligne de
-   texte de 22px (hauteur 27,6px) — un flex la réduirait à 22px et décalerait
-   toute la page (justify-content: space-between). */
-.ed-vol-ic { font-size: 22px; color: var(--ed-text-secondary); }
+.en-tab.is-selected { border-color: var(--en-text); color: var(--en-text); }
 
-/* ── Page 2 · Volume — 4 canaux fixes : mute · nom · − · valeur+jauge · + ── */
-.ed-mixer-tab { justify-content: center; gap: 22px; }
-.ed-mix-row { flex: 1; display: flex; align-items: center; gap: 18px; padding: 0 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.ed-mix-row:last-child { border-bottom: none; }
-.ed-mix-name { width: 150px; flex-shrink: 0; font-size: 24px; font-weight: 800; color: var(--ed-text); }
-.ed-mix-btn {
-  width: 80px;   /* maquette : 52px — trop petit au doigt sur la tablette */
-  height: 80px;
-  flex-shrink: 0;
+.en-top__where {
+  flex: 1.3;
+  min-width: 0;
+  height: 72px;
+  padding: 0 22px;
   display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.en-top__circuit { font-size: 22px; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+.en-top__session { font-size: 17px; font-weight: 500; line-height: 1.3; color: var(--en-text-2); }
+
+.en-top__stat {
+  flex: 1;
+  min-width: 0;
+  height: 72px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-radius: var(--ed-radius-sm);
-  background: rgba(255, 255, 255, 0.05);
-  font-size: 44px;
+}
+.en-top__stat--wide { flex: 1.45; }
+.en-top__v { font-size: 36px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.en-top__v--dim { color: var(--en-text-3); }
+.en-top__l { font-size: 14px; font-weight: 500; letter-spacing: 0.14em; color: var(--en-text-2); margin-top: 6px; }
+
+/* Case drapeau. Les couleurs de chaque drapeau sont posées par setFlag()
+   (endurance.js) via les 4 variables ci-dessous ; défaut = aucun drapeau. */
+.en-flag {
+  --en-flag-bg: transparent;
+  --en-flag-border: var(--en-line);
+  --en-flag-fg: var(--en-text-3);
+  --en-flag-label-bg: transparent;
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  border: 2px solid var(--en-flag-border);
+  background: var(--en-flag-bg);
+  color: var(--en-flag-fg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  position: relative;
+  overflow: hidden;
+}
+.en-flag__label {
+  display: none;
+  font-size: 11px;
   font-weight: 700;
+  letter-spacing: 0.06em;
   line-height: 1;
-  color: var(--ed-text-secondary);
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--en-flag-label-bg);
 }
-.ed-mix-btn svg { width: 38px; height: 38px; }
-/* .muted = la classe que le JS partagé (app-ui-audio.js / app-ws.js) bascule déjà
-   sur #vol-mute-* selon l'état réel du PC ; .is-muted = l'état statique de la
-   maquette. Les deux sont acceptés. */
-.ed-mix-btn.is-muted, .ed-mix-btn.muted { background: rgba(var(--ed-danger-rgb), 0.14); color: var(--ed-danger); }
-.ed-mix-btn .ed-ico-muted { display: none; }
-.ed-mix-btn.is-muted .ed-ico-muted, .ed-mix-btn.muted .ed-ico-muted { display: block; }
-.ed-mix-btn.is-muted .ed-ico-sound, .ed-mix-btn.muted .ed-ico-sound { display: none; }
-.ed-mix-center { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 8px; }
-.ed-mix-val { font-size: 30px; font-weight: 800; color: var(--ed-text-secondary); }
+.en-flag.is-waved .en-flag__label { display: block; }
 
-/* ── Page 3 · Réglages — 3×3, le bouton est l'élément principal ───────────── */
-.ed-capsule-grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 14px; }
-.ed-capsule { display: flex; overflow: hidden; border-radius: var(--ed-radius-md); background: rgba(255, 255, 255, 0.04); }
-.ed-capsule-info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
-.ed-capsule-n { font-size: 20px; letter-spacing: 0.5px; text-align: center; color: var(--ed-text-tertiary); }
-.ed-capsule-val { font-size: 42px; font-weight: 800; color: var(--ed-text); }
-.ed-capsule-btns { width: 44%; display: flex; flex-direction: column; border-left: 1px solid rgba(255, 255, 255, 0.08); }
-.ed-capsule-btns button { flex: 1; font-size: 34px; font-weight: 700; color: var(--ed-text-secondary); }
-.ed-capsule-btns .ed-plus { border-bottom: 1px solid rgba(255, 255, 255, 0.08); color: var(--ed-accent); }
-.ed-capsule-btns .ed-minus { color: var(--ed-danger); }
-/* Case vide légèrement visible (fond ~2,5 %, pointillé ~8 %), partagée avec
-   la page Contrôles. */
-.ed-slot.is-empty { border: 1px dashed rgba(255, 255, 255, 0.08); border-radius: var(--ed-radius-md); background: rgba(255, 255, 255, 0.025); }
-
-/* ── Page 4 · Contrôles — 4×4 façon Stream Deck ──────────────────────────── */
-.ed-btnbox-grid { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 12px; }
-.ed-bb-btn {
-  --ed-tone: 255, 255, 255;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1.5px solid rgba(255, 255, 255, 0.15);
-  border-radius: var(--ed-radius-md);
-  background: var(--ed-surface-2);
-  touch-action: manipulation;
-}
-.ed-bb-btn svg { width: 36px; height: 36px; color: var(--ed-text-secondary); }
-.ed-bb-lbl { font-size: 18px; font-weight: 800; letter-spacing: 0.5px; color: var(--ed-text-secondary); }
-.ed-bb-sub { margin-top: -4px; font-size: 15px; color: var(--ed-text-tertiary); }
-.ed-bb-btn--blue   { --ed-tone: var(--ed-accent-rgb); }
-.ed-bb-btn--cyan   { --ed-tone: var(--ed-cyan-rgb); }
-.ed-bb-btn--orange { --ed-tone: var(--ed-warn-rgb); }
-.ed-bb-btn--red    { --ed-tone: var(--ed-danger-rgb); }
-.ed-bb-btn--blue, .ed-bb-btn--cyan, .ed-bb-btn--orange, .ed-bb-btn--red {
-  background: rgba(var(--ed-tone), 0.10);
-  border-color: rgba(var(--ed-tone), 0.5);
-  box-shadow: 0 0 14px rgba(var(--ed-tone), 0.14);
-}
-.ed-bb-btn--blue svg, .ed-bb-btn--blue .ed-bb-lbl,
-.ed-bb-btn--cyan svg, .ed-bb-btn--cyan .ed-bb-lbl,
-.ed-bb-btn--orange svg, .ed-bb-btn--orange .ed-bb-lbl,
-.ed-bb-btn--red svg, .ed-bb-btn--red .ed-bb-lbl { color: rgb(var(--ed-tone)); }
-.ed-bb-btn--neutral { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.25); }
-.ed-bb-btn--neutral svg, .ed-bb-btn--neutral .ed-bb-lbl { color: var(--ed-text); }
-/* ÉCHAP : le bouton le plus important de la page (2 colonnes) */
-.ed-bb-btn--wide { grid-column: span 2; }
-.ed-bb-btn--wide .ed-bb-lbl { font-size: 24px; }
-.ed-bb-btn--wide svg { width: 44px; height: 44px; }
-
-/* ═══ ZONE 5 — MFD droite (Pneus / Carburant / Classement / Résumé) ══════════
-   Même pagination que la zone 2 (classes .ed-page-head/.ed-pages/.ed-page/
-   .ed-dot plus haut) ; seule différence de gabarit : corps de page à 20/24px
-   au lieu de 28/30px. */
-.ed-mfd-right .ed-tab-body { padding: 20px 24px; }
-
-/* Libellé de page avec sous-libellé ("CLASSEMENT · P14/24") : le pager ne
-   réécrit que .ed-page-title ; .ed-page-extra n'apparaît que sur SA page
-   (data-page posé par le pager sur .ed-page-head). */
-.ed-page-extra { display: none; font-weight: 700; letter-spacing: 0; color: var(--ed-text-tertiary); }
-.ed-page-head[data-page="2"] .ed-page-extra { display: inline; }
-
-/* ── Page 1 · Pneus — UNE carte unifiée (pas 4 mini-cartes), séparateurs fins.
-   Miroir HORIZONTAL uniquement : badge de composé et icône pneu toujours à
-   l'EXTÉRIEUR de la croix, valeurs vers le centre. Pas de miroir vertical :
-   les 4 cases lisent dans le même ordre haut→bas (température pneu →
-   température frein → pression → usure). */
-.ed-tire-sheet { flex: 1; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: var(--ed-radius-lg); }
-.ed-tire-cross { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; height: 100%; }
-.ed-tire-cell { display: flex; flex-direction: column; justify-content: space-evenly; padding: 26px 32px; }
-.ed-tire-cell--tl { border-right: 1px solid rgba(255, 255, 255, 0.08); border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.ed-tire-cell--tr { border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.ed-tire-cell--bl { border-right: 1px solid rgba(255, 255, 255, 0.08); }
-.ed-tc-header, .ed-tc-footer { display: flex; align-items: center; gap: 18px; }
-.ed-tire-cell--tr .ed-tc-header, .ed-tire-cell--tr .ed-tc-footer,
-.ed-tire-cell--br .ed-tc-header, .ed-tire-cell--br .ed-tc-footer { flex-direction: row-reverse; }
-
-/* Composé : les 5 couleurs de la convention motorsport. Défaut = M (repli de
-   l'ancien code pour un composé inconnu). */
-.ed-compound-badge {
+/* ═══ BANDEAU COURSE COMPACT (pages secondaires) ════════════════════════════ */
+.en-band {
+  height: 114px;
   flex-shrink: 0;
-  width: 52px;
-  height: 52px;
+  display: none;
+  grid-template-columns: 135px repeat(5, minmax(0, 1fr));
+  align-items: center;
+  padding: 0 12px;
+}
+.en-band__gear { font-size: 81px; font-weight: 600; text-align: center; }
+.en-band__cell { display: flex; flex-direction: column; align-items: center; }
+.en-band__l { font-size: 18px; font-weight: 500; letter-spacing: 0.14em; color: var(--en-text-2); }
+.en-band__v { font-size: 39px; font-weight: 600; }
+.en-band__u { font-size: 21px; font-weight: 500; color: var(--en-text-2); }
+.en-c-best { color: var(--en-violet); }
+
+/* ═══ PAGES ═════════════════════════════════════════════════════════════════
+   Une seule visible à la fois : [data-page] sur .en-root choisit la page, le
+   bandeau compact (toutes sauf Course) et le bas d'écran (toutes sauf
+   Fanatec). Sur la page Course, le bas d'écran est le même élément que sur les
+   pages secondaires : mêmes dimensions dans la maquette (Réglages sur les
+   colonnes 1-2, Batterie de 186 px en bas de la colonne de droite). */
+.en-page { flex: 1; min-height: 0; display: none; }
+.en-root[data-page="course"]     .en-page--course,
+.en-root[data-page="medias"]     .en-page--medias,
+.en-root[data-page="boutons"]    .en-page--boutons,
+.en-root[data-page="classement"] .en-page--classement,
+.en-root[data-page="fanatec"]    .en-page--fanatec { display: flex; }
+
+.en-root:not([data-page="course"]) .en-band { display: grid; }
+.en-root[data-page="fanatec"] .en-bottom { display: none; }
+
+/* Emplacement provisoire d'une page pas encore construite (retiré page par page). */
+.en-todo {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--ed-warn);
-  border-radius: 10px;
-  font-size: 23px;
-  font-weight: 900;
-  color: var(--ed-warn);
+  border: 1.5px dashed var(--en-line);
+  border-radius: 27px;
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--en-text-3);
 }
-.ed-compound-badge.is-h { border-color: var(--ed-danger); color: var(--ed-danger); }
-.ed-compound-badge.is-m { border-color: var(--ed-warn);   color: var(--ed-warn); }
-.ed-compound-badge.is-s { border-color: #ffffff;          color: #ffffff; }
-.ed-compound-badge.is-w { border-color: var(--ed-accent); color: var(--ed-accent); }
-.ed-compound-badge.is-i { border-color: var(--ed-ok);     color: var(--ed-ok); }
 
-.ed-tc-temp, .ed-tc-wear { font-size: 58px; font-weight: 900; }
-.ed-tc-temp .ed-u, .ed-tc-wear .ed-u { font-size: 30px; font-weight: 700; color: var(--ed-text-tertiary); }
-.ed-tc-stats { font-size: 30px; font-weight: 800; line-height: 1.9; color: var(--ed-text-secondary); }
-.ed-tc-stats .ed-u { font-size: 22px; font-weight: 700; color: var(--ed-text-tertiary); }
-.ed-tire-cell--tl .ed-tc-stats, .ed-tire-cell--bl .ed-tc-stats { width: 100%; text-align: right; }
-.ed-tire-cell--tr .ed-tc-stats, .ed-tire-cell--br .ed-tc-stats { width: 100%; text-align: left; }
+/* ═══ PAGE COURSE ═══════════════════════════════════════════════════════════
+   3 colonnes : voyants + pneus (558) · bloc central · temps + carburant (600).
+   La rangée du bas de la maquette (Réglages, Batterie) est le bas d'écran
+   commun, plus haut dans ce fichier. */
+.en-root[data-page="course"] .en-page--course {
+  display: grid;
+  grid-template-columns: 558px minmax(0, 1fr) 600px;
+  gap: 18px;
+}
+.en-col { display: flex; flex-direction: column; gap: 18px; min-height: 0; min-width: 0; }
 
-/* Icône pneu (grand bloc) + bande de frein (fine barre) : verts = plage
-   correcte, .is-cold bleu, .is-hot rouge. Seuils de l'ancien code (à
-   reprendre à l'étape 9) : pneu < 70 °C froid / > 100 °C chaud ; frein < 200 /
-   > 700. Chaque bloc porte son propre état. */
-.ed-tire-icon { flex-shrink: 0; display: flex; align-items: center; gap: 5px; }
-.ed-tire-icon .ed-main, .ed-tire-icon .ed-bar { --ed-tone: var(--ed-ok-rgb); }
-.ed-tire-icon .ed-main.is-cold, .ed-tire-icon .ed-bar.is-cold { --ed-tone: var(--ed-accent-rgb); }
-.ed-tire-icon .ed-main.is-hot,  .ed-tire-icon .ed-bar.is-hot  { --ed-tone: var(--ed-danger-rgb); }
-.ed-tire-icon .ed-main.is-na, .ed-tire-icon .ed-bar.is-na { --ed-tone: 255, 255, 255; opacity: 0.25; }
-.ed-tire-icon .ed-main { width: 48px; height: 92px; border-radius: 20px; background: rgb(var(--ed-tone)); }
-.ed-tire-icon .ed-bar  { width: 9px;  height: 74px; border-radius: 5px;  background: rgba(var(--ed-tone), 0.45); }
+/* ── Voyants : contour et pictogramme colorés quand la fonction est active ── */
+.en-leds { height: 138px; flex-shrink: 0; padding: 15px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.en-led {
+  --en-led-c: var(--en-text-3);
+  position: relative;
+  padding: 0;
+  border: 2px solid var(--en-line);
+  border-radius: 21px;
+  background: transparent;
+  color: var(--en-text-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.en-led--txt { font-size: 30px; font-weight: 700; letter-spacing: 0.04em; }
+.en-led.is-on { border-color: var(--en-led-c); color: var(--en-led-c); }
+.en-led--lights { --en-led-c: var(--en-blue); }
+.en-led--wipers { --en-led-c: var(--en-cyan); }
+.en-led--pit    { --en-led-c: var(--en-orange); }
+.en-led--engine { --en-led-c: var(--en-red); }
+.en-led.is-drs-available { --en-led-c: var(--en-blue); }
+.en-led.is-drs-active    { --en-led-c: var(--en-green); }
+.en-led__badge {
+  display: none;
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--en-cyan);
+  color: #12172A;
+  font-size: 19px;
+  font-weight: 700;
+  align-items: center;
+  justify-content: center;
+}
+.en-led.is-on .en-led__badge:not(:empty) { display: flex; }
 
-/* ── Page 2 · Carburant ──────────────────────────────────────────────────── */
-.ed-fuel-tab { gap: 26px; }
-.ed-fuel-icon { flex-shrink: 0; color: var(--ed-text-tertiary); }
-.ed-fuel-main { display: flex; align-items: flex-end; gap: 24px; }
-.ed-fuel-liters { font-size: 64px; font-weight: 900; line-height: 0.9; }
-.ed-fuel-liters .ed-u { font-size: 30px; font-weight: 700; color: var(--ed-text-tertiary); }
-.ed-fuel-gauge { flex: 1; height: 6px; margin-bottom: 18px; overflow: hidden; border-radius: 3px; background: rgba(255, 255, 255, 0.08); }
-/* Sévérité : bleu normal / orange bas / rouge critique. Seuils NON définis par
-   le plan — proposition : < 30 % bas, < 15 % critique (à valider). */
-.ed-fuel-gauge-fill { height: 100%; border-radius: 3px; background: var(--ed-accent); }
-.ed-fuel-gauge-fill.is-low      { background: var(--ed-warn); }
-.ed-fuel-gauge-fill.is-critical { background: var(--ed-danger); }
-.ed-fuel-grid { flex: 1; display: flex; flex-direction: column; }
-.ed-fuel-row { flex: 1; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.ed-fuel-row:last-child { border-bottom: none; }
-.ed-fuel-row .ed-l, .ed-resume-row .ed-l { font-size: 22px; font-weight: 800; color: var(--ed-text-secondary); }
-.ed-fuel-row .ed-v, .ed-resume-row .ed-v { font-size: 32px; font-weight: 900; }
+/* ── Pneus & freins : 4 cartes ───────────────────────────────────────────── */
+.en-tires { flex: 1; min-height: 0; padding: 18px 21px 21px; display: flex; flex-direction: column; gap: 14px; }
+.en-tires__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.en-tire { border: 1.5px solid var(--en-line); border-radius: 21px; padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between; }
+.en-tire small { font-weight: 500; color: var(--en-text-2); }
+.en-tire__head { display: flex; align-items: center; justify-content: space-between; }
+.en-tire__id { display: flex; align-items: center; gap: 10px; }
+.en-tire__pos { font-size: 20px; font-weight: 500; color: var(--en-text-2); }
+.en-tire__cmp {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 2px solid var(--en-text-3);
+  color: var(--en-text-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+.en-tire__chip { width: 22px; height: 46px; border-radius: 8px; background: var(--en-line); display: block; }
+.en-tire__temp { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; font-size: 62px; font-weight: 700; line-height: 1; }
+.en-tire__temp small { font-size: 22px; }
+.en-tire__row { display: flex; align-items: baseline; justify-content: space-between; white-space: nowrap; }
+.en-tire__row > span, .en-tire__wear > span:last-child { display: flex; align-items: baseline; gap: 4px; }
+.en-tire__row b { font-size: 28px; font-weight: 600; }
+.en-tire__row small { font-size: 17px; }
+.en-tire__wear { display: flex; align-items: center; gap: 12px; }
+.en-tire__wear b { font-size: 22px; font-weight: 600; }
+.en-tire__wear small { font-size: 15px; }
+.en-bar.en-bar--8  { height: 8px;  border-radius: 4px; }
+.en-bar.en-bar--20 { flex: none; height: 20px; border-radius: 10px; }
+.en-bar__fill.en-bar__fill--wear { background: var(--en-text-2); }
 
-/* ── Page 3 · Classement — fenêtre autour du joueur (2 devant, lui, 2 derrière)
-   soit TOUJOURS 5 lignes, la fenêtre glissant aux extrémités du peloton. ── */
-.ed-standings-list { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
-.ed-std-list-head { display: flex; align-items: center; gap: 16px; padding: 0 16px; margin-bottom: 6px; }
-.ed-std-list-head span { font-size: 16px; font-weight: 800; letter-spacing: 1px; color: var(--ed-text-tertiary); }
-.ed-std-list-head .ed-h-pos { width: 44px; }
-.ed-std-list-head .ed-h-name { flex: 1; }
-.ed-std-list-head .ed-h-gap, .ed-std-list-head .ed-h-int { width: 120px; text-align: right; }
-/* display:contents : #leaderboard-list peut être reconstruit en JS sans que son
-   conteneur entre dans le flex — les lignes restent des enfants directs de
-   .ed-standings-list, comme dans la maquette. */
-.ed-std-rows { display: contents; }
-.ed-std-row { flex: 1; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-radius: var(--ed-radius-sm); }
-.ed-std-row.is-player { background: rgba(var(--ed-accent-rgb), 0.12); border: 1.5px solid rgba(var(--ed-accent-rgb), 0.4); }
-.ed-std-pos { width: 44px; font-size: 26px; font-weight: 900; color: var(--ed-text-secondary); }
-.ed-std-row.is-player .ed-std-pos { color: var(--ed-accent); }
-.ed-std-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 24px; font-weight: 800; }
-.ed-std-name-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Aucune donnée de classement (pas encore de session) : message discret plutôt qu'une page vide. */
-.ed-std-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; color: var(--ed-text-tertiary); }
-.ed-fastest-badge { flex-shrink: 0; color: var(--ed-accent-2); }
-.ed-fastest-badge svg { width: 22px; height: 22px; }
-.ed-std-gap, .ed-std-int { width: 120px; text-align: right; font-size: 22px; font-weight: 700; }
-.ed-std-gap { color: var(--ed-text-tertiary); }
-.ed-std-int { color: var(--ed-text-secondary); }
+/* ── Bloc central ────────────────────────────────────────────────────────── */
+.en-center { min-height: 0; min-width: 0; padding: 21px; display: flex; flex-direction: column; gap: 14px; }
+.en-delta {
+  height: 96px;
+  flex-shrink: 0;
+  border-radius: 18px;
+  border: 2px solid currentColor;
+  color: var(--en-text-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 72px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.en-sectors { height: 36px; flex-shrink: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.en-sector {
+  border-radius: 9px;
+  border: 2px solid currentColor;
+  color: var(--en-text-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.en-gearbox { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.en-gear { font-size: 290px; font-weight: 700; line-height: 0.95; }
+.en-rpm { font-size: 38px; font-weight: 600; line-height: 1.2; color: var(--en-text-2); }
+.en-pedals { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
+.en-pedal { height: 12px; border-radius: 6px; background: var(--en-line); position: relative; overflow: hidden; display: block; }
+.en-pedal__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 6px; display: block; }
+.en-pedal__fill--thr { background: var(--en-green); }
+.en-pedal__fill--brk { background: var(--en-red); }
+.en-speed { height: 118px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 96px; font-weight: 700; line-height: 1; }
+.en-temps { height: 46px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }
+.en-temp { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.en-temp__l { font-size: 17px; font-weight: 600; letter-spacing: 0.1em; color: var(--en-text-2); }
+.en-temp__v { font-size: 34px; font-weight: 700; }
 
-/* ── Page 4 · Résumé — dernier/meilleur tour en 2 cartes plates + 3 stats ── */
-.ed-laptimes { flex: 0 0 auto; display: flex; gap: 14px; }
-.ed-lap-row { flex: 1; padding: 20px 22px; border-radius: var(--ed-radius-md); background: rgba(255, 255, 255, 0.04); }
-.ed-lap-row .ed-v { font-size: 44px; font-weight: 900; }
-.ed-lap-row .ed-l { margin-top: 4px; font-size: 18px; letter-spacing: 1px; color: var(--ed-text-tertiary); }
-.ed-lap-row--best .ed-v { color: var(--ed-accent-2); }   /* violet */
-.ed-lap-row--last .ed-v { color: var(--ed-warn); }       /* jaune  */
-.ed-resume-extra { flex: 1; display: flex; flex-direction: column; margin-top: 10px; }
-.ed-resume-row { flex: 1; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.ed-resume-row:last-child { border-bottom: none; }
-.ed-resume-row .ed-v.is-up   { color: var(--ed-ok); }
-.ed-resume-row .ed-v.is-down { color: var(--ed-danger); }
-.ed-pos-trend { display: inline-flex; align-items: center; gap: 6px; }
-.ed-pos-trend svg { width: 26px; height: 26px; }
-.ed-pos-trend:not(.is-up):not(.is-down) svg { display: none; }   /* sans donnée : pas de flèche */
-.ed-pos-trend.is-down svg { transform: rotate(180deg); }   /* flèche haut → bas, sans 2e SVG */
+/* ── Temps au tour ───────────────────────────────────────────────────────── */
+.en-laps { flex: 1.05; min-height: 0; padding: 21px 27px; display: flex; flex-direction: column; justify-content: space-between; }
+.en-laps__row { display: flex; align-items: baseline; justify-content: space-between; }
+.en-laps__l { font-size: 21px; font-weight: 500; color: var(--en-text-2); }
+.en-laps__v { line-height: 1; font-weight: 700; }
+.en-laps__v--pred { font-size: 50px; font-weight: 600; color: var(--en-text-2); }
+.en-laps__v--last { font-size: 58px; }
+.en-laps__v--best { font-size: 50px; color: var(--en-violet); }
 
-/* ═══ ZONE 6 — batterie ══════════════════════════════════════════════════════
-   Minimaliste, aligné sur la zone 2 : fonds plats, un seul séparateur fin, pas
-   de cartes à bordure épaisse. Jauge SoC = 70 % de la largeur du widget,
-   pourcentage blanc et grand ; REGEN (vert) et DEPLOY (violet --ed-accent-2,
-   PAS rouge) empilés à droite.
+/* ── Carburant ───────────────────────────────────────────────────────────── */
+.en-fuel { flex: 1.7; min-height: 0; padding: 21px 27px; display: flex; flex-direction: column; justify-content: space-between; }
+.en-fuel__block { display: flex; flex-direction: column; gap: 12px; }
+.en-fuel__head { display: flex; align-items: baseline; justify-content: space-between; }
+.en-fuel__big { font-size: 52px; font-weight: 700; line-height: 1; }
+.en-fuel__u { font-size: 24px; font-weight: 500; color: var(--en-text-2); }
+.en-fuel__l { font-size: 21px; font-weight: 500; color: var(--en-text-2); }
+.en-fuel__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 30px; font-size: 21px; }
+.en-fuel__stats > div { display: flex; justify-content: space-between; align-items: baseline; white-space: nowrap; }
+.en-fuel__stats span { color: var(--en-text-2); }
+.en-fuel__stats b, .en-fuel__stats b span { font-size: 26px; font-weight: 700; color: var(--en-text); }
+.en-fuel__add {
+  height: 62px;
+  flex-shrink: 0;
+  border-radius: 15px;
+  border: 2px solid var(--en-orange);
+  color: var(--en-orange);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 18px;
+  font-size: 21px;
+  font-weight: 600;
+}
+.en-fuel__add b { font-size: 28px; font-weight: 700; }
 
-   NOTE — la maquette de référence (endurance-regles-design.html) écrit encore
-   `.rd-item.deploy .v { color: var(--danger) }` : c'est un reste, le plan et
-   le commentaire de son propre :root ("--accent-2 : ... DRS, secteur
-   record-piste, deploy") disent violet. Le plan est suivi.
+/* ═══ PAGE MÉDIAS & SON ═════════════════════════════════════════════════════
+   Lecteur à gauche, mixeur de course (860 px) à droite. */
+.en-root[data-page="medias"] .en-page--medias {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 860px;
+  gap: 18px;
+}
+.en-cap--18 { font-size: 18px; }
 
-   TODO(véhicule thermique) — POINT VOLONTAIREMENT NON TRANCHÉ : ce widget
-   devrait normalement être masqué ou remplacé pour un véhicule sans
-   hybridation (hypercarBatteryPercent absent). Pour l'instant il reste
-   TOUJOURS visible, tel quel ; la règle de masquage/remplacement est une
-   décision produit à prendre avant de coder quoi que ce soit ici. */
-.ed-batt-gauge { flex: 0 0 70%; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
-.ed-batt-gauge-top { display: flex; align-items: baseline; justify-content: space-between; }
-.ed-batt-gauge-top .ed-l { font-size: 13px; letter-spacing: 0.5px; color: var(--ed-text-tertiary); }
-.ed-batt-gauge-top .ed-v { font-size: 42px; font-weight: 800; color: var(--ed-text); }
-.ed-batt-bar { height: 8px; overflow: hidden; border-radius: 4px; background: rgba(255, 255, 255, 0.08); }
-.ed-batt-bar-fill { height: 100%; border-radius: 4px; background: var(--ed-ok); }
-.ed-batt-side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
-.ed-rd-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; }
-.ed-rd-item .ed-l { font-size: 11px; letter-spacing: 0.5px; color: var(--ed-text-tertiary); }
-.ed-rd-item .ed-v { font-size: 22px; font-weight: 800; }
-.ed-rd-item--regen { border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.ed-rd-item--regen .ed-v { color: var(--ed-ok); }
-.ed-rd-item--deploy .ed-v { color: var(--ed-accent-2); }
+/* ── Lecteur ─────────────────────────────────────────────────────────────── */
+.en-player { min-width: 0; padding: 33px 39px; display: flex; flex-direction: column; justify-content: space-between; }
+.en-player__top { display: flex; gap: 40px; align-items: center; min-width: 0; }
+.en-player__cover {
+  width: 310px;
+  height: 310px;
+  border-radius: 30px;
+  background: var(--en-line);
+  color: var(--en-text-3);
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.en-player__cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.en-player__cover img[hidden] { display: none; }
+.en-player__meta { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.en-player__source { font-size: 18px; font-weight: 500; letter-spacing: 0.14em; color: var(--en-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.en-player__title {
+  font-size: 66px;
+  font-weight: 700;
+  line-height: 1.05;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;       /* un titre long passe à la ligne, jamais hors du panneau */
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.en-player__artist { font-size: 32px; font-weight: 500; color: var(--en-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ═══ ZONE 7 — récap électronique ═══════════════════════════════════════════
-   Lecture seule, 7 tuiles : TC, TC CUT, TC SLIP, ARB AV/AR (une seule tuile,
-   deux valeurs séparées par un filet fin), ABS, BB BIAS, BB MIGR. Contrairement
-   à la zone 2 (Réglages, neutre), cette zone GARDE le code couleur complet par
-   groupe, en "carte légèrement éclairée" (fond 10 %, bordure 55 %, glow 16 %) :
-   choix assumé, les deux widgets affichent les mêmes valeurs avec deux
-   traitements différents.
-   Largeurs : l'ARB fait 50 % de plus (flex 1,5 contre 0,917 pour les 6 autres,
-   soit 6 × 0,917 + 1,5 = 7,002 ≈ 7 unités comme avant la fusion ARB AV/AR). */
-.ed-recap-tile {
-  --ed-tone: 255, 255, 255;
-  flex: 0.917;
+.en-player__progress { display: flex; flex-direction: column; gap: 6px; }
+.en-seek { height: 72px; width: 100%; padding: 0; border: 0; background: transparent; display: flex; align-items: center; touch-action: none; }
+.en-seek__track { position: relative; display: block; width: 100%; height: 9px; border-radius: 4.5px; background: var(--en-line); pointer-events: none; }
+.en-seek__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4.5px; background: var(--en-blue); display: block; }
+.en-player__times { display: flex; justify-content: space-between; font-size: 21px; color: var(--en-text-2); }
+
+.en-transport { display: flex; align-items: center; justify-content: center; gap: 27px; }
+.en-tr { padding: 0; border: 0; background: transparent; color: var(--en-text); display: flex; align-items: center; justify-content: center; position: relative; }
+.en-tr--side { width: 90px; height: 90px; border-radius: 24px; color: var(--en-text-3); }
+.en-tr--side.is-on { color: var(--en-blue); }
+.en-tr--skip { width: 108px; height: 108px; border-radius: 50%; }
+.en-tr--play { width: 138px; height: 138px; border-radius: 50%; background: var(--en-blue); color: #12172A; }
+.en-tr__pause { display: none; }
+.en-tr--play.is-playing .en-tr__pause { display: block; }
+.en-tr--play.is-playing .en-tr__play  { display: none; }
+.en-tr__one { display: none; position: absolute; top: 10px; right: 10px; font-size: 20px; font-weight: 700; }
+.en-tr--side.is-one .en-tr__one { display: block; }
+
+/* ── Mixeur de course : 4 canaux fixes ───────────────────────────────────── */
+.en-mixer { min-width: 0; padding: 24px 27px; display: flex; flex-direction: column; gap: 18px; }
+.en-mixer__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
+.en-ch { min-height: 0; border-radius: 21px; padding: 18px 9px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.en-ch__name { font-size: 22.5px; font-weight: 700; }
+.en-ch__val { font-size: 33px; font-weight: 600; }
+.en-ch.is-muted .en-ch__val { color: var(--en-red); }
+.en-ch__slider { flex: 1; min-height: 0; width: 100%; padding: 0; border: 0; background: transparent; display: flex; justify-content: center; touch-action: none; }
+.en-ch__track { width: 60px; height: 100%; border-radius: 18px; background: var(--en-line); position: relative; overflow: hidden; display: block; pointer-events: none; }
+.en-ch__fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--en-blue); display: block; }
+.en-ch.is-muted .en-ch__fill { background: var(--en-line); }
+.en-ch__steps { display: flex; gap: 9px; width: 100%; }
+.en-ch__step { flex: 1; height: 72px; padding: 0; border: 0; border-radius: 15px; background: var(--en-line); color: var(--en-text); font-size: 33px; touch-action: none; }
+.en-ch__mute {
+  width: 100%;
+  height: 72px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1.5px solid var(--en-line);
+  border-radius: 15px;
+  background: transparent;
+  color: var(--en-text-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.en-ch.is-muted .en-ch__mute { border-color: var(--en-red); color: var(--en-red); }
+.en-ch__ico-off { display: none; }
+.en-ch.is-muted .en-ch__ico-off { display: block; }
+.en-ch.is-muted .en-ch__ico-on  { display: none; }
+/* Canal sans application ouverte sur le PC (ex. Discord fermé) : rien à régler. */
+.en-ch.is-absent { opacity: 0.45; }
+.en-ch.is-absent button { pointer-events: none; }
+
+/* ═══ PAGE BUTTON BOX ═══════════════════════════════════════════════════════
+   9 grandes touches (3 × 3). « Carte éclairée » quand la fonction est active :
+   fond ~12 %, bordure ~55 %, halo, pictogramme et état en couleur pleine. */
+.en-root[data-page="boutons"] .en-page--boutons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.en-bb {
+  --en-bb-rgb: 167, 179, 204;
+  min-width: 0;
+  padding: 0 36px;
+  border: 1.5px solid var(--en-line);
+  border-radius: 30px;
+  background: var(--en-panel);
+  color: var(--en-text-2);
+  display: flex;
+  align-items: center;
+  gap: 27px;
+  text-align: left;
+}
+.en-bb svg { flex-shrink: 0; }
+.en-bb__txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.en-bb__title { font-size: 33px; font-weight: 600; color: var(--en-text); white-space: nowrap; }
+.en-bb__state { font-size: 22.5px; font-weight: 700; white-space: nowrap; }
+.en-bb__pit { width: 81px; flex-shrink: 0; text-align: center; font-size: 39px; font-weight: 700; letter-spacing: 0.04em; }
+.en-bb--blue   { --en-bb-rgb: 111, 151, 255; }
+.en-bb--cyan   { --en-bb-rgb: 34, 211, 238; }
+.en-bb--orange { --en-bb-rgb: 255, 171, 92; }
+.en-bb--green  { --en-bb-rgb: 74, 222, 149; }
+.en-bb--white  { --en-bb-rgb: 255, 255, 255; }
+.en-bb.is-lit {
+  background: rgba(var(--en-bb-rgb), 0.12);
+  border-color: rgba(var(--en-bb-rgb), 0.55);
+  box-shadow: 0 0 18px rgba(var(--en-bb-rgb), 0.22);
+  color: rgb(var(--en-bb-rgb));
+}
+.en-bb--danger { border-color: rgba(255, 122, 107, 0.5); background: rgba(255, 122, 107, 0.08); color: var(--en-red); }
+/* Retour d'appui, seulement pour les touches réellement branchées. */
+.en-bb:not([aria-disabled="true"]):active { filter: brightness(1.5); }
+.en-bb[aria-disabled="true"] { cursor: default; }
+
+/* ═══ CONFIRMATION + NOTIFICATION ═══════════════════════════════════════════ */
+.en-confirm { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.85); display: flex; align-items: center; justify-content: center; z-index: 10; }
+.en-confirm[hidden], .en-toast[hidden] { display: none; }
+.en-confirm__box { width: 720px; background: var(--en-panel); border: 1.5px solid var(--en-line); border-radius: 36px; padding: 42px; display: flex; flex-direction: column; gap: 15px; }
+.en-confirm__title { font-size: 39px; font-weight: 600; }
+.en-confirm__text { font-size: 24px; line-height: 36px; color: var(--en-text-2); }
+.en-confirm__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin-top: 21px; }
+.en-confirm__btn { height: 87px; padding: 0; border: 0; border-radius: 24px; background: var(--en-line); color: var(--en-text); font-size: 25.5px; font-weight: 700; }
+.en-confirm__btn--danger { background: var(--en-red); }
+.en-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 36px;
+  transform: translateX(-50%);
+  height: 72px;
+  padding: 0 30px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #12172A;
+  display: flex;
+  align-items: center;
+  font-size: 22.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  z-index: 20;
+}
+
+/* ═══ PAGE CLASSEMENT ═══════════════════════════════════════════════════════ */
+.en-root[data-page="classement"] .en-page--classement {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 510px;
+  gap: 18px;
+}
+.en-st { min-height: 0; min-width: 0; padding: 18px 24px 21px; display: flex; flex-direction: column; gap: 8px; }
+.en-st__head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 18px; height: 40px; flex-shrink: 0; }
+.en-st__me { font-size: 30px; font-weight: 700; white-space: nowrap; }
+.en-st__total { font-size: 20px; font-weight: 500; color: var(--en-text-2); }
+.en-st__dot { color: var(--en-text-3); }
+.en-st__cols, .en-st__row {
+  display: grid;
+  grid-template-columns: 84px 84px 84px minmax(0, 1fr) 170px 150px;
+  gap: 15px;
+  padding: 0 18px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.en-st__cols { height: 32px; font-size: 16px; font-weight: 500; letter-spacing: 0.12em; color: var(--en-text-2); }
+.en-st__r { text-align: right; }
+.en-st__row { height: 48px; border-radius: 14px; font-size: 24px; font-weight: 600; }
+.en-st__row[hidden] { display: none; }
+.en-st__row.is-me { background: rgba(111, 151, 255, 0.14); box-shadow: inset 0 0 0 1.5px rgba(111, 151, 255, 0.55); }
+.en-st__pos { font-weight: 700; }
+.en-st__num { color: var(--en-text-2); }
+.en-st__cat {
+  justify-self: start;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1.5px solid currentColor;
+  color: var(--en-text-2);
+  display: flex;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.en-st__cat:empty { visibility: hidden; }
+.en-st__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.en-st__gap { text-align: right; white-space: nowrap; }
+.en-st__int { text-align: right; white-space: nowrap; color: var(--en-text-2); }
+.en-st__empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 500; color: var(--en-text-3); }
+.en-st__empty[hidden] { display: none; }
+
+.en-sum { min-height: 0; padding: 21px 27px; display: flex; flex-direction: column; justify-content: space-between; }
+.en-sum__row { display: flex; justify-content: space-between; align-items: baseline; }
+.en-sum__row--center { align-items: center; }
+.en-sum__l { font-size: 21px; font-weight: 500; color: var(--en-text-2); }
+.en-sum__v { line-height: 1; font-weight: 700; }
+.en-sum__v--pred { font-size: 48px; font-weight: 600; color: var(--en-text-2); }
+.en-sum__v--last { font-size: 54px; }
+.en-sum__v--best { font-size: 48px; color: var(--en-violet); }
+.en-sum__v2 { font-size: 34px; font-weight: 700; }
+.en-sum__line { height: 1.5px; background: var(--en-line); }
+.en-sum__gain { display: flex; align-items: center; gap: 8px; }
+.en-sum__gain svg { display: none; }
+.en-sum__gain.is-up   { color: var(--en-green); }
+.en-sum__gain.is-down { color: var(--en-red); }
+.en-sum__gain.is-up .en-sum__up, .en-sum__gain.is-down .en-sum__down { display: block; }
+
+/* ═══ PAGE FANATEC (interface seule) ════════════════════════════════════════
+   Ligne d'état du profil + 5 panneaux de réglages et le panneau BASE sur une
+   grille commune de 7 colonnes égales. Écart interne des panneaux (29 px) =
+   écart externe (18) + 2 × (bordure + marge du panneau) : chaque réglage tombe
+   sur sa colonne. */
+.en-root[data-page="fanatec"] .en-page--fanatec { flex-direction: column; gap: 18px; }
+
+.en-fz-status { height: 96px; flex-shrink: 0; display: flex; align-items: center; gap: 18px; padding: 0 11px 0 24px; white-space: nowrap; }
+.en-fz-status__car { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.en-fz-status__name { font-size: 22px; font-weight: 600; }
+.en-fz-status__name.is-warn { color: var(--en-orange); }
+.en-fz-status__name.is-dim { color: var(--en-text-3); }
+.en-fz-pick { height: 72px; padding: 0 18px; border: 1.5px solid var(--en-text-3); border-radius: 18px; background: transparent; color: var(--en-text-2); font-size: 20px; font-weight: 600; }
+.en-fz-pick[hidden] { display: none; }
+.en-fz-status__shared { font-size: 18px; font-weight: 500; color: var(--en-text-3); }
+.en-fz-status__msg { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 20px; font-weight: 600; color: var(--en-orange); overflow: hidden; white-space: normal; text-align: center; line-height: 1.15; }
+.en-fz-status__msg.is-error { color: var(--en-red); }
+.en-fz-status__msg.is-empty { visibility: hidden; }
+.en-fz-status__dot { width: 12px; height: 12px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.en-fz-status__actions { display: flex; gap: 12px; flex-shrink: 0; }
+.en-fz-act { height: 72px; padding: 0 20px; border: 1.5px solid var(--en-text-3); border-radius: 18px; background: transparent; color: var(--en-text-2); font-size: 20px; font-weight: 600; }
+.en-fz-act--save { border: 2px solid var(--en-blue); color: var(--en-blue); font-weight: 700; }
+.en-fz-act[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+
+.en-fz-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
+.en-fz-row { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 18px; }
+.en-fz-panel { min-width: 0; background: var(--en-panel); border: 1.5px solid #3A4363; border-radius: 27px; padding: 16px 4px 12px; display: flex; flex-direction: column; gap: 6px; }
+.en-fz-rows.is-nobase .en-fz-panel:not(.en-fz-panel--base) { opacity: 0.55; }
+.en-fz-panel > .en-cap { padding-left: 18px; }
+.en-fz-items { flex: 1; min-height: 0; display: grid; column-gap: 29px; }
+.en-fz-item { position: relative; min-width: 0; padding: 6px 4px 2px; display: flex; flex-direction: column; gap: 10px; }
+.en-fz-item + .en-fz-item::before { content: ''; position: absolute; left: -15.25px; top: 4px; bottom: 4px; width: 1.5px; background: var(--en-line); }
+.en-fz-item__head { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; padding-left: 10px; }
+.en-fz-item__abbr { font-size: 26px; font-weight: 600; letter-spacing: 0.06em; line-height: 1.1; color: var(--en-text-2); }
+.en-fz-item__name { font-size: 17px; font-weight: 500; color: var(--en-text-3); overflow: hidden; text-overflow: ellipsis; }
+.en-fz-item__body { flex: 1; min-height: 0; display: flex; gap: 8px; }
+.en-fz-item__val { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding-left: 10px; }
+.en-fz-item__num { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
+.en-fz-item__num b { font-size: 48px; font-weight: 700; line-height: 1; }
+.en-fz-item__num small { font-size: 22px; font-weight: 500; color: var(--en-text-2); }
+.en-fz-item.is-modified .en-fz-item__num b { color: var(--en-orange); }
+.en-fz-rows.is-nobase .en-fz-item__num b { color: var(--en-text-3); }
+.en-fz-item__prof { font-size: 19px; font-weight: 500; color: var(--en-text-2); white-space: nowrap; visibility: hidden; }
+.en-fz-item.is-modified .en-fz-item__prof { visibility: visible; }
+.en-fz-rows.is-nobase .en-fz-item__prof { visibility: hidden; }
+.en-fz-item__btns { width: 76px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; }
+.en-fz-btn { flex: 1; min-height: 72px; padding: 0; border: 1.5px solid var(--en-text-3); border-radius: 18px; background: transparent; color: var(--en-text); font-size: 40px; font-weight: 500; touch-action: none; }
+.en-fz-btn--opt { font-size: 20px; font-weight: 600; color: var(--en-text-3); touch-action: manipulation; }
+.en-fz-btn--opt.is-selected { border: 2px solid var(--en-text); color: var(--en-text); }
+/* Lecture seule, verrou d'anomalie ou base absente : boutons visibles mais inactifs. */
+.en-fz-rows.is-readonly .en-fz-item__btns, .en-fz-rows.is-nobase .en-fz-item__btns { opacity: 0.5; }
+.en-fz-rows.is-readonly .en-fz-btn { cursor: default; }
+.en-fz-rows.is-nobase .en-fz-btn { color: var(--en-text-3); border: 1.5px solid var(--en-text-3); cursor: default; }
+.en-fz-btn:not([aria-disabled="true"]):active { background: rgba(255, 255, 255, 0.08); border-color: var(--en-text); }
+.en-fz-btn--opt.is-selected:not([aria-disabled="true"]) { border-color: var(--en-blue); }
+.en-fz-act[hidden] { display: none; }
+.en-fz-act--unlock { border: 2px solid var(--en-orange); color: var(--en-orange); font-weight: 700; }
+/* Trois états d'un pas (sous-étape B) : en cours (valeur visée, point qui pulse), confirmé (vert), refusé (rouge). */
+.en-fz-item.is-pending .en-fz-item__num b { opacity: 0.7; }
+.en-fz-item.is-pending .en-fz-item__num::after { content: ''; align-self: center; width: 10px; height: 10px; margin-left: 4px; border-radius: 50%; background: var(--en-blue); animation: en-fz-pulse 0.8s ease-in-out infinite; }
+.en-fz-item.is-confirmed .en-fz-item__num b { color: var(--en-green); }
+.en-fz-item.is-refused .en-fz-item__num b { color: var(--en-red); }
+@keyframes en-fz-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+
+.en-fz-panel--base { padding-bottom: 16px; }
+.en-fz-base { flex: 1; min-height: 0; padding: 6px 14px 0; display: flex; flex-direction: column; justify-content: space-between; white-space: nowrap; }
+.en-fz-base__id { display: flex; flex-direction: column; gap: 2px; }
+.en-fz-base__name { font-size: 26px; font-weight: 600; line-height: 1.1; }
+.en-fz-base__sub { font-size: 17px; font-weight: 500; color: var(--en-text-3); }
+.en-fz-base__state { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; color: var(--en-green); }
+.en-fz-base__state::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: currentColor; }
+.en-fz-base__state.is-off { color: var(--en-red); }
+.en-fz-base__motor { display: flex; flex-direction: column; gap: 4px; }
+.en-fz-base__motor-l { font-size: 17px; font-weight: 500; letter-spacing: 0.06em; color: var(--en-text-2); }
+.en-fz-base__motor-v { display: flex; align-items: baseline; gap: 4px; }
+.en-fz-base__motor-v b { font-size: 48px; font-weight: 700; line-height: 1; }
+.en-fz-base__motor-v small { font-size: 22px; font-weight: 500; color: var(--en-text-2); }
+.en-fz-rows.is-nobase .en-fz-base__motor-v b { color: var(--en-text-3); }
+
+/* ═══ BAS D'ÉCRAN COMMUN : Réglages + Batterie hybride ══════════════════════ */
+.en-bottom {
+  height: 186px;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 600px;
+  gap: 18px;
+}
+
+.en-settings { min-height: 0; padding: 16px 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.en-settings > .en-cap { padding-left: 15px; }
+.en-settings__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.en-set {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  padding: 12px 8px;
-  border: 1.5px solid rgba(var(--ed-tone), 0.55);
-  border-radius: var(--ed-radius-md);
-  background: rgba(var(--ed-tone), 0.10);
-  box-shadow: 0 0 16px rgba(var(--ed-tone), 0.16);
-  color: rgb(var(--ed-tone));
+  justify-content: center;
+  gap: 6px;
+  border-left: 1.5px solid var(--en-line);
 }
-.ed-recap-tile--tc  { --ed-tone: var(--ed-accent-rgb); }   /* TC, TC CUT, TC SLIP */
-.ed-recap-tile--arb { --ed-tone: var(--ed-orange-rgb); flex: 1.5; }
-.ed-recap-tile--abs { --ed-tone: var(--ed-ok-rgb); }   /* vert */
-.ed-recap-tile--bb  { --ed-tone: var(--ed-danger-rgb); }   /* BB BIAS, BB MIGR */
-.ed-recap-l { flex: 0 0 auto; font-size: 13px; letter-spacing: 0.5px; }
-.ed-recap-v, .ed-recap-vals { flex: 1; display: flex; align-items: center; }
-.ed-recap-v { font-size: 44px; font-weight: 900; }
-.ed-recap-vals { gap: 16px; }
-.ed-recap-sep { align-self: stretch; width: 1.5px; margin: 6px 0; background: rgba(255, 255, 255, 0.18); }
+.en-set:first-child { border-left: 0; }
+.en-set__l { font-size: 20px; font-weight: 500; letter-spacing: 0.06em; color: var(--en-text-2); white-space: nowrap; }
+.en-set__v { font-size: 46px; font-weight: 700; line-height: 1; }
+.en-set--tc  .en-set__v { color: var(--en-blue); }
+.en-set--arb .en-set__v { color: var(--en-orange); }
+.en-set--abs .en-set__v { color: var(--en-green); }
+.en-set--bb  .en-set__v { color: var(--en-red); }
+
+.en-hyb { min-height: 0; padding: 18px 27px; display: flex; flex-direction: column; justify-content: space-between; }
+.en-hyb.is-critical { background: rgba(255, 122, 107, 0.10); border-color: rgba(255, 122, 107, 0.55); }
+.en-hyb__head { display: flex; align-items: center; justify-content: space-between; }
+.en-hyb__alert { font-size: 20px; font-weight: 700; color: var(--en-orange); }
+.en-hyb.is-critical .en-hyb__alert { color: var(--en-red); }
+.en-hyb__row { display: flex; align-items: center; gap: 20px; }
+.en-hyb__pct { font-size: 52px; font-weight: 700; line-height: 1; width: 118px; }
+.en-hyb__pct span:last-child { font-size: 24px; font-weight: 500; color: var(--en-text-2); }
+.en-bar { flex: 1; height: 22px; border-radius: 11px; background: var(--en-line); position: relative; overflow: hidden; display: block; }
+.en-bar__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: var(--en-text); display: block; }
+.en-hyb__flows { display: flex; align-items: baseline; justify-content: space-between; }
+.en-hyb__flow { display: flex; align-items: baseline; gap: 10px; }
+.en-hyb__flow-l { font-size: 20px; font-weight: 500; color: var(--en-text-2); }
+.en-hyb__flow-v { font-size: 34px; font-weight: 700; }
+.en-hyb__flow-v small { font-size: 18px; font-weight: 500; }
+.en-c-regen  { color: var(--en-green); }
+.en-c-deploy { color: var(--en-red); }
+
+/* ═══ TÉLÉMÉTRIE HORS LIGNE ═════════════════════════════════════════════════ */
+.en-offline {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 138px;
+  transform: translateX(-50%);
+  height: 78px;
+  padding: 0 33px;
+  border-radius: 999px;
+  background: var(--en-panel);
+  border: 1.5px solid rgba(255, 122, 107, 0.55);
+  color: var(--en-red);
+  align-items: center;
+  gap: 15px;
+  font-size: 24px;
+  font-weight: 700;
+  white-space: nowrap;
+  z-index: 5;
+}
+.en-offline::before { content: ''; width: 15px; height: 15px; border-radius: 50%; background: var(--en-red); }
+.en-root.is-offline .en-offline { display: flex; }
+
+/* Choix manuel du profil Fanatec */
+.en-fz-picker__box { width: 900px; max-height: 1000px; }
+.en-fz-picker__list { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; max-height: 620px; overflow-y: auto; }
+.en-fz-picker__item { min-height: 76px; flex-shrink: 0; padding: 0 24px; border: 1.5px solid var(--en-line); border-radius: 18px; background: transparent; color: var(--en-text); display: flex; align-items: center; justify-content: space-between; gap: 18px; font-size: 24px; font-weight: 600; text-align: left; }
+.en-fz-picker__item.is-current { border: 2px solid var(--en-blue); }
+.en-fz-picker__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.en-fz-picker__cars { flex-shrink: 0; font-size: 19px; font-weight: 500; color: var(--en-text-2); }
+.en-fz-picker__empty { font-size: 22px; color: var(--en-text-3); padding: 18px 0; }
+/* Confirmation « enregistrer / revenir au profil » : la liste des écarts. */
+.en-fz-diff { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; max-height: 520px; overflow-y: auto; }
+.en-fz-diff__row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 10px 18px; border: 1.5px solid var(--en-line); border-radius: 14px; font-size: 22px; font-weight: 600; }
+.en-fz-diff__abbr { letter-spacing: 0.06em; color: var(--en-text-2); }
+.en-fz-diff__vals { white-space: nowrap; }
+.en-fz-diff__vals b { color: var(--en-orange); font-weight: 700; }
+.en-fz-act:not([aria-disabled="true"]):active { background: rgba(255, 255, 255, 0.08); }

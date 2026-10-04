@@ -294,12 +294,14 @@ function highlightActiveTrackInUI(trackId) {
 }
 
 function handleMessage(data) {
+  // Onglet Endurance : lecteur et mixeur de sa page Médias & son (endurance.js).
+  if (window.Endurance) window.Endurance.onServerMessage(data);
+
   switch (data.type) {
 
     case 'media.state':
       State.mediaState = data;
       UI.updateMediaPlayer(data);
-      UI.updateMiniPlayer(data);
       UI.updateHeaderNotch(data);
       UI.updateDashboardMedia(data);
       UI.updateDeezerMedia(data);
@@ -343,7 +345,6 @@ function handleMessage(data) {
       // l'onglet Deezer n'est pas encore chargé) pour pouvoir le rendre à
       // l'ouverture différée de l'onglet.
       State.allPlaylists = playlistsResult;
-      console.log("[Deezer] Playlists reçues dans le navigateur :", playlistsResult.map(function(p) { return p.id + ' - ' + p.title; }));
       UI.renderPlaylists(playlistsResult);
       break;
 

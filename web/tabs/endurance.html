@@ -1,1031 +1,566 @@
 <!-- ═══════════════════════════════════════════════════════════════════════════
-     Onglet Endurance — refonte complète (plan en 9 étapes, voir
-     web/css/endurance.css et Design_code/mockups/).
+     Onglet Endurance v2 — référence : Design_code/mockups/Main.dc.html.
+     Styles : web/css/endurance.css · logique : web/js/endurance.js.
+     Ancienne version : archive/endurance-v1/.
 
-     ÉTAPES 1-9/9 : grille, les 7 zones et leur branchement sur les données
-     réelles. Les valeurs de démo des maquettes ne sont plus que le contenu
-     initial du HTML : le script de fin de fichier les remplace au chargement
-     par "--" (ou l'état neutre) puis par la télémétrie. Version précédente
-     intégrale : `git show HEAD:web/tabs/endurance.html`.
-     Deux scripts en bas de fichier : la pagination des MFD + synchro des jauges,
-     puis le branchement (télémétrie /ws/telemetry, lecteur, volume, commandes).
+     ÉTAPES 1.1-1.6 — structure (bandeau du haut, changement de page, bandeau
+     course compact, bas d'écran commun) et les 5 pages : Course, Médias & son,
+     Button box, Classement, Fanatec (interface seule, valeurs fictives).
+
+     Aucune valeur de démonstration dans ce fichier : tout part à « -- » et
+     n'est rempli que par la télémétrie (Endurance.render, endurance.js).
      ═══════════════════════════════════════════════════════════════════════════ -->
-<div class="ed-dashboard">
+<div class="en-root is-offline" id="en-root" data-page="course">
 
-  <!-- ZONE 1 — statut voiture (haut-gauche) : 5 indicateurs togglables.
-       Câblé : is-on <- data.headlightsOn / wipersMode>0 / pitLimiterOn /
-       engineRunning / drsEnabled ; badge <- data.wipersMode. Lecture seule :
-       aucune commande backend n'existe pour ces indicateurs (voir le script). -->
-  <div class="ed-widget ed-car-status">
-    <button type="button" id="ind-lights" class="ed-stat-ic ed-stat-ic--lights is-on" data-action="lights" aria-label="Phares">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 12C3 7 6.5 4 10.5 4c2.2 0 2.2 3.2 0 8s-2.2 8 0 8C6.5 20 3 17 3 12z"/>
-        <path d="M15 6.5h6M15 9.8h6M15 13h6M15 16.2h6"/>
-      </svg>
-    </button>
-    <button type="button" id="ind-wipers" class="ed-stat-ic ed-stat-ic--wipers is-on" data-action="wipers" aria-label="Essuie-glaces">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 11Q12 2 20 11"/>
-        <path d="M4 11L11 20"/>
-        <path d="M20 11L13 20"/>
-        <path d="M8 6L12 20"/>
-      </svg>
-      <span class="ed-stat-badge">2</span>
-    </button>
-    <button type="button" id="ind-limiter" class="ed-stat-ic ed-stat-ic--pit is-on" data-action="limiter" aria-label="Limiteur pit">
-      <span class="ed-stat-txt">PIT</span>
-    </button>
-    <button type="button" id="ind-engine" class="ed-stat-ic ed-stat-ic--engine is-on" data-action="engine" aria-label="Moteur">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M2.5 9v4"/>
-        <path d="M2.5 11h3.5"/>
-        <path d="M10 7V4.3"/>
-        <path d="M13 7V4.3"/>
-        <path d="M9.5 4.3h4"/>
-        <path d="M6 9l2-2h7l2 2h1.5a1 1 0 0 1 1 1v1.3h-1.8v1.4h1.8V14a1 1 0 0 1-1 1H17l-2 2H8l-2-2a2.5 2.5 0 0 1-2-2.5v-1A2.5 2.5 0 0 1 6 9z"/>
-      </svg>
-    </button>
-    <button type="button" id="ind-drs" class="ed-stat-ic ed-stat-ic--drs is-on" data-action="drs" aria-label="DRS">
-      <span class="ed-stat-txt">DRS</span>
-    </button>
-  </div>
-
-  <!-- ZONE 2 — MFD gauche : 4 pages (Lecteur / Volume / Réglages / Contrôles),
-       pagination par points + balayage (script en bas de fichier).
-       Câblé :
-         Lecteur   : data-media -> Media.command ; seek = clic sur
-                     #sim-media-track ; #sim-media-volume = volume général ;
-                     titre/pochette/progression/shuffle/repeat = JS partagé
-                     (config `sim` de app-ui-core.js).
-         Volume    : sliders, valeurs et .muted = JS partagé ; ± (data-vol-delta,
-                     maintien = répétition) et mute = script de fin de fichier.
-         Réglages  : valeurs <- data.electronics ; boutons ± SANS ACTION (aucune
-                     commande backend).
-         Contrôles : Échap / Exit -> game.action ; les autres boutons (dont
-                     ENTRÉE, nouveau) SANS ACTION (aucune commande backend). -->
-  <div class="ed-widget ed-mfd-left" data-ed-pager>
-    <div class="ed-page-head">LECTEUR</div>
-    <div class="ed-pages">
-
-      <!-- 1 · Lecteur -->
-      <section id="pane-tab-g-lecteur" class="ed-tab-body ed-page ed-player-tab is-active" data-title="LECTEUR">
-        <div class="ed-player-cover">
-          <img id="sim-media-cover" class="ed-cover-img" src="" alt="">
-          <div id="sim-media-cover-placeholder" class="ed-cover-ph">♪</div>
-          <span id="media-player-name" class="ed-source-badge"></span>
-        </div>
-        <div class="ed-player-meta">
-          <div id="sim-media-title" class="ed-player-title">Aucune lecture</div>
-          <div id="sim-media-artist" class="ed-player-artist">—</div>
-        </div>
-        <div class="ed-progress-row">
-          <div class="ed-progress-times"><span id="sim-media-pos">0:00</span><span id="sim-media-dur">0:00</span></div>
-          <div id="sim-media-track" class="ed-progress-track">
-            <div id="sim-media-progress" class="ed-progress-fill" style="width:0%;"></div>
-            <div id="sim-media-progress-thumb" class="ed-progress-thumb" style="left:0%;"></div>
-          </div>
-        </div>
-        <div class="ed-transport">
-          <button type="button" id="sim-media-shuffle" class="ed-t-btn" data-media="shuffle" aria-label="Lecture aléatoire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></button>
-          <button type="button" id="sim-media-prev" class="ed-t-btn" data-media="previous" aria-label="Piste précédente"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5" stroke="currentColor" stroke-width="2"/></svg></button>
-          <button type="button" id="sim-media-play" class="ed-t-btn ed-t-btn--play" data-media="toggle" aria-label="Lecture / Pause"><svg id="sim-media-play-icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></button>
-          <button type="button" id="sim-media-next" class="ed-t-btn" data-media="next" aria-label="Piste suivante"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19" stroke="currentColor" stroke-width="2"/></svg></button>
-          <button type="button" id="sim-media-repeat" class="ed-t-btn" data-media="repeat" aria-label="Répéter"><svg id="sim-media-repeat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
-        </div>
-        <div class="ed-vol-row">
-          <div class="ed-vol-ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></div>
-          <div class="ed-gauge"><input type="range" id="sim-media-volume" class="ed-range" min="0" max="100" value="0" aria-label="Volume général"></div>
-        </div>
-      </section>
-
-      <!-- 2 · Volume — exactement 4 canaux, pas de liste dynamique d'apps. Déjà en données
-           RÉELLES (le JS partagé pilote #vol-slider-*, #vol-val-* et la classe .muted
-           de #vol-mute-*) : aucune classe d'état de démo ici, sinon elle resterait collée. -->
-      <section id="pane-tab-g-volume" class="ed-tab-body ed-page ed-mixer-tab" data-title="VOLUME">
-        <div class="ed-mix-row">
-          <button type="button" id="vol-mute-master" class="ed-mix-btn" data-vol-key="master" aria-label="Couper le son général"><svg class="ed-ico-sound" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg><svg class="ed-ico-muted" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></button>
-          <div class="ed-mix-name">Général</div>
-          <button type="button" class="ed-mix-btn" data-vol-key="master" data-vol-delta="-5" aria-label="Baisser le volume général">−</button>
-          <div class="ed-mix-center"><div id="vol-val-master" class="ed-mix-val">--%</div><div class="ed-gauge ed-gauge--thin"><input type="range" id="vol-slider-master" class="ed-range ed-range--thin" min="0" max="100" value="0" aria-label="Volume général"></div></div>
-          <button type="button" class="ed-mix-btn" data-vol-key="master" data-vol-delta="5" aria-label="Monter le volume général">+</button>
-        </div>
-        <div class="ed-mix-row">
-          <button type="button" id="vol-mute-jeu" class="ed-mix-btn" data-vol-key="jeu" aria-label="Couper le son jeu / simu"><svg class="ed-ico-sound" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg><svg class="ed-ico-muted" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></button>
-          <div class="ed-mix-name">Jeu / Simu</div>
-          <button type="button" class="ed-mix-btn" data-vol-key="jeu" data-vol-delta="-5" aria-label="Baisser le volume jeu / simu">−</button>
-          <div class="ed-mix-center"><div id="vol-val-jeu" class="ed-mix-val">--%</div><div class="ed-gauge ed-gauge--thin"><input type="range" id="vol-slider-jeu" class="ed-range ed-range--thin" min="0" max="100" value="0" aria-label="Volume jeu / simu"></div></div>
-          <button type="button" class="ed-mix-btn" data-vol-key="jeu" data-vol-delta="5" aria-label="Monter le volume jeu / simu">+</button>
-        </div>
-        <div class="ed-mix-row">
-          <button type="button" id="vol-mute-musique" class="ed-mix-btn" data-vol-key="musique" aria-label="Couper le son musique"><svg class="ed-ico-sound" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg><svg class="ed-ico-muted" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></button>
-          <div class="ed-mix-name">Musique</div>
-          <button type="button" class="ed-mix-btn" data-vol-key="musique" data-vol-delta="-5" aria-label="Baisser le volume musique">−</button>
-          <div class="ed-mix-center"><div id="vol-val-musique" class="ed-mix-val">--%</div><div class="ed-gauge ed-gauge--thin"><input type="range" id="vol-slider-musique" class="ed-range ed-range--thin" min="0" max="100" value="0" aria-label="Volume musique"></div></div>
-          <button type="button" class="ed-mix-btn" data-vol-key="musique" data-vol-delta="5" aria-label="Monter le volume musique">+</button>
-        </div>
-        <div class="ed-mix-row">
-          <button type="button" id="vol-mute-vocal" class="ed-mix-btn" data-vol-key="vocal" aria-label="Couper le son Discord"><svg class="ed-ico-sound" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg><svg class="ed-ico-muted" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg></button>
-          <div class="ed-mix-name">Discord</div>
-          <button type="button" class="ed-mix-btn" data-vol-key="vocal" data-vol-delta="-5" aria-label="Baisser le volume Discord">−</button>
-          <div class="ed-mix-center"><div id="vol-val-vocal" class="ed-mix-val">--%</div><div class="ed-gauge ed-gauge--thin"><input type="range" id="vol-slider-vocal" class="ed-range ed-range--thin" min="0" max="100" value="0" aria-label="Volume Discord"></div></div>
-          <button type="button" class="ed-mix-btn" data-vol-key="vocal" data-vol-delta="5" aria-label="Monter le volume Discord">+</button>
-        </div>
-      </section>
-
-      <!-- 3 · Réglages — 8 réglages en grille 3×3, 9e case vide. Pas de code
-           couleur par groupe ici (contrairement à la Zone 7). Pas de jauge. -->
-      <section id="pane-tab-g-reglages" class="ed-tab-body ed-page" data-title="RÉGLAGES">
-        <div class="ed-capsule-grid">
-          <div class="ed-capsule"><div class="ed-capsule-info"><div class="ed-capsule-n">TC</div><div id="val-tc" class="ed-capsule-val">4</div></div><div class="ed-capsule-btns"><button type="button" class="ed-plus" data-key="tc" data-delta="1" aria-label="TC plus">+</button><button type="button" class="ed-minus" data-key="tc" data-delta="-1" aria-label="TC moins">−</button></div></div>
-          <div class="ed-capsule"><div class="ed-capsule-info"><div class="ed-capsule-n">TC-CUT</div><div id="val-tcCut" class="ed-capsule-val">2</div></div><div class="ed-capsule-btns"><button type="button" class="ed-plus" data-key="tcCut" data-delta="1" aria-label="TC-CUT plus">+</button><button type="button" class="ed-minus" data-key="tcCut" data-delta="-1" aria-label="TC-CUT moins">−</button></div></div>
-          <div class="ed-capsule"><div class="ed-capsule-info"><div class="ed-capsule-n">TC-SLIP</div><div id="val-tcSlip" class="ed-capsule-val">6</div></div><div class="ed-capsule-btns"><button type="button" class="ed-plus" data-key="tcSlip" data-delta="1" aria-label="TC-SLIP plus">+</button><button type="button" class="ed-minus" data-key="tcSlip" data-delta="-1" aria-label="TC-SLIP moins">−</button></div></div>
-          <div class="ed-capsule"><div class="ed-capsule-info"><div class="ed-capsule-n">ARB AV</div><div id="val-arbAv" class="ed-capsule-val">3</div></div><div class="ed-capsule-btns"><button type="button" class="ed-plus" data-key="arbAv" data-delta="1" aria-label="ARB AV plus">+</button><button type="button" class="ed-minus" data-key="arbAv" data-delta="-1" aria-label="ARB AV moins">−</button></div></div>
-          <div class="ed-capsule"><div class="ed-capsule-info"><div class="ed-capsule-n">ARB AR</div><div id="val-arbAr" class="ed-capsule-val">4</div></div><div class="ed-capsule-btns"><button type="button" class="ed-plus" data-key="arbAr" data-delta="1" aria-label="ARB AR plus">+</button><button type="button" class="ed-minus" data-key="arbAr" data-delta="-1" aria-label="ARB AR moins">−</button></div></div>
-          <div class="ed-capsule"><div class="ed-capsule-info"><div class="ed-capsule-n">ABS</div><div id="val-abs" class="ed-capsule-val">5</div></div><div class="ed-capsule-btns"><button type="button" class="ed-plus" data-key="abs" data-delta="1" aria-label="ABS plus">+</button><button type="button" class="ed-minus" data-key="abs" data-delta="-1" aria-label="ABS moins">−</button></div></div>
-          <div class="ed-capsule"><div class="ed-capsule-info"><div class="ed-capsule-n">BB</div><div id="val-bb" class="ed-capsule-val">54</div></div><div class="ed-capsule-btns"><button type="button" class="ed-plus" data-key="bb" data-delta="0.5" aria-label="BB plus">+</button><button type="button" class="ed-minus" data-key="bb" data-delta="-0.5" aria-label="BB moins">−</button></div></div>
-          <div class="ed-capsule"><div class="ed-capsule-info"><div class="ed-capsule-n">BB-MIG</div><div id="val-bbMigr" class="ed-capsule-val">0.2</div></div><div class="ed-capsule-btns"><button type="button" class="ed-plus" data-key="bbMigr" data-delta="1" aria-label="BB-MIG plus">+</button><button type="button" class="ed-minus" data-key="bbMigr" data-delta="-1" aria-label="BB-MIG moins">−</button></div></div>
-          <div class="ed-slot is-empty"></div>
-        </div>
-      </section>
-
-      <!-- 4 · Contrôles — grille 4×4, regroupée par logique (couleurs = maquette) -->
-      <section id="pane-tab-g-controles" class="ed-tab-body ed-page" data-title="CONTRÔLES">
-        <div class="ed-btnbox-grid">
-          <button type="button" id="btn-lights" class="ed-bb-btn ed-bb-btn--blue" data-ctrl="lights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12C3 7 6.5 4 10.5 4c2.2 0 2.2 3.2 0 8s-2.2 8 0 8C6.5 20 3 17 3 12z"/><path d="M15 6.5h6M15 9.8h6M15 13h6M15 16.2h6"/></svg><div class="ed-bb-lbl">LIGHTS</div></button>
-          <button type="button" id="btn-flash" class="ed-bb-btn ed-bb-btn--blue" data-ctrl="flash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15l5-11 5 11M6.5 9h5"/></svg><div class="ed-bb-lbl">FLASH</div></button>
-          <button type="button" id="btn-wipers" class="ed-bb-btn ed-bb-btn--cyan" data-ctrl="wipers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11Q12 2 20 11"/><path d="M4 11L11 20"/><path d="M20 11L13 20"/><path d="M8 6L12 20"/></svg><div class="ed-bb-lbl">WIPERS</div></button>
-          <div class="ed-slot is-empty"></div>
-
-          <button type="button" id="btn-ignition" class="ed-bb-btn ed-bb-btn--red" data-ctrl="ignition"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4"/></svg><div class="ed-bb-lbl">IGNITION</div></button>
-          <button type="button" id="btn-starter" class="ed-bb-btn ed-bb-btn--red" data-ctrl="starter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v4M8 7l2.5 2.5M16 7l-2.5 2.5"/><circle cx="12" cy="14" r="6"/></svg><div class="ed-bb-lbl">STARTER</div></button>
-          <button type="button" id="btn-limiter" class="ed-bb-btn ed-bb-btn--orange" data-ctrl="limiter"><div class="ed-bb-lbl" style="font-size:26px;">PIT</div><div class="ed-bb-lbl">LIMIT</div></button>
-          <div class="ed-slot is-empty"></div>
-
-          <button type="button" id="btn-view" class="ed-bb-btn ed-bb-btn--neutral" data-ctrl="view"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="3"/></svg><div class="ed-bb-lbl">VIEW</div><div id="btn-view-text" class="ed-bb-sub">Cockpit</div></button>
-          <div class="ed-slot is-empty"></div>
-          <div class="ed-slot is-empty"></div>
-          <div class="ed-slot is-empty"></div>
-
-          <button type="button" id="btn-enter" class="ed-bb-btn ed-bb-btn--neutral" data-ctrl="enter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 10 4 15 9 20"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></svg><div class="ed-bb-lbl">ENTRÉE</div></button>
-          <button type="button" id="btn-escape" class="ed-bb-btn ed-bb-btn--neutral ed-bb-btn--wide" data-ctrl="escape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><div class="ed-bb-lbl">ÉCHAP</div></button>
-          <button type="button" id="btn-exit" class="ed-bb-btn ed-bb-btn--red" data-ctrl="exit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></svg><div class="ed-bb-lbl">EXIT</div></button>
-        </div>
-      </section>
-
-    </div>
-    <div class="ed-page-dots">
-      <button type="button" class="ed-dot is-active" aria-label="Lecteur"></button>
-      <button type="button" class="ed-dot" aria-label="Volume"></button>
-      <button type="button" class="ed-dot" aria-label="Réglages"></button>
-      <button type="button" class="ed-dot" aria-label="Contrôles"></button>
-    </div>
-  </div>
-
-  <!-- ZONE 3 — central (span 2 lignes) — PAS de bordure, fond --ed-surface-1.
-       Câblé :
-         center-delta-val  <- session.deltaToSessionBest (is-faster si < 0, is-slower sinon, "--" sans donnée)
-         center-sector-sN  <- session.sectorNSeconds vs sectorNBest/SessionBestSeconds
-                              (is-track-record / is-session-record / is-normal ; aucune classe = gris, remis à zéro à chaque tour)
-         center-gear/-rpm  <- data.gear / data.rpm
-         pedal-*-fill      <- data.brake / data.throttle (style.width en %)
-         center-speed      <- data.speedKmh
-         center-temp-*     <- session.airTemp / session.trackTemp -->
-  <div class="ed-widget-central ed-central">
-    <div id="center-delta-pill" class="ed-delta-pill is-faster"><span id="center-delta-val">-0.312</span></div>
-
-    <div class="ed-sectors">
-      <div id="center-sector-s1" class="ed-sector is-track-record">S1</div>
-      <div id="center-sector-s2" class="ed-sector is-session-record">S2</div>
-      <div id="center-sector-s3" class="ed-sector">S3</div>
-    </div>
-
-    <div class="ed-gear-card">
-      <div id="center-gear" class="ed-gear">5</div>
-      <div id="center-rpm" class="ed-rpm">8 400</div>
-    </div>
-
-    <div class="ed-pedals">
-      <div class="ed-pedal ed-pedal--brake"><div id="pedal-brake-fill" class="ed-pedal-fill" style="width:32%;"></div></div>
-      <div class="ed-pedal ed-pedal--throttle"><div id="pedal-throttle-fill" class="ed-pedal-fill" style="width:78%;"></div></div>
-    </div>
-
-    <div class="ed-speed-card">
-      <div id="center-speed" class="ed-speed">243</div>
-    </div>
-
-    <div class="ed-temps">
-      <div class="ed-temp-card">
-        <span class="ed-temp-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z"/><line x1="12" y1="9" x2="12" y2="13.5"/></svg></span>
-        <span class="ed-temp-l">AIR</span>
-        <span id="center-temp-air" class="ed-temp-v">22°C</span>
+  <!-- ═══ BANDEAU DU HAUT ═══ -->
+  <div class="en-panel en-top">
+    <div class="en-top__nav">
+      <div class="en-top__pad">
+        <button type="button" class="en-back" id="en-back" aria-label="Quitter le plein écran (retour Automobile)">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+        </button>
       </div>
-      <div class="ed-temp-card">
-        <span class="ed-temp-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4v10.5a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0z"/><line x1="12" y1="9" x2="12" y2="13.5"/></svg></span>
-        <span class="ed-temp-l">PISTE</span>
-        <span id="center-temp-track" class="ed-temp-v">34°C</span>
+      <span class="en-sep" aria-hidden="true"></span>
+      <div class="en-tabs" role="tablist" aria-label="Pages du tableau de bord">
+        <button type="button" class="en-tab is-selected" role="tab" aria-selected="true"  data-page="course">Course</button>
+        <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="medias">Médias &amp; son</button>
+        <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="boutons">Button box</button>
+        <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="classement">Classement</button>
+        <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="fanatec">Fanatec</button>
+      </div>
+    </div>
+    <span class="en-sep" aria-hidden="true"></span>
+    <div class="en-top__info en-data">
+      <div class="en-top__where">
+        <span class="en-top__circuit" id="en-circuit">--</span>
+        <span class="en-top__session" id="en-session-type">--</span>
+      </div>
+      <span class="en-sep" aria-hidden="true"></span>
+      <div class="en-top__stat en-top__stat--wide"><span class="en-top__v" id="en-remaining">--:--:--</span><span class="en-top__l">RACE</span></div>
+      <span class="en-sep" aria-hidden="true"></span>
+      <div class="en-top__stat"><span class="en-top__v" id="en-position">--</span><span class="en-top__l">POS</span></div>
+      <span class="en-sep" aria-hidden="true"></span>
+      <div class="en-top__stat"><span class="en-top__v" id="en-lap">--</span><span class="en-top__l">LAP</span></div>
+      <span class="en-sep" aria-hidden="true"></span>
+      <div class="en-top__stat"><span class="en-top__v en-top__v--dim" id="en-game-time">--:--</span><span class="en-top__l">TIME</span></div>
+      <span class="en-sep" aria-hidden="true"></span>
+      <div class="en-top__pad">
+        <div class="en-flag" id="en-flag" role="status" aria-label="Aucun drapeau">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"></path><path d="M5 4h12l-2.5 4.5L17 13H5"></path></svg>
+          <span class="en-flag__label" id="en-flag-label"></span>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- ZONE 4 — session (haut-droite). Câblé : sess-rem <- session.timeLeftSeconds ;
-       sess-pos <- position ; sess-lap <- lap ; sess-clock <- timeOfDay (repli
-       "--" / "--:--"). Badge : is-offline <- état du WebSocket /ws/telemetry. -->
-  <div class="ed-widget ed-session">
-    <div id="telemetry-badge" class="ed-telemetry-badge">
-      <div class="ed-tb-dot"></div>
-      <span class="ed-tb-live">LIVE</span><span class="ed-tb-off">OFFLINE</span>
-    </div>
-    <div class="ed-session-item"><div id="sess-rem" class="ed-session-v">1:12:04</div><div class="ed-session-l">RACE</div></div>
-    <div class="ed-session-item"><div id="sess-pos" class="ed-session-v">03</div><div class="ed-session-l">POS</div></div>
-    <div class="ed-session-item"><div id="sess-lap" class="ed-session-v">18</div><div class="ed-session-l">LAP</div></div>
-    <div class="ed-session-item"><div id="sess-clock" class="ed-session-v">15:42</div><div class="ed-session-l">TIME</div></div>
+  <!-- ═══ BANDEAU COURSE COMPACT (pages secondaires) ═══ -->
+  <div class="en-panel en-band en-data">
+    <span class="en-band__gear" id="en-band-gear">–</span>
+    <div class="en-band__cell"><span class="en-band__l">VITESSE</span><span class="en-band__v" id="en-band-speed">--</span></div>
+    <div class="en-band__cell"><span class="en-band__l">DELTA</span><span class="en-band__v" id="en-band-delta">--</span></div>
+    <div class="en-band__cell"><span class="en-band__l">DERNIER</span><span class="en-band__v" id="en-band-last">--:--.---</span></div>
+    <div class="en-band__cell"><span class="en-band__l">MEILLEUR</span><span class="en-band__v en-c-best" id="en-band-best">--:--.---</span></div>
+    <div class="en-band__cell"><span class="en-band__l">CARBURANT</span><span class="en-band__v"><span id="en-band-fuel-laps">--</span> <span class="en-band__u">tours</span></span></div>
   </div>
 
-  <!-- ZONE 5 — MFD droite : 4 pages (Pneus / Carburant / Classement / Résumé),
-       même pagination que la zone 2.
-       Câblé :
-         Pneus     : tires.* / brakes.* ; is-cold / is-hot par seuils de l'ancien
-                     code (pneu <70 / >100 °C, frein <200 / >700 °C) ; composé ->
-                     is-h/m/s/w/i.
-         Carburant : fuel.* ; "Temps tenable" en TOURS. Seuils de sévérité de la
-                     jauge = PROPOSITION (<30 % low, <15 % critical), à valider.
-         Classement: standings[] ; fenêtre de 5 lignes autour du joueur ;
-                     #standings-field-size <- "· P{position}/{total}" ; GAP = écart
-                     au leader de classe ; INT = dérivé (écart à la voiture devant) ;
-                     badge "meilleur tour" = plus petit bestLapTime de la grille.
-         Résumé    : res-last / res-best <- session.last/bestLapTimeSeconds ;
-                     res-avg, res-stops, res-poschange : PAS de donnée backend
-                     ("--" affiché, pas de valeur inventée). -->
-  <div class="ed-widget ed-mfd-right" data-ed-pager>
-    <div class="ed-page-head"><span class="ed-page-title">PNEUS</span> <span id="standings-field-size" class="ed-page-extra">· P14/24</span></div>
-    <div class="ed-pages">
+  <!-- ═══ PAGES (construites une par une) ═══ -->
+  <div class="en-page en-page--course en-data">
 
-      <!-- 1 · Pneus — UNE carte unifiée, croix FL/FR/RL/RR -->
-      <section id="pane-tab-d-pneus" class="ed-tab-body ed-page is-active" data-title="PNEUS">
-        <div class="ed-tire-sheet">
-          <div class="ed-tire-cross">
-          <div class="ed-tire-cell ed-tire-cell--tl">
-            <div class="ed-tc-header"><div id="tire-compound-fl" class="ed-compound-badge is-m">M</div><div class="ed-tc-temp"><span id="tire-temp-fl">37.1</span><span class="ed-u">°C</span></div></div>
-            <div class="ed-tc-stats"><span id="tire-brake-fl">210</span> <span class="ed-u">°C</span><br><span id="tire-psi-fl">26.2</span> <span class="ed-u">PSI</span></div>
-            <div class="ed-tc-footer"><div class="ed-tire-icon"><div class="ed-main" id="tyre-block-fl"></div><div class="ed-bar" id="brake-block-fl"></div></div><div class="ed-tc-wear"><span id="tire-wear-fl">98</span><span class="ed-u">%</span></div></div>
-          </div>
-          <div class="ed-tire-cell ed-tire-cell--tr">
-            <div class="ed-tc-header"><div id="tire-compound-fr" class="ed-compound-badge is-m">M</div><div class="ed-tc-temp"><span id="tire-temp-fr">37.1</span><span class="ed-u">°C</span></div></div>
-            <div class="ed-tc-stats"><span id="tire-brake-fr">210</span> <span class="ed-u">°C</span><br><span id="tire-psi-fr">26.2</span> <span class="ed-u">PSI</span></div>
-            <div class="ed-tc-footer"><div class="ed-tire-icon"><div class="ed-bar" id="brake-block-fr"></div><div class="ed-main" id="tyre-block-fr"></div></div><div class="ed-tc-wear"><span id="tire-wear-fr">98</span><span class="ed-u">%</span></div></div>
-          </div>
-          <div class="ed-tire-cell ed-tire-cell--bl">
-            <div class="ed-tc-header"><div id="tire-compound-rl" class="ed-compound-badge is-m">M</div><div class="ed-tc-temp"><span id="tire-temp-rl">37.1</span><span class="ed-u">°C</span></div></div>
-            <div class="ed-tc-stats"><span id="tire-brake-rl">210</span> <span class="ed-u">°C</span><br><span id="tire-psi-rl">26.2</span> <span class="ed-u">PSI</span></div>
-            <div class="ed-tc-footer"><div class="ed-tire-icon"><div class="ed-main" id="tyre-block-rl"></div><div class="ed-bar" id="brake-block-rl"></div></div><div class="ed-tc-wear"><span id="tire-wear-rl">98</span><span class="ed-u">%</span></div></div>
-          </div>
-          <div class="ed-tire-cell ed-tire-cell--br">
-            <div class="ed-tc-header"><div id="tire-compound-rr" class="ed-compound-badge is-m">M</div><div class="ed-tc-temp"><span id="tire-temp-rr">37.1</span><span class="ed-u">°C</span></div></div>
-            <div class="ed-tc-stats"><span id="tire-brake-rr">210</span> <span class="ed-u">°C</span><br><span id="tire-psi-rr">26.2</span> <span class="ed-u">PSI</span></div>
-            <div class="ed-tc-footer"><div class="ed-tire-icon"><div class="ed-bar" id="brake-block-rr"></div><div class="ed-main" id="tyre-block-rr"></div></div><div class="ed-tc-wear"><span id="tire-wear-rr">98</span><span class="ed-u">%</span></div></div>
-          </div>
-          </div>
-        </div>
-      </section>
+    <!-- Colonne gauche : voyants + pneus -->
+    <div class="en-col">
+      <!-- Voyants : reflet de l'état de la voiture. Aucune commande n'existe côté
+           serveur pour ces 5 fonctions : les boutons sont inactifs pour l'instant. -->
+      <div class="en-panel en-leds">
+        <button type="button" class="en-led en-led--lights" id="en-led-lights" aria-label="Phares" aria-pressed="false">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5c4.4 0 8 3.1 8 7s-3.6 7-8 7c-1.1 0-2-.9-2-2V7c0-1.1.9-2 2-2z"></path><path d="M3 8h5M3 12h5M3 16h5"></path></svg>
+        </button>
+        <button type="button" class="en-led en-led--wipers" id="en-led-wipers" aria-label="Essuie-glaces">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15a12 12 0 0 1 18 0l-2 4H5z"></path><path d="M12 19l-4-9"></path></svg>
+          <span class="en-led__badge" id="en-led-wipers-badge"></span>
+        </button>
+        <button type="button" class="en-led en-led--pit en-led--txt" id="en-led-pit" aria-label="Limiteur des stands" aria-pressed="false">PIT</button>
+        <button type="button" class="en-led en-led--engine" id="en-led-engine" aria-label="Moteur" aria-pressed="false">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h2l2-3h6l2 3h2v6h-2l-2 2H8l-2-2H4z"></path><path d="M11 10l-1 3h3l-1 3"></path></svg>
+        </button>
+        <button type="button" class="en-led en-led--txt" id="en-led-drs" aria-label="DRS">DRS</button>
+      </div>
 
-      <!-- 2 · Carburant -->
-      <section id="pane-tab-d-fuel" class="ed-tab-body ed-page ed-fuel-tab" data-title="CARBURANT">
-        <div class="ed-fuel-main">
-          <svg class="ed-fuel-icon" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22V6a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 10h10"/><path d="M15 6h1.5l3 3v8a1.5 1.5 0 0 1-3 0v-2a1 1 0 0 0-1-1h-.5"/><path d="M3 22h12"/></svg>
-          <div class="ed-fuel-liters"><span id="fuel-tab-liters-val">46</span><span class="ed-u">L</span></div>
-          <div class="ed-fuel-gauge"><div id="fuel-tab-bar-fill" class="ed-fuel-gauge-fill" style="width:62%;"></div></div>
-        </div>
-        <div class="ed-fuel-grid">
-          <div class="ed-fuel-row"><span class="ed-l">Temps tenable</span><span class="ed-v"><span id="fuel-tab-laps-val">17</span> tours</span></div>
-          <div class="ed-fuel-row"><span class="ed-l">À ravitailler</span><span class="ed-v"><span id="fuel-tab-refuel">12</span> L</span></div>
-          <div class="ed-fuel-row"><span class="ed-l">Dernier tour</span><span class="ed-v"><span id="fuel-tab-last">2.7</span> L</span></div>
-          <div class="ed-fuel-row"><span class="ed-l">Moyenne (5)</span><span class="ed-v"><span id="fuel-tab-avg">2.6</span> L</span></div>
-        </div>
-      </section>
-
-      <!-- 3 · Classement — en-tête POS / PILOTE / GAP / INT, 5 lignes autour du joueur -->
-      <section id="pane-tab-d-classement" class="ed-tab-body ed-page" data-title="CLASSEMENT">
-        <div class="ed-standings-list">
-          <div class="ed-std-list-head"><span class="ed-h-pos">POS</span><span class="ed-h-name">PILOTE</span><span class="ed-h-gap">GAP</span><span class="ed-h-int">INT</span></div>
-          <div id="leaderboard-list" class="ed-std-rows">
-            <div class="ed-std-row"><div class="ed-std-pos">12</div><div class="ed-std-name">A. Rousseau</div><div class="ed-std-gap">+38.4</div><div class="ed-std-int">+2.310</div></div>
-            <div class="ed-std-row"><div class="ed-std-pos">13</div><div class="ed-std-name">M. Keller<span class="ed-fastest-badge"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 11-14h-7l1-6z"/></svg></span></div><div class="ed-std-gap">+41.2</div><div class="ed-std-int">+2.780</div></div>
-            <div class="ed-std-row is-player"><div class="ed-std-pos">14</div><div class="ed-std-name">Vous</div><div class="ed-std-gap">+44.6</div><div class="ed-std-int">+3.400</div></div>
-            <div class="ed-std-row"><div class="ed-std-pos">15</div><div class="ed-std-name">T. Nakamura</div><div class="ed-std-gap">+48.1</div><div class="ed-std-int">+3.470</div></div>
-            <div class="ed-std-row"><div class="ed-std-pos">16</div><div class="ed-std-name">L. Fontaine</div><div class="ed-std-gap">+52.9</div><div class="ed-std-int">+4.780</div></div>
+      <div class="en-panel en-tires">
+        <span class="en-cap">PNEUS &amp; FREINS</span>
+        <div class="en-tires__grid">
+          <div class="en-tire">
+            <div class="en-tire__head">
+              <span class="en-tire__id"><span class="en-tire__pos">AVG</span><span class="en-tire__cmp" id="en-tire-cmp-fl">–</span></span>
+              <span class="en-tire__chip" id="en-tire-chip-fl" aria-hidden="true"></span>
+            </div>
+            <span class="en-tire__temp"><span id="en-tire-temp-fl">--</span><small>°C</small></span>
+            <div class="en-tire__row">
+              <span><b id="en-tire-psi-fl">--</b><small>psi</small></span>
+              <span><b id="en-tire-brake-fl">--</b><small>°C</small></span>
+            </div>
+            <div class="en-tire__wear">
+              <span class="en-bar en-bar--8"><span class="en-bar__fill en-bar__fill--wear" id="en-tire-wearbar-fl"></span></span>
+              <span><b id="en-tire-wear-fl">--</b><small>%</small></span>
+            </div>
+          </div>
+          <div class="en-tire">
+            <div class="en-tire__head">
+              <span class="en-tire__id"><span class="en-tire__pos">AVD</span><span class="en-tire__cmp" id="en-tire-cmp-fr">–</span></span>
+              <span class="en-tire__chip" id="en-tire-chip-fr" aria-hidden="true"></span>
+            </div>
+            <span class="en-tire__temp"><span id="en-tire-temp-fr">--</span><small>°C</small></span>
+            <div class="en-tire__row">
+              <span><b id="en-tire-psi-fr">--</b><small>psi</small></span>
+              <span><b id="en-tire-brake-fr">--</b><small>°C</small></span>
+            </div>
+            <div class="en-tire__wear">
+              <span class="en-bar en-bar--8"><span class="en-bar__fill en-bar__fill--wear" id="en-tire-wearbar-fr"></span></span>
+              <span><b id="en-tire-wear-fr">--</b><small>%</small></span>
+            </div>
+          </div>
+          <div class="en-tire">
+            <div class="en-tire__head">
+              <span class="en-tire__id"><span class="en-tire__pos">ARG</span><span class="en-tire__cmp" id="en-tire-cmp-rl">–</span></span>
+              <span class="en-tire__chip" id="en-tire-chip-rl" aria-hidden="true"></span>
+            </div>
+            <span class="en-tire__temp"><span id="en-tire-temp-rl">--</span><small>°C</small></span>
+            <div class="en-tire__row">
+              <span><b id="en-tire-psi-rl">--</b><small>psi</small></span>
+              <span><b id="en-tire-brake-rl">--</b><small>°C</small></span>
+            </div>
+            <div class="en-tire__wear">
+              <span class="en-bar en-bar--8"><span class="en-bar__fill en-bar__fill--wear" id="en-tire-wearbar-rl"></span></span>
+              <span><b id="en-tire-wear-rl">--</b><small>%</small></span>
+            </div>
+          </div>
+          <div class="en-tire">
+            <div class="en-tire__head">
+              <span class="en-tire__id"><span class="en-tire__pos">ARD</span><span class="en-tire__cmp" id="en-tire-cmp-rr">–</span></span>
+              <span class="en-tire__chip" id="en-tire-chip-rr" aria-hidden="true"></span>
+            </div>
+            <span class="en-tire__temp"><span id="en-tire-temp-rr">--</span><small>°C</small></span>
+            <div class="en-tire__row">
+              <span><b id="en-tire-psi-rr">--</b><small>psi</small></span>
+              <span><b id="en-tire-brake-rr">--</b><small>°C</small></span>
+            </div>
+            <div class="en-tire__wear">
+              <span class="en-bar en-bar--8"><span class="en-bar__fill en-bar__fill--wear" id="en-tire-wearbar-rr"></span></span>
+              <span><b id="en-tire-wear-rr">--</b><small>%</small></span>
+            </div>
           </div>
         </div>
-      </section>
-
-      <!-- 4 · Résumé — PAS de "tour prédit" (retiré) -->
-      <section id="pane-tab-d-resume" class="ed-tab-body ed-page" data-title="RÉSUMÉ">
-        <div class="ed-laptimes">
-          <div class="ed-lap-row ed-lap-row--last"><div id="res-last" class="ed-v">1:33.788</div><div class="ed-l">DERNIER TOUR</div></div>
-          <div class="ed-lap-row ed-lap-row--best"><div id="res-best" class="ed-v">1:33.104</div><div class="ed-l">MEILLEUR TOUR</div></div>
-        </div>
-        <div class="ed-resume-extra">
-          <div class="ed-resume-row"><span class="ed-l">Tour moyen</span><span id="res-avg" class="ed-v">1:34.512</span></div>
-          <div class="ed-resume-row"><span class="ed-l">Arrêts effectués</span><span id="res-stops" class="ed-v">2</span></div>
-          <div class="ed-resume-row"><span class="ed-l">Position depuis départ</span><span id="res-poschange" class="ed-v ed-pos-trend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg><span id="res-poschange-v">--</span></span></div>
-        </div>
-      </section>
-
+      </div>
     </div>
-    <div class="ed-page-dots">
-      <button type="button" class="ed-dot is-active" aria-label="Pneus"></button>
-      <button type="button" class="ed-dot" aria-label="Carburant"></button>
-      <button type="button" class="ed-dot" aria-label="Classement"></button>
-      <button type="button" class="ed-dot" aria-label="Résumé"></button>
+
+    <!-- Bloc central -->
+    <div class="en-panel en-center">
+      <div class="en-delta" id="en-delta-box"><span id="en-delta" aria-label="Delta">--</span></div>
+      <div class="en-sectors">
+        <div class="en-sector" id="en-sector-1">S1 <span id="en-sector-1-t">--</span></div>
+        <div class="en-sector" id="en-sector-2">S2 <span id="en-sector-2-t">--</span></div>
+        <div class="en-sector" id="en-sector-3">S3 <span id="en-sector-3-t">--</span></div>
+      </div>
+      <div class="en-gearbox">
+        <span class="en-gear" id="en-gear" aria-label="Rapport engagé">–</span>
+        <span class="en-rpm" id="en-rpm" aria-label="Régime moteur">--</span>
+      </div>
+      <div class="en-pedals" aria-hidden="true">
+        <span class="en-pedal"><span class="en-pedal__fill en-pedal__fill--thr" id="en-throttle"></span></span>
+        <span class="en-pedal"><span class="en-pedal__fill en-pedal__fill--brk" id="en-brake"></span></span>
+      </div>
+      <span class="en-speed" id="en-speed" aria-label="Vitesse en km/h">--</span>
+      <div class="en-temps">
+        <span class="en-temp"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#A7B3CC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"></path><path d="M12 9v7"></path></svg><span class="en-temp__l">AIR</span><span class="en-temp__v"><span id="en-air">--</span>°C</span></span>
+        <span class="en-temp"><span class="en-temp__v"><span id="en-track">--</span>°C</span><span class="en-temp__l">PISTE</span><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#A7B3CC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"></path><path d="M12 9v7"></path></svg></span>
+      </div>
+    </div>
+
+    <!-- Colonne droite : temps au tour + carburant (la batterie est dans le bas d'écran commun) -->
+    <div class="en-col">
+      <div class="en-panel en-laps">
+        <span class="en-cap">TEMPS AU TOUR</span>
+        <div class="en-laps__row"><span class="en-laps__l">Prédit</span><span class="en-laps__v en-laps__v--pred" id="en-predicted">--:--.---</span></div>
+        <div class="en-laps__row"><span class="en-laps__l">Dernier</span><span class="en-laps__v en-laps__v--last" id="en-last-lap">--:--.---</span></div>
+        <div class="en-laps__row"><span class="en-laps__l">Meilleur</span><span class="en-laps__v en-laps__v--best" id="en-best-lap">--:--.---</span></div>
+      </div>
+
+      <div class="en-panel en-fuel">
+        <span class="en-cap">CARBURANT</span>
+        <div class="en-fuel__block">
+          <div class="en-fuel__head"><span class="en-fuel__big"><span id="en-fuel-l">--</span><span class="en-fuel__u"> L</span></span><span class="en-fuel__l">Réservoir</span></div>
+          <span class="en-bar en-bar--20"><span class="en-bar__fill" id="en-fuel-bar"></span></span>
+        </div>
+        <div class="en-fuel__block">
+          <div class="en-fuel__head"><span class="en-fuel__big"><span id="en-energy">--</span><span class="en-fuel__u"> %</span></span><span class="en-fuel__l">Énergie virtuelle</span></div>
+          <span class="en-bar en-bar--20"><span class="en-bar__fill" id="en-energy-bar"></span></span>
+        </div>
+        <div class="en-fuel__stats">
+          <div><span>Autonomie</span><b><span id="en-fuel-laps">--</span> tours</b></div>
+          <div><span>Tenable</span><b id="en-fuel-time">--</b></div>
+          <div><span>Dernier tour</span><b><span id="en-fuel-last">--</span> L</b></div>
+          <div><span>Moy. 5 tours</span><b><span id="en-fuel-avg">--</span> L</b></div>
+        </div>
+        <div class="en-fuel__add"><span>À ajouter pour finir</span><b><span id="en-fuel-add">--</span> L</b></div>
+      </div>
+    </div>
+  </div>
+  <!-- Page Médias & son : lecteur (état média partagé avec Deezer/la notch) +
+       mixeur de course (volumes pilotés par le serveur). Voir endurance.js. -->
+  <div class="en-page en-page--medias">
+    <div class="en-panel en-player">
+      <div class="en-player__top">
+        <span class="en-player__cover">
+          <img id="en-media-cover" alt="" hidden>
+          <svg id="en-media-cover-ph" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+        </span>
+        <div class="en-player__meta">
+          <span class="en-player__source" id="en-media-source">AUCUNE LECTURE</span>
+          <span class="en-player__title" id="en-media-title">--</span>
+          <span class="en-player__artist" id="en-media-artist">--</span>
+        </div>
+      </div>
+      <div class="en-player__progress">
+        <button type="button" class="en-seek" id="en-media-seek" aria-label="Position dans le titre">
+          <span class="en-seek__track"><span class="en-seek__fill" id="en-media-progress"></span></span>
+        </button>
+        <div class="en-player__times"><span id="en-media-pos">0:00</span><span id="en-media-dur">0:00</span></div>
+      </div>
+      <div class="en-transport">
+        <button type="button" class="en-tr en-tr--side" id="en-media-shuffle" aria-label="Aléatoire" aria-pressed="false">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
+        </button>
+        <button type="button" class="en-tr en-tr--skip" id="en-media-prev" aria-label="Précédent">
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 5.5v13L9 12z"></path><rect x="5" y="5.5" width="2.6" height="13" rx="1"></rect></svg>
+        </button>
+        <button type="button" class="en-tr en-tr--play" id="en-media-play" aria-label="Lecture">
+          <svg class="en-tr__pause" width="51" height="51" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>
+          <svg class="en-tr__play" width="51" height="51" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z"></path></svg>
+        </button>
+        <button type="button" class="en-tr en-tr--skip" id="en-media-next" aria-label="Suivant">
+          <svg width="56" height="56" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5.5v13L15 12z"></path><rect x="16.4" y="5.5" width="2.6" height="13" rx="1"></rect></svg>
+        </button>
+        <button type="button" class="en-tr en-tr--side" id="en-media-repeat" aria-label="Répétition désactivée">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"></path><path d="M3 11V9a3 3 0 0 1 3-3h15"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v2a3 3 0 0 1-3 3H3"></path></svg>
+          <span class="en-tr__one">1</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="en-panel en-mixer">
+      <span class="en-cap en-cap--18">MIXEUR DE COURSE</span>
+      <div class="en-mixer__grid">
+          <div class="en-ch" data-ch="master">
+            <span class="en-ch__name">Général</span>
+            <span class="en-ch__val" id="en-mix-val-master">--</span>
+            <button type="button" class="en-ch__slider" id="en-mix-slider-master" role="slider" aria-label="Volume Général" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-master"></span></span>
+            </button>
+            <div class="en-ch__steps">
+              <button type="button" class="en-ch__step" data-step="-2" aria-label="Baisser Général">−</button>
+              <button type="button" class="en-ch__step" data-step="2" aria-label="Monter Général">+</button>
+            </div>
+            <button type="button" class="en-ch__mute" id="en-mix-mute-master" aria-pressed="false" aria-label="Couper Général">
+              <svg class="en-ch__ico-on" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+              <svg class="en-ch__ico-off" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M22 9l-6 6M16 9l6 6"></path></svg>
+            </button>
+          </div>
+          <div class="en-ch" data-ch="jeu">
+            <span class="en-ch__name">Jeu</span>
+            <span class="en-ch__val" id="en-mix-val-jeu">--</span>
+            <button type="button" class="en-ch__slider" id="en-mix-slider-jeu" role="slider" aria-label="Volume Jeu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-jeu"></span></span>
+            </button>
+            <div class="en-ch__steps">
+              <button type="button" class="en-ch__step" data-step="-2" aria-label="Baisser Jeu">−</button>
+              <button type="button" class="en-ch__step" data-step="2" aria-label="Monter Jeu">+</button>
+            </div>
+            <button type="button" class="en-ch__mute" id="en-mix-mute-jeu" aria-pressed="false" aria-label="Couper Jeu">
+              <svg class="en-ch__ico-on" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+              <svg class="en-ch__ico-off" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M22 9l-6 6M16 9l6 6"></path></svg>
+            </button>
+          </div>
+          <div class="en-ch" data-ch="musique">
+            <span class="en-ch__name">Musique</span>
+            <span class="en-ch__val" id="en-mix-val-musique">--</span>
+            <button type="button" class="en-ch__slider" id="en-mix-slider-musique" role="slider" aria-label="Volume Musique" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-musique"></span></span>
+            </button>
+            <div class="en-ch__steps">
+              <button type="button" class="en-ch__step" data-step="-2" aria-label="Baisser Musique">−</button>
+              <button type="button" class="en-ch__step" data-step="2" aria-label="Monter Musique">+</button>
+            </div>
+            <button type="button" class="en-ch__mute" id="en-mix-mute-musique" aria-pressed="false" aria-label="Couper Musique">
+              <svg class="en-ch__ico-on" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+              <svg class="en-ch__ico-off" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M22 9l-6 6M16 9l6 6"></path></svg>
+            </button>
+          </div>
+          <div class="en-ch" data-ch="vocal">
+            <span class="en-ch__name">Discord</span>
+            <span class="en-ch__val" id="en-mix-val-vocal">--</span>
+            <button type="button" class="en-ch__slider" id="en-mix-slider-vocal" role="slider" aria-label="Volume Discord" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-vocal"></span></span>
+            </button>
+            <div class="en-ch__steps">
+              <button type="button" class="en-ch__step" data-step="-2" aria-label="Baisser Discord">−</button>
+              <button type="button" class="en-ch__step" data-step="2" aria-label="Monter Discord">+</button>
+            </div>
+            <button type="button" class="en-ch__mute" id="en-mix-mute-vocal" aria-pressed="false" aria-label="Couper Discord">
+              <svg class="en-ch__ico-on" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
+              <svg class="en-ch__ico-off" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M22 9l-6 6M16 9l6 6"></path></svg>
+            </button>
+          </div>
+      </div>
+    </div>
+  </div>
+  <!-- Page Button box. Seuls Échap et Quitter ont une commande côté serveur
+       (game.action). Les 7 autres boutons sont visibles mais INACTIFS
+       (aria-disabled) : aucune commande n'existe encore pour eux. Phares,
+       Essuie-glaces et Limiteur reflètent quand même l'état reçu de la voiture. -->
+  <div class="en-page en-page--boutons en-data">
+      <button type="button" class="en-bb en-bb--blue" id="en-bb-lights" aria-disabled="true">
+        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5c4.4 0 8 3.1 8 7s-3.6 7-8 7c-1.1 0-2-.9-2-2V7c0-1.1.9-2 2-2z"></path><path d="M3 8h5M3 12h5M3 16h5"></path></svg>
+        <span class="en-bb__txt"><span class="en-bb__title">Phares</span><span class="en-bb__state" id="en-bb-lights-state">--</span></span>
+      </button>
+      <button type="button" class="en-bb en-bb--white" id="en-bb-flash" aria-disabled="true">
+        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5c4.4 0 8 3.1 8 7s-3.6 7-8 7c-1.1 0-2-.9-2-2V7c0-1.1.9-2 2-2z"></path><path d="M2 6l5 2M2 12h6M2 18l5-2"></path></svg>
+        <span class="en-bb__txt"><span class="en-bb__title">Appel de phares</span><span class="en-bb__state" id="en-bb-flash-state">Maintenir</span></span>
+      </button>
+      <button type="button" class="en-bb en-bb--green" id="en-bb-ignition" aria-disabled="true">
+        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l9-9M17 6l3 3M15 8l2 2"></path></svg>
+        <span class="en-bb__txt"><span class="en-bb__title">Contact</span><span class="en-bb__state" id="en-bb-ignition-state">--</span></span>
+      </button>
+      <button type="button" class="en-bb en-bb--orange" id="en-bb-starter" aria-disabled="true">
+        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5"></path><path d="M8.5 9.5a5 5 0 1 0 7 0"></path></svg>
+        <span class="en-bb__txt"><span class="en-bb__title">Démarreur</span><span class="en-bb__state" id="en-bb-starter-state">Maintenir</span></span>
+      </button>
+      <button type="button" class="en-bb en-bb--cyan" id="en-bb-wipers" aria-disabled="true">
+        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15a12 12 0 0 1 18 0l-2 4H5z"></path><path d="M12 19l-4-9"></path></svg>
+        <span class="en-bb__txt"><span class="en-bb__title">Essuie-glaces</span><span class="en-bb__state" id="en-bb-wipers-state">Mode : --</span></span>
+      </button>
+      <button type="button" class="en-bb en-bb--orange" id="en-bb-limiter" aria-disabled="true">
+        <span class="en-bb__pit">PIT</span>
+        <span class="en-bb__txt"><span class="en-bb__title">Limiteur stand</span><span class="en-bb__state" id="en-bb-limiter-state">--</span></span>
+      </button>
+      <button type="button" class="en-bb " id="en-bb-view" aria-disabled="true">
+        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h3l2-2h4l2 2h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+        <span class="en-bb__txt"><span class="en-bb__title">Vue caméra</span><span class="en-bb__state" id="en-bb-view-state">Actuelle : --</span></span>
+      </button>
+      <button type="button" class="en-bb " id="en-bb-esc">
+        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M14 9l-4 3 4 3"></path></svg>
+        <span class="en-bb__txt"><span class="en-bb__title">Échap</span><span class="en-bb__state" id="en-bb-esc-state">Menu / pause du jeu</span></span>
+      </button>
+      <button type="button" class="en-bb en-bb--danger" id="en-bb-quit">
+        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 16l-4-4 4-4M6 12h10"></path></svg>
+        <span class="en-bb__txt"><span class="en-bb__title">Quitter</span><span class="en-bb__state" id="en-bb-quit-state">Confirmation demandée</span></span>
+      </button>
+  </div>
+  <!-- Page Classement. Les 10 lignes existent une fois pour toutes : la
+       télémétrie ne fait que changer leur texte (aucune reconstruction). -->
+  <div class="en-page en-page--classement en-data">
+    <div class="en-panel en-st">
+      <div class="en-st__head">
+        <span class="en-cap">CLASSEMENT</span>
+        <span class="en-st__me">P<span id="en-st-mypos">--</span><span class="en-st__total"> / <span id="en-st-total">--</span></span><span class="en-st__dot"> · </span><span id="en-st-myclass">--</span> P<span id="en-st-myclasspos">--</span></span>
+      </div>
+      <div class="en-st__cols"><span>POS</span><span>N°</span><span>CAT</span><span>PILOTE</span><span class="en-st__r">GAP</span><span class="en-st__r">INT</span></div>
+        <div class="en-st__row" id="en-st-row-0" hidden>
+          <span class="en-st__pos" id="en-st-pos-0"></span>
+          <span class="en-st__num" id="en-st-num-0"></span>
+          <span class="en-st__cat" id="en-st-cat-0"></span>
+          <span class="en-st__name" id="en-st-name-0"></span>
+          <span class="en-st__gap" id="en-st-gap-0"></span>
+          <span class="en-st__int" id="en-st-int-0"></span>
+        </div>
+        <div class="en-st__row" id="en-st-row-1" hidden>
+          <span class="en-st__pos" id="en-st-pos-1"></span>
+          <span class="en-st__num" id="en-st-num-1"></span>
+          <span class="en-st__cat" id="en-st-cat-1"></span>
+          <span class="en-st__name" id="en-st-name-1"></span>
+          <span class="en-st__gap" id="en-st-gap-1"></span>
+          <span class="en-st__int" id="en-st-int-1"></span>
+        </div>
+        <div class="en-st__row" id="en-st-row-2" hidden>
+          <span class="en-st__pos" id="en-st-pos-2"></span>
+          <span class="en-st__num" id="en-st-num-2"></span>
+          <span class="en-st__cat" id="en-st-cat-2"></span>
+          <span class="en-st__name" id="en-st-name-2"></span>
+          <span class="en-st__gap" id="en-st-gap-2"></span>
+          <span class="en-st__int" id="en-st-int-2"></span>
+        </div>
+        <div class="en-st__row" id="en-st-row-3" hidden>
+          <span class="en-st__pos" id="en-st-pos-3"></span>
+          <span class="en-st__num" id="en-st-num-3"></span>
+          <span class="en-st__cat" id="en-st-cat-3"></span>
+          <span class="en-st__name" id="en-st-name-3"></span>
+          <span class="en-st__gap" id="en-st-gap-3"></span>
+          <span class="en-st__int" id="en-st-int-3"></span>
+        </div>
+        <div class="en-st__row" id="en-st-row-4" hidden>
+          <span class="en-st__pos" id="en-st-pos-4"></span>
+          <span class="en-st__num" id="en-st-num-4"></span>
+          <span class="en-st__cat" id="en-st-cat-4"></span>
+          <span class="en-st__name" id="en-st-name-4"></span>
+          <span class="en-st__gap" id="en-st-gap-4"></span>
+          <span class="en-st__int" id="en-st-int-4"></span>
+        </div>
+        <div class="en-st__row" id="en-st-row-5" hidden>
+          <span class="en-st__pos" id="en-st-pos-5"></span>
+          <span class="en-st__num" id="en-st-num-5"></span>
+          <span class="en-st__cat" id="en-st-cat-5"></span>
+          <span class="en-st__name" id="en-st-name-5"></span>
+          <span class="en-st__gap" id="en-st-gap-5"></span>
+          <span class="en-st__int" id="en-st-int-5"></span>
+        </div>
+        <div class="en-st__row" id="en-st-row-6" hidden>
+          <span class="en-st__pos" id="en-st-pos-6"></span>
+          <span class="en-st__num" id="en-st-num-6"></span>
+          <span class="en-st__cat" id="en-st-cat-6"></span>
+          <span class="en-st__name" id="en-st-name-6"></span>
+          <span class="en-st__gap" id="en-st-gap-6"></span>
+          <span class="en-st__int" id="en-st-int-6"></span>
+        </div>
+        <div class="en-st__row" id="en-st-row-7" hidden>
+          <span class="en-st__pos" id="en-st-pos-7"></span>
+          <span class="en-st__num" id="en-st-num-7"></span>
+          <span class="en-st__cat" id="en-st-cat-7"></span>
+          <span class="en-st__name" id="en-st-name-7"></span>
+          <span class="en-st__gap" id="en-st-gap-7"></span>
+          <span class="en-st__int" id="en-st-int-7"></span>
+        </div>
+        <div class="en-st__row" id="en-st-row-8" hidden>
+          <span class="en-st__pos" id="en-st-pos-8"></span>
+          <span class="en-st__num" id="en-st-num-8"></span>
+          <span class="en-st__cat" id="en-st-cat-8"></span>
+          <span class="en-st__name" id="en-st-name-8"></span>
+          <span class="en-st__gap" id="en-st-gap-8"></span>
+          <span class="en-st__int" id="en-st-int-8"></span>
+        </div>
+        <div class="en-st__row" id="en-st-row-9" hidden>
+          <span class="en-st__pos" id="en-st-pos-9"></span>
+          <span class="en-st__num" id="en-st-num-9"></span>
+          <span class="en-st__cat" id="en-st-cat-9"></span>
+          <span class="en-st__name" id="en-st-name-9"></span>
+          <span class="en-st__gap" id="en-st-gap-9"></span>
+          <span class="en-st__int" id="en-st-int-9"></span>
+        </div>
+        <div class="en-st__empty" id="en-st-empty">Aucun classement reçu</div>
+    </div>
+    <div class="en-panel en-sum">
+      <span class="en-cap">RÉSUMÉ DES TOURS</span>
+      <div class="en-sum__row"><span class="en-sum__l">Prédit</span><span class="en-sum__v en-sum__v--pred" id="en-sum-predicted">--:--.---</span></div>
+      <div class="en-sum__row"><span class="en-sum__l">Dernier</span><span class="en-sum__v en-sum__v--last" id="en-sum-last">--:--.---</span></div>
+      <div class="en-sum__row"><span class="en-sum__l">Meilleur</span><span class="en-sum__v en-sum__v--best" id="en-sum-best">--:--.---</span></div>
+      <div class="en-sum__line"></div>
+      <div class="en-sum__row"><span class="en-sum__l">Tour moyen</span><span class="en-sum__v2" id="en-sum-avg">--:--.---</span></div>
+      <div class="en-sum__row"><span class="en-sum__l">Arrêts effectués</span><span class="en-sum__v2" id="en-sum-stops">--</span></div>
+      <div class="en-sum__row en-sum__row--center"><span class="en-sum__l">Positions depuis le départ</span>
+        <span class="en-sum__v2 en-sum__gain" id="en-sum-gain">
+          <svg class="en-sum__up" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="gagnées"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
+          <svg class="en-sum__down" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="perdues"><path d="M12 5v14M5 12l7 7 7-7"></path></svg>
+          <span id="en-sum-gain-v">--</span>
+        </span>
+      </div>
+    </div>
+  </div>
+  <!-- Page Fanatec (Podium DD1). L'état vient du serveur (/ws/fanatec) ; les
+       panneaux de réglages sont construits par endurance.js à partir de la table
+       envoyée par le serveur. + / − règlent la base (un pas par appui) ;
+       « Enregistrer dans le profil » et « Revenir au profil » demandent une
+       confirmation qui liste les écarts (voir #en-fz-confirm). -->
+  <div class="en-page en-page--fanatec">
+    <div class="en-panel en-fz-status">
+      <div class="en-fz-status__car">
+        <span class="en-fz-status__name" id="en-fz-car">--</span>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#626C85" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="utilise le profil"><path d="M4 12h15M13 6l6 6-6 6"></path></svg>
+        <span class="en-fz-status__name" id="en-fz-profile">--</span>
+        <span class="en-fz-status__shared" id="en-fz-shared"></span>
+        <button type="button" class="en-fz-pick" id="en-fz-pick" hidden>Choisir</button>
+      </div>
+      <div class="en-fz-status__msg" id="en-fz-msg-box"><span class="en-fz-status__dot"></span><span id="en-fz-msg"></span></div>
+      <div class="en-fz-status__actions">
+        <button type="button" class="en-fz-act en-fz-act--unlock" id="en-fz-unlock" hidden>Réactiver</button>
+        <button type="button" class="en-fz-act" id="en-fz-revert" aria-disabled="true">Revenir au profil</button>
+        <button type="button" class="en-fz-act en-fz-act--save" id="en-fz-save" aria-disabled="true">Enregistrer dans le profil</button>
+      </div>
+    </div>
+    <div class="en-fz-rows" id="en-fz-rows"></div>
+  </div>
+
+  <!-- ═══ BAS D'ÉCRAN COMMUN (toutes les pages sauf Fanatec) ═══ -->
+  <div class="en-bottom en-data">
+    <div class="en-panel en-settings">
+      <span class="en-cap">RÉGLAGES</span>
+      <div class="en-settings__grid">
+        <div class="en-set en-set--tc"><span class="en-set__l">TC</span><span class="en-set__v" id="en-set-tc">--</span></div>
+        <div class="en-set en-set--tc"><span class="en-set__l">TC CUT</span><span class="en-set__v" id="en-set-tcCut">--</span></div>
+        <div class="en-set en-set--tc"><span class="en-set__l">TC SLIP</span><span class="en-set__v" id="en-set-tcSlip">--</span></div>
+        <div class="en-set en-set--arb"><span class="en-set__l">ARB AV</span><span class="en-set__v" id="en-set-arbF">--</span></div>
+        <div class="en-set en-set--arb"><span class="en-set__l">ARB AR</span><span class="en-set__v" id="en-set-arbR">--</span></div>
+        <div class="en-set en-set--abs"><span class="en-set__l">ABS</span><span class="en-set__v" id="en-set-abs">--</span></div>
+        <div class="en-set en-set--bb"><span class="en-set__l">BB BIAS</span><span class="en-set__v" id="en-set-bb">--</span></div>
+        <div class="en-set en-set--bb"><span class="en-set__l">BB MIGR</span><span class="en-set__v" id="en-set-mig">--</span></div>
+      </div>
+    </div>
+    <div class="en-panel en-hyb" id="en-hyb">
+      <div class="en-hyb__head">
+        <span class="en-cap">BATTERIE HYBRIDE</span>
+        <span class="en-hyb__alert" id="en-hyb-alert"></span>
+      </div>
+      <div class="en-hyb__row">
+        <span class="en-hyb__pct"><span id="en-hyb-pct">--</span><span>%</span></span>
+        <span class="en-bar"><span class="en-bar__fill" id="en-hyb-bar"></span></span>
+      </div>
+      <div class="en-hyb__flows">
+        <span class="en-hyb__flow"><span class="en-hyb__flow-l">Régén.</span><span class="en-hyb__flow-v en-c-regen"><span id="en-hyb-regen">--</span><small> kW</small></span></span>
+        <span class="en-hyb__flow"><span class="en-hyb__flow-l">Déploi.</span><span class="en-hyb__flow-v en-c-deploy"><span id="en-hyb-deploy">--</span><small> kW</small></span></span>
+      </div>
     </div>
   </div>
 
-  <!-- ZONE 6 — batterie (bas-gauche). Câblé : bat-pct-precise + largeur de energy-bar-main <-
-       data.hypercarBatteryPercent ; bat-regen / bat-deploy <-
-       electronics.electricBoostPowerKw : UNE seule mesure signée (>0 = deploy,
-       <0 = regen, l'autre ligne à 0), repli engineMap / regenSetting si la
-       mesure live est absente (comportement de l'ancien code).
+  <!-- Télémétrie hors ligne -->
+  <div class="en-offline" role="alert">Télémétrie hors ligne — aucune donnée reçue de SimHub</div>
 
-       TODO(véhicule thermique) — POINT NON TRANCHÉ, volontairement laissé de
-       côté : ce widget devrait normalement être masqué/remplacé pour un
-       véhicule sans hybridation. Il reste ici TOUJOURS visible, tel quel ; la
-       règle est une décision produit à prendre AVANT de coder une logique. -->
-  <div id="widget-battery-soc" class="ed-widget ed-battery">
-    <div class="ed-batt-gauge">
-      <div class="ed-batt-gauge-top"><span class="ed-l">BATTERIE SoC</span><span id="bat-pct-precise" class="ed-v">64%</span></div>
-      <div class="ed-batt-bar"><div id="energy-bar-main" class="ed-batt-bar-fill" style="width:64%;"></div></div>
-    </div>
-    <div class="ed-batt-side">
-      <div class="ed-rd-item ed-rd-item--regen"><span class="ed-l">REGEN</span><span id="bat-regen" class="ed-v">-42 kW</span></div>
-      <div class="ed-rd-item ed-rd-item--deploy"><span class="ed-l">DEPLOY</span><span id="bat-deploy" class="ed-v">+120 kW</span></div>
+  <!-- Confirmation « Quitter » -->
+  <div class="en-confirm" id="en-confirm" hidden>
+    <div class="en-confirm__box" role="alertdialog" aria-label="Quitter la course ?">
+      <span class="en-confirm__title">Quitter la course ?</span>
+      <span class="en-confirm__text">Le jeu reçoit la commande « Quitter ». La session en cours peut être perdue.</span>
+      <div class="en-confirm__actions">
+        <button type="button" class="en-confirm__btn" id="en-confirm-cancel">Annuler</button>
+        <button type="button" class="en-confirm__btn en-confirm__btn--danger" id="en-confirm-ok">Quitter</button>
+      </div>
     </div>
   </div>
 
-  <!-- ZONE 7 — récap électronique (bas, colonnes 2+3) : pas de contour propre,
-       garde son propre code couleur (tuiles "carte éclairée"). Câblé, champs
-       electronics.* : box-tc <- tc ;
-       box-tcCut <- tcCut ; box-tcSlip <- tcSlip ; box-arbAv <- frontAntiSway ;
-       box-arbAr <- rearAntiSway ; box-abs <- abs ; box-bb <- brakeBias ;
-       box-bbMigr <- brakeMigration. -->
-  <div class="ed-settings-recap">
-    <div class="ed-recap-tile ed-recap-tile--tc"><div class="ed-recap-l">TC</div><div id="box-tc" class="ed-recap-v">4</div></div>
-    <div class="ed-recap-tile ed-recap-tile--tc"><div class="ed-recap-l">TC CUT</div><div id="box-tcCut" class="ed-recap-v">2</div></div>
-    <div class="ed-recap-tile ed-recap-tile--tc"><div class="ed-recap-l">TC SLIP</div><div id="box-tcSlip" class="ed-recap-v">6</div></div>
-    <div class="ed-recap-tile ed-recap-tile--arb"><div class="ed-recap-l">ARB AV / AR</div><div class="ed-recap-vals"><span id="box-arbAv" class="ed-recap-v">3</span><span class="ed-recap-sep"></span><span id="box-arbAr" class="ed-recap-v">4</span></div></div>
-    <div class="ed-recap-tile ed-recap-tile--abs"><div class="ed-recap-l">ABS</div><div id="box-abs" class="ed-recap-v">5</div></div>
-    <div class="ed-recap-tile ed-recap-tile--bb"><div class="ed-recap-l">BB BIAS</div><div id="box-bb" class="ed-recap-v">54</div></div>
-    <div class="ed-recap-tile ed-recap-tile--bb"><div class="ed-recap-l">BB MIGR</div><div id="box-bbMigr" class="ed-recap-v">0.2</div></div>
+  <!-- Choix manuel du profil Fanatec (niveau 4 de l'identification) -->
+  <div class="en-confirm" id="en-fz-picker" hidden>
+    <div class="en-confirm__box en-fz-picker__box" role="dialog" aria-label="Choisir le profil Fanatec">
+      <span class="en-confirm__title">Quel profil est chargé dans la base ?</span>
+      <span class="en-confirm__text">Ce choix sert seulement à comparer les réglages. Il ne modifie ni la base ni les profils.</span>
+      <div class="en-fz-picker__list" id="en-fz-picker-list"></div>
+      <button type="button" class="en-confirm__btn" id="en-fz-picker-close">Fermer</button>
+    </div>
   </div>
 
+  <!-- Confirmation Fanatec : enregistrer dans le profil / revenir au profil (sous-étape C) -->
+  <div class="en-confirm" id="en-fz-confirm" hidden>
+    <div class="en-confirm__box en-fz-picker__box" role="alertdialog" aria-label="Confirmation Fanatec">
+      <span class="en-confirm__title" id="en-fz-confirm-title"></span>
+      <span class="en-confirm__text" id="en-fz-confirm-text"></span>
+      <div class="en-fz-diff" id="en-fz-confirm-list"></div>
+      <div class="en-confirm__actions">
+        <button type="button" class="en-confirm__btn" id="en-fz-confirm-cancel">Annuler</button>
+        <button type="button" class="en-confirm__btn en-confirm__btn--danger" id="en-fz-confirm-ok">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification -->
+  <div class="en-toast" id="en-toast" role="status" hidden></div>
 </div>
 
 <script>
-/* ═══ PAGINATION DES MFD + JAUGES (permanent) ═════════════════════════════════
-   Une seule logique pour les deux MFD (zone 2 ici, zone 5 à l'étape 6) : tout
-   conteneur [data-ed-pager] a un .ed-page-head (libellé), des .ed-page
-   (data-title) et des .ed-dot. Navigation : tap sur un point, ou balayage
-   horizontal du corps de page.
-   Le balayage ignore les gestes qui DÉMARRENT sur une jauge (input range) ou
-   la piste de seek : glisser un volume ne doit jamais changer de page. Après
-   un balayage, le clic qui suit le relâchement est consommé (comme
-   initGamesSwipe dans shortcuts.js) pour ne pas déclencher le bouton sous le
-   doigt. ES5, comme le reste du code de l'app. */
-(function () {
-  var SWIPE_THRESHOLD = 50;   // px horizontaux avant de compter comme un balayage
-  var TAB = document.getElementById('tab-endurance');
-  if (!TAB) return;
+/* Le fragment vient d'être injecté : on branche la logique (web/js/endurance.js). */
+if (window.Endurance) window.Endurance.init();
 
-  function initPager(root) {
-    var head = root.querySelector('.ed-page-head');
-    var pages = [].slice.call(root.querySelectorAll('.ed-page'));
-    var dots = [].slice.call(root.querySelectorAll('.ed-dot'));
-    var body = root.querySelector('.ed-pages');
-    var index = 0;
-    for (var i = 0; i < pages.length; i++) if (pages[i].classList.contains('is-active')) index = i;
-
-    // Ne réécrit que .ed-page-title s'il existe (le sous-libellé "· P14/24" de la
-    // zone 5 est conservé) ; data-page laisse le CSS afficher ce sous-libellé sur
-    // SA page seulement.
-    var titleEl = head ? (head.querySelector('.ed-page-title') || head) : null;
-    function setHead() {
-      if (titleEl) titleEl.textContent = pages[index].getAttribute('data-title') || '';
-      if (head) head.setAttribute('data-page', String(index));
-    }
-
-    function go(target) {
-      target = Math.max(0, Math.min(pages.length - 1, target));
-      if (target === index) return;
-      var dir = target > index ? 'next' : 'prev';
-      pages[index].classList.remove('is-active', 'is-entering-next', 'is-entering-prev');
-      dots[index].classList.remove('is-active');
-      index = target;
-      pages[index].classList.add('is-active', 'is-entering-' + dir);
-      dots[index].classList.add('is-active');
-      setHead();
-    }
-    root.edPager = { go: go, get: function () { return index; } };
-
-    dots.forEach(function (d, n) { d.addEventListener('click', function () { go(n); }); });
-
-    var sw = { active: false, id: null, x: 0, y: 0, moved: false };
-    var consumeClick = false;
-    body.addEventListener('pointerdown', function (e) {
-      if (sw.active || !e.isPrimary) return;
-      if (e.target.closest('input[type="range"], .ed-progress-track')) return;
-      sw.active = true; sw.moved = false; sw.id = e.pointerId; sw.x = e.clientX; sw.y = e.clientY;
-    });
-    body.addEventListener('pointermove', function (e) {
-      if (!sw.active || e.pointerId !== sw.id) return;
-      var dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-      if (!sw.moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) sw.moved = true;
-    });
-    function end(e) {
-      if (!sw.active || (e && e.pointerId !== sw.id)) return;
-      var dx = e ? e.clientX - sw.x : 0;
-      var moved = sw.moved;
-      sw.active = false; sw.moved = false;
-      if (!moved) return;
-      consumeClick = true;
-      if (dx <= -SWIPE_THRESHOLD) go(index + 1);
-      else if (dx >= SWIPE_THRESHOLD) go(index - 1);
-    }
-    body.addEventListener('pointerup', end);
-    body.addEventListener('pointercancel', end);
-    body.addEventListener('click', function (e) {
-      if (consumeClick) { consumeClick = false; e.stopPropagation(); e.preventDefault(); }
-    }, true);
-  }
-  [].forEach.call(TAB.querySelectorAll('[data-ed-pager]'), initPager);
-
-  /* Remplissage des jauges : --ed-p (0..1) suit la valeur à chaque `input`.
-     Un .value posé par programme (télémétrie, sync volume — étape 9) ne
-     déclenche PAS `input` : appeler window.edSyncRange(input) dans ce cas. */
-  function paintRange(r) {
-    var min = parseFloat(r.min) || 0, max = parseFloat(r.max) || 100;
-    r.style.setProperty('--ed-p', String((parseFloat(r.value) - min) / (max - min)));
-  }
-  function syncRange(r) {
-    paintRange(r);
-    // Le curseur de volume du Lecteur est le même réglage que « Général » : le JS
-    // partagé ne met à jour que #vol-slider-master (paintSlider -> ici), on le
-    // recopie donc, sauf si le doigt est dessus.
-    if (r.id === 'vol-slider-master') {
-      var mirror = document.getElementById('sim-media-volume');
-      if (mirror && document.activeElement !== mirror) { mirror.value = r.value; paintRange(mirror); }
-    }
-  }
-  window.edSyncRange = syncRange;
-  [].forEach.call(TAB.querySelectorAll('.ed-range'), function (r) {
-    syncRange(r);
-    r.addEventListener('input', function () { syncRange(r); });
-  });
-})();
-</script>
-
-<script>
-/* ═══ ÉTAPE 9 — BRANCHEMENT SUR LES DONNÉES RÉELLES ═══════════════════════════
-   Trois sources, aucune valeur inventée :
-   1. Flux SimHub  : WebSocket /ws/telemetry -> render(data), noms de champs
-      = ceux de core/telemetry.py (modèles Pydantic) et du plugin
-      DLL_Simhub/CockpitOsBridgePlugin.cs. Sans donnée : "--" / état neutre.
-   2. JS partagé (app-ui-*.js, app-ws.js) : titre/pochette/progression du
-      lecteur, valeurs, jauges et mute du Volume — déjà en place, on n'y touche
-      pas (sauf la config `sim` de UI.MEDIA_WIDGET_CONFIGS, complétée).
-   3. Commandes : média (Media.command/seek), volume (audio.command via send),
-      Échap/Exit (game.action). AUCUNE commande n'existe côté backend pour les
-      Réglages ±, LIGHTS/FLASH/WIPERS/IGNITION/STARTER/LIMIT/VIEW/ENTRÉE ni les
-      indicateurs de la Zone 1 : l'ancien code ne modifiait qu'un état local
-      SIMULÉ (jamais le jeu) — ces boutons restent donc volontairement sans
-      action tant que le backend n'a pas de commande à leur brancher.
-   ES5, comme le reste de l'app (tablette ancienne). */
-(function () {
-  var TAB = document.getElementById('tab-endurance');
-  if (!TAB) return;
-
-  /* ── Utilitaires ─────────────────────────────────────────────────────── */
-  function $(id) { return document.getElementById(id); }
-  function isNum(v) { return typeof v === 'number' && isFinite(v); }
-  function pad2(n) { return (n < 10 ? '0' : '') + n; }
-  function fixed(v, d) { return isNum(v) ? v.toFixed(d) : null; }
-  /* 54.0 -> "54", 0.25 -> "0.25" : entier sans décimale inutile, comme la maquette. */
-  function trimmed(v, d) { return isNum(v) ? String(parseFloat(v.toFixed(d))) : null; }
-  function signed(v, d) { return (v < 0 ? '-' : '+') + Math.abs(v).toFixed(d); }
-  function thousands(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
-  function setText(id, txt) { var e = $(id); if (e && e.textContent !== txt) e.textContent = txt; }
-  function setOn(el, cls, on) { if (el) el.classList.toggle(cls, !!on); }
-  /* Une seule classe parmi `all` (les autres retirées) ; `active` = null -> aucune. */
-  function setOne(el, all, active) {
-    if (!el) return;
-    for (var i = 0; i < all.length; i++) el.classList.toggle(all[i], all[i] === active);
-  }
-  function pct(v) { return isNum(v) ? Math.min(100, Math.max(0, v)) : 0; }
-  function setWidth(id, p) {
-    var e = $(id), w = p + '%';
-    if (e && e.style.width !== w) e.style.width = w;
-  }
-  function clamp100(v) { return Math.min(100, Math.max(0, parseInt(v, 10) || 0)); }
-
-  /* Formats — ceux des maquettes. Durée de session "1:12:04" (heures sans zéro de
-     tête, "12:04" sous l'heure) ; tour "1:33.788" (millisecondes). */
-  function fmtClock(sec) {
-    if (!isNum(sec) || sec < 0) return '--:--';
-    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.floor(sec % 60);
-    return h > 0 ? h + ':' + pad2(m) + ':' + pad2(s) : m + ':' + pad2(s);
-  }
-  function fmtLap(sec) {
-    if (!isNum(sec) || sec <= 0) return '--';
-    var ms = Math.round(sec * 1000);
-    var m = Math.floor(ms / 60000), s = (ms % 60000) / 1000;
-    return m + ':' + (s < 10 ? '0' : '') + s.toFixed(3);
-  }
-
-  /* ═══ TÉLÉMÉTRIE ═════════════════════════════════════════════════════════ */
-
-  /* Zone 1 — statut voiture. is-on <- booléens SimHub ; badge <- wipersMode.
-     DRS : allumé = drsEnabled (DRS ouvert). L'état « disponible » (drsAvailable)
-     n'a pas de rendu dans la maquette : ignoré, voir compte rendu. */
-  function renderStatus(d) {
-    setOn($('ind-lights'), 'is-on', d.headlightsOn);
-    var wm = d.wipersMode, wOn = isNum(wm) && wm > 0;
-    setOn($('ind-wipers'), 'is-on', wOn);
-    var badge = TAB.querySelector('#ind-wipers .ed-stat-badge');
-    if (badge) badge.textContent = wOn ? String(wm) : '';
-    setOn($('ind-limiter'), 'is-on', d.pitLimiterOn);
-    setOn($('ind-engine'), 'is-on', d.engineRunning);
-    setOn($('ind-drs'), 'is-on', d.drsEnabled);
-  }
-
-  /* Zone 3 — central. Secteurs : la couleur est décidée quand le TEMPS du secteur
-     change (record piste > record session > normal). Ligne d'arrivée franchie
-     (nouveau tour, ou nouveau temps de S3), les 3 couleurs restent affichées
-     SECTOR_HOLD_MS (5 s) puis tout repasse au gris. Le secteur en cours
-     (session.currentSectorIndex, 1 à 3) porte en plus un anneau blanc. */
-  var SEC_CLASSES = ['is-track-record', 'is-session-record', 'is-normal'];
-  var SECTOR_HOLD_MS = 5000;
-  var secLast = [null, null, null], secLap = null, secHold = null, secSeen = false;
-  function clearSectorColors() {
-    for (var n = 1; n <= 3; n++) setOne($('center-sector-s' + n), SEC_CLASSES, null);
-  }
-  function startSectorHold() {
-    if (secHold) return;                       // déjà lancé pour ce tour (tour + S3 arrivent à des images voisines)
-    secHold = setTimeout(function () { secHold = null; clearSectorColors(); }, SECTOR_HOLD_MS);
-  }
-  function resetSectors() {
-    secLast = [null, null, null]; secLap = null; secSeen = false;
-    if (secHold) { clearTimeout(secHold); secHold = null; }
-    clearSectorColors();
-  }
-  function renderCentral(d) {
-    var s = d.session || {};
-
-    var dv = s.deltaToSessionBest, pill = $('center-delta-pill');
-    setText('center-delta-val', isNum(dv) ? signed(dv, 3) : '--');
-    setOn(pill, 'is-faster', isNum(dv) && dv < 0);
-    setOn(pill, 'is-slower', isNum(dv) && dv >= 0);
-
-    if (isNum(s.lap) && secLap !== null && s.lap !== secLap) startSectorHold();
-    if (isNum(s.lap)) secLap = s.lap;
-    var firstSight = !secSeen;
-    for (var n = 1; n <= 3; n++) {
-      var t = s['sector' + n + 'Seconds'];
-      if (!isNum(t)) { secLast[n - 1] = null; continue; }   // pas encore bouclé ce tour
-      if (t === secLast[n - 1]) continue;
-      var known = secLast[n - 1] !== null;
-      secLast[n - 1] = t;
-      // Toute première trame (page ouverte en cours de tour) : seuls les secteurs
-      // déjà bouclés CE tour (n < secteur courant) sont colorés ; S3 garde le temps
-      // du tour précédent jusqu'à la ligne, on ne le colore donc pas.
-      if (firstSight && !(isNum(s.currentSectorIndex) && n < s.currentSectorIndex)) continue;
-      var trackBest = s['sector' + n + 'BestSeconds'], sessBest = s['sector' + n + 'SessionBestSeconds'];
-      var cls = (isNum(trackBest) && t <= trackBest) ? 'is-track-record'
-              : (isNum(sessBest) && t <= sessBest) ? 'is-session-record' : 'is-normal';
-      setOne($('center-sector-s' + n), SEC_CLASSES, cls);
-      if (n === 3 && known) startSectorHold();   // S3 bouclé = ligne franchie
-    }
-    if (isNum(s.lap) || isNum(s.currentSectorIndex)) secSeen = true;
-    for (var c = 1; c <= 3; c++) setOn($('center-sector-s' + c), 'is-current', s.currentSectorIndex === c);
-
-    var g = d.gear;
-    setText('center-gear', (g === null || g === undefined || g === '') ? '-' : String(g).toUpperCase());
-    setText('center-rpm', isNum(d.rpm) ? thousands(Math.floor(d.rpm)) : '--');
-    setText('center-speed', isNum(d.speedKmh) ? String(Math.round(d.speedKmh)) : '--');
-    setWidth('pedal-brake-fill', pct(d.brake));
-    setWidth('pedal-throttle-fill', pct(d.throttle));
-    setText('center-temp-air', isNum(s.airTemp) ? Math.round(s.airTemp) + '°C' : '--°C');
-    setText('center-temp-track', isNum(s.trackTemp) ? Math.round(s.trackTemp) + '°C' : '--°C');
-  }
-
-  /* Zone 4 — session. */
-  function renderSession(d) {
-    var s = d.session || {};
-    setText('sess-rem', fmtClock(s.timeLeftSeconds));
-    setText('sess-pos', isNum(s.position) ? pad2(s.position) : '--');
-    setText('sess-lap', isNum(s.lap) ? pad2(s.lap) : '--');
-    setText('sess-clock', s.timeOfDay ? String(s.timeOfDay) : '--:--');
-  }
-
-  /* Zone 5 · Pneus. Température affichée = couche interne, repli carcasse puis
-     surface (ancien code). Couleur des blocs : température de SURFACE du pneu
-     (< 70 froid / > 100 chaud) et du frein (< 200 / > 700) — seuils de l'ancien
-     code. Composé : lettre du plugin (H/M/S/W/I) ; inconnu -> "?" (style M). */
-  var POS4 = ['fl', 'fr', 'rl', 'rr'];
-  var COMPOUND = { H: 'is-h', M: 'is-m', S: 'is-s', W: 'is-w', I: 'is-i' };
-  var COMPOUND_ALL = ['is-h', 'is-m', 'is-s', 'is-w', 'is-i'];
-  var HEAT = ['is-cold', 'is-hot', 'is-na'];
-  function heat(v, cold, hot) { return !isNum(v) ? 'is-na' : v < cold ? 'is-cold' : v > hot ? 'is-hot' : null; }
-  function renderTires(d) {
-    var tires = d.tires || {}, brakes = d.brakes || {};
-    for (var i = 0; i < POS4.length; i++) {
-      var p = POS4[i], t = tires[p] || {}, bt = brakes[p];
-      var shown = isNum(t.innerTemp) ? t.innerTemp : isNum(t.carcassTemp) ? t.carcassTemp : t.temp;
-      setText('tire-temp-' + p, fixed(shown, 1) || '--');
-      setText('tire-brake-' + p, isNum(bt) ? String(Math.round(bt)) : '--');
-      setText('tire-psi-' + p, fixed(t.psi, 1) || '--');
-      setText('tire-wear-' + p, isNum(t.wear) ? String(Math.round(t.wear)) : '--');
-      var letter = t.compound ? String(t.compound).toUpperCase() : null;
-      var badge = $('tire-compound-' + p);
-      if (badge) {
-        setText('tire-compound-' + p, letter || '?');
-        setOne(badge, COMPOUND_ALL, letter ? (COMPOUND[letter] || null) : null);
-      }
-      setOne($('tyre-block-' + p), HEAT, heat(t.temp, 70, 100));
-      setOne($('brake-block-' + p), HEAT, heat(bt, 200, 700));
-    }
-  }
-
-  /* Zone 5 · Carburant. Jauge : fuel.percent, sinon liters / maxCapacity.
-     Sévérité (PROPOSITION à valider) : < 30 % bas, < 15 % critique.
-     "Temps tenable" en TOURS : estimatedLaps, sinon litres / conso moyenne.
-     "À ravitailler" : refuelLiters du plugin, sinon estimation de l'ancien code
-     (tours restants dans le temps de session x conso moyenne - litres). */
-  var FUEL_CLASSES = ['is-low', 'is-critical'];
-  function renderFuel(d) {
-    var f = d.fuel || {}, s = d.session || {};
-    setText('fuel-tab-liters-val', fixed(f.liters, 1) || '--');
-    var p = isNum(f.percent) ? f.percent
-          : (isNum(f.liters) && isNum(f.maxCapacity) && f.maxCapacity > 0) ? f.liters / f.maxCapacity * 100 : null;
-    setWidth('fuel-tab-bar-fill', pct(p));
-    setOne($('fuel-tab-bar-fill'), FUEL_CLASSES, !isNum(p) ? null : p < 15 ? 'is-critical' : p < 30 ? 'is-low' : null);
-
-    var avg = (isNum(f.avgConsumptionPerLap) && f.avgConsumptionPerLap > 0) ? f.avgConsumptionPerLap : null;
-    var last = (isNum(f.lastLapConsumption) && f.lastLapConsumption > 0) ? f.lastLapConsumption : null;
-    var laps = (isNum(f.estimatedLaps) && f.estimatedLaps > 0) ? f.estimatedLaps
-             : (avg !== null && isNum(f.liters)) ? f.liters / avg : null;
-    setText('fuel-tab-laps-val', (laps !== null && laps > 0) ? laps.toFixed(1) : '--');
-    setText('fuel-tab-last', last !== null ? last.toFixed(2) : '--');
-    setText('fuel-tab-avg', avg !== null ? avg.toFixed(2) : '--');
-
-    var refuel = '--';
-    if (isNum(f.refuelLiters)) {
-      refuel = f.refuelLiters > 0 ? f.refuelLiters.toFixed(1) : '0.0';
-    } else if (avg !== null && isNum(s.lastLapTimeSeconds) && s.lastLapTimeSeconds > 0
-               && isNum(s.timeLeftSeconds) && s.timeLeftSeconds > 0) {
-      var need = (s.timeLeftSeconds / s.lastLapTimeSeconds) * avg - (f.liters || 0);
-      refuel = need > 0 ? need.toFixed(1) : '0.0';
-    }
-    setText('fuel-tab-refuel', refuel);
-  }
-
-  /* Zone 5 · Classement. `gap` = écart au LEADER DE LA CLASSE (plugin :
-     gapToClassLeader ; null pour le leader). INT (écart à la voiture juste
-     devant, même classe) = DÉRIVÉ : gap - gap de la voiture précédente de la
-     classe (une voiture dont la précédente est le leader : son propre gap).
-     Fenêtre : 2 devant + joueur + 2 derrière, glissante aux extrémités.
-     Meilleur tour : plus petit bestLapTime > 0 de toute la grille (toutes
-     classes confondues). Le joueur s'affiche "Vous". */
-  var BOLT = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L3 14h7l-1 8 11-14h-7l1-6z"/></svg>';
-  var stdKey = null;
-  function classLeader(list, j) {
-    for (var k = 0; k < j; k++) if (list[k].vehicleClass === list[j].vehicleClass) return false;
-    return true;
-  }
-  function interval(list, i) {
-    var e = list[i];
-    if (!isNum(e.gap) || !e.vehicleClass) return null;
-    for (var j = i - 1; j >= 0; j--) {
-      if (list[j].vehicleClass !== e.vehicleClass) continue;
-      var ahead = list[j].gap;
-      if (!isNum(ahead)) { if (!classLeader(list, j)) return null; ahead = 0; }
-      return e.gap - ahead;
-    }
-    return null;
-  }
-  function renderStandings(d) {
-    var host = $('leaderboard-list');
-    if (!host) return;
-    var src = d.standings, rows = [], fieldSize = '';
-    if (src && src.length) {
-      var list = src.slice().sort(function (a, b) {
-        return (isNum(a.position) ? a.position : 1e9) - (isNum(b.position) ? b.position : 1e9);
-      });
-      var n = list.length, me = -1, fast = -1, fastT = Infinity, i;
-      for (i = 0; i < n; i++) {
-        if (me < 0 && list[i].isPlayer) me = i;
-        if (isNum(list[i].bestLapTime) && list[i].bestLapTime > 0 && list[i].bestLapTime < fastT) {
-          fastT = list[i].bestLapTime; fast = i;
-        }
-      }
-      var size = Math.min(5, n);
-      var start = me < 0 ? 0 : Math.max(0, Math.min(me - 2, n - size));
-      for (i = start; i < start + size; i++) {
-        var e = list[i], iv = interval(list, i);
-        rows.push({
-          pos: isNum(e.position) ? String(e.position) : '--',
-          name: e.isPlayer ? 'Vous' : (e.name ? String(e.name) : '--'),
-          me: !!e.isPlayer,
-          fast: i === fast,
-          gap: isNum(e.gap) ? signed(e.gap, 1) : '--',
-          iv: isNum(iv) ? signed(iv, 3) : '--'
-        });
-      }
-      if (me >= 0) {
-        var pp = isNum(list[me].position) ? list[me].position : (d.session || {}).position;
-        if (isNum(pp)) fieldSize = '· P' + pp + '/' + n;
-      }
-    }
-    setText('standings-field-size', fieldSize);
-
-    var key = JSON.stringify(rows);            // on ne reconstruit le DOM que si le contenu change
-    if (key === stdKey) return;
-    stdKey = key;
-    host.innerHTML = '';
-    if (!rows.length) {
-      var empty = document.createElement('div');
-      empty.className = 'ed-std-empty';
-      empty.textContent = 'En attente de données';
-      host.appendChild(empty);
-      return;
-    }
-    for (var r = 0; r < rows.length; r++) {
-      var row = document.createElement('div');
-      row.className = 'ed-std-row' + (rows[r].me ? ' is-player' : '');
-      var cells = [['ed-std-pos', rows[r].pos], ['ed-std-name', null], ['ed-std-gap', rows[r].gap], ['ed-std-int', rows[r].iv]];
-      for (var c = 0; c < cells.length; c++) {
-        var cell = document.createElement('div');
-        cell.className = cells[c][0];
-        if (cells[c][1] !== null) {
-          cell.textContent = cells[c][1];
-        } else {
-          var nm = document.createElement('span');
-          nm.className = 'ed-std-name-t';
-          nm.textContent = rows[r].name;
-          cell.appendChild(nm);
-          if (rows[r].fast) {
-            var b = document.createElement('span');
-            b.className = 'ed-fastest-badge';
-            b.innerHTML = BOLT;
-            cell.appendChild(b);
-          }
-        }
-        row.appendChild(cell);
-      }
-      host.appendChild(row);
-    }
-  }
-
-  /* Zone 5 · Résumé. Dernier / meilleur tour = session.*Seconds. Les 3 autres
-     lignes (tour moyen, arrêts, positions gagnées/perdues) n'ont AUCUNE source
-     côté plugin/backend : elles restent à "--" (voir showMissingResume). */
-  function renderResume(d) {
-    var s = d.session || {};
-    setText('res-last', fmtLap(s.lastLapTimeSeconds));
-    setText('res-best', fmtLap(s.bestLapTimeSeconds));
-  }
-  function showMissingResume() {
-    setText('res-avg', '--');
-    setText('res-stops', '--');
-    setText('res-poschange-v', '--');
-    setOne($('res-poschange'), ['is-up', 'is-down'], null);
-  }
-
-  /* Zone 6 — batterie. REGEN / DEPLOY = UNE mesure signée
-     (electricBoostPowerKw : > 0 deploy, < 0 regen, l'autre ligne à 0) ; repli
-     sur les réglages figés (engineMap / regenSetting) si la mesure live est
-     absente, comme l'ancien code. TODO(véhicule thermique) : voir le commentaire
-     de la Zone 6 — le widget reste toujours visible. */
-  function kw(sign, v) { var r = Math.round(Math.abs(v)); return r > 0 ? sign + r + ' kW' : '0 kW'; }
-  function renderBattery(d) {
-    var b = d.hypercarBatteryPercent, e = d.electronics || {}, live = e.electricBoostPowerKw;
-    setText('bat-pct-precise', isNum(b) ? trimmed(b, 1) + '%' : '--%');
-    setWidth('energy-bar-main', pct(b));
-    var regen = '--', deploy = '--';
-    if (isNum(live)) {
-      deploy = live > 0 ? kw('+', live) : '0 kW';
-      regen = live < 0 ? kw('-', live) : '0 kW';
-    } else {
-      if (isNum(e.engineMap)) deploy = kw('+', e.engineMap);
-      if (isNum(e.regenSetting)) regen = kw('-', e.regenSetting);
-    }
-    setText('bat-regen', regen);
-    setText('bat-deploy', deploy);
-  }
-
-  /* Zone 7 (récap, box-*) : formats de l'ancien code — valeur brute, ARB en
-     "P3", BB en "54.0%". Zone 2 · Réglages (val-*) : mêmes valeurs, format
-     compact (54 au lieu de 54.0). */
-  var ELEC = [
-    ['tc', 'tc', function (v) { return String(v); }],
-    ['tcCut', 'tcCut', function (v) { return String(v); }],
-    ['tcSlip', 'tcSlip', function (v) { return String(v); }],
-    ['arbAv', 'frontAntiSway', function (v) { return 'P' + v; }],
-    ['arbAr', 'rearAntiSway', function (v) { return 'P' + v; }],
-    ['abs', 'abs', function (v) { return String(v); }],
-    ['bb', 'brakeBias', function (v) { return v.toFixed(1) + '%'; }],
-    ['bbMigr', 'brakeMigration', function (v) { return String(v); }]
-  ];
-  function renderElectronics(d) {
-    var e = d.electronics || {};
-    for (var i = 0; i < ELEC.length; i++) {
-      var v = e[ELEC[i][1]];
-      setText('box-' + ELEC[i][0], isNum(v) ? ELEC[i][2](v) : '--');
-      setText('val-' + ELEC[i][0], trimmed(v, ELEC[i][0] === 'bbMigr' ? 2 : 1) || '--');
-    }
-  }
-
-  var RENDERERS = [renderStatus, renderCentral, renderSession, renderTires, renderFuel,
-                   renderStandings, renderResume, renderBattery, renderElectronics];
-  var warned = {};
-  function render(d) {
-    if (!d) return;
-    for (var i = 0; i < RENDERERS.length; i++) {
-      try { RENDERERS[i](d); }
-      catch (err) {                         // une zone en erreur ne doit pas figer les autres
-        if (!warned[i]) { warned[i] = true; console.warn('[Endurance] rendu ' + RENDERERS[i].name + ' :', err); }
-      }
-    }
-  }
-  window.edRenderTelemetry = render;        // point d'entrée unique (aussi utilisable en console)
-
-  /* Badge LIVE / OFFLINE = état du WebSocket /ws/telemetry (le seul endroit où
-     il est suivi : l'ancien script inline le gardait dans des variables
-     locales). Reconnexion toutes les 2 s. NB : « LIVE » veut dire « socket
-     ouverte », pas « SimHub envoie » — voir compte rendu. */
-  var ws = null, retry = null;
-  function setLive(on) { setOn($('telemetry-badge'), 'is-offline', !on); }
-  function scheduleReconnect() {
-    if (retry) return;
-    retry = setTimeout(function () { retry = null; connect(); }, 2000);
-  }
-  function connect() {
-    if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
-    var url = (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws/telemetry';
-    try { ws = new WebSocket(url); } catch (err) { setLive(false); scheduleReconnect(); return; }
-    ws.onopen = function () { setLive(true); };
-    ws.onmessage = function (ev) {
-      try { render(JSON.parse(ev.data)); } catch (err) { console.warn('[Endurance] trame illisible :', err); }
-    };
-    ws.onerror = function () { setLive(false); };
-    ws.onclose = function () { setLive(false); scheduleReconnect(); };
-  }
-
-  /* ═══ COMMANDES ══════════════════════════════════════════════════════════ */
-
-  function sendMsg(msg) { if (typeof send === 'function') send(msg); }
-
-  /* Lecteur : mêmes commandes que le mini-lecteur et le sur-menu de la notch. */
-  var MEDIA_CMD = { toggle: 'toggle', previous: 'previous', next: 'next', shuffle: 'shuffle.toggle', repeat: 'repeat.cycle' };
-  [].forEach.call(TAB.querySelectorAll('[data-media]'), function (b) {
-    b.addEventListener('click', function () {
-      var cmd = MEDIA_CMD[b.getAttribute('data-media')];
-      if (cmd && typeof Media !== 'undefined') Media.command(cmd);
-    });
-  });
-  var track = $('sim-media-track');
-  if (track) track.addEventListener('click', function (e) {
-    var r = track.getBoundingClientRect();
-    var p = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    var dur = (typeof State !== 'undefined' && State.mediaState) ? State.mediaState.duration : 0;
-    if (!(dur > 0) || typeof Media === 'undefined') return;
-    setWidth('sim-media-progress', p * 100);
-    var thumb = $('sim-media-progress-thumb');
-    if (thumb) thumb.style.left = (p * 100) + '%';
-    Media.seek(p * dur);
-  });
-
-  /* Volume — recrée les anciens setAppVolume / setAppVolumeCommit /
-     toggleAppMute (même protocole réseau, même limitation à 70 ms : le glissement
-     déclenche des dizaines d'`input` par seconde et chaque envoi coûte un appel
-     COM côté PC). `appVolumes` / `appMutes` sont lus par le JS partagé. */
-  window.appVolumes = window.appVolumes || {};
-  window.appMutes = window.appMutes || {};
-  var VOL_THROTTLE_MS = 70, volSend = {};
-  function sendVolumeNow(key, value) {
-    if (key === 'master') {
-      if (typeof Media !== 'undefined' && Media.setVolume) Media.setVolume(value);
-      else sendMsg({ type: 'audio.command', command: 'audio.volume.set', value: value / 100 });
-      return;
-    }
-    var names = key === 'musique' ? ['deezer', 'spotify', 'musique'] : key === 'vocal' ? ['discord', 'vocal'] : [key];
-    names.forEach(function (nm) {
-      sendMsg({ type: 'audio.command', command: 'audio.app.volume.set', app: nm, name: nm, value: value / 100 });
-    });
-  }
-  function sendVolumeThrottled(key, value) {
-    var st = volSend[key] || (volSend[key] = { last: 0, timer: null, pending: null });
-    st.pending = value;
-    var wait = VOL_THROTTLE_MS - (Date.now() - st.last);
-    if (wait <= 0) { st.last = Date.now(); sendVolumeNow(key, value); }
-    else if (!st.timer) {
-      st.timer = setTimeout(function () { st.timer = null; st.last = Date.now(); sendVolumeNow(key, st.pending); }, wait);
-    }
-  }
-  function commitVolume(key, value) {             // au relâchement : la valeur finale exacte part toujours
-    value = clamp100(value);
-    var st = volSend[key] || (volSend[key] = { last: 0, timer: null, pending: null });
-    if (st.timer) { clearTimeout(st.timer); st.timer = null; }
-    st.last = Date.now();
-    sendVolumeNow(key, value);
-  }
-  function setVolume(key, value) {
-    value = clamp100(value);
-    window.appVolumes[key] = value;
-    var s = $('vol-slider-' + key);
-    if (s) { s.value = value; window.edSyncRange(s); }
-    if (key === 'master') {
-      var m = $('sim-media-volume');
-      if (m) { m.value = value; window.edSyncRange(m); }
-      ['media-tab-volume-slider', 'notchmenu-volume-slider'].forEach(function (id) {
-        var o = $(id);
-        if (o && document.activeElement !== o && typeof sliderFillBackground === 'function') {
-          o.value = value;
-          o.style.setProperty('background', sliderFillBackground(value), 'important');
-        }
-      });
-    }
-    setText('vol-val-' + key, value + '%');
-    if (value > 0 && window.appMutes[key]) {
-      window.appMutes[key] = false;
-      var mb = $('vol-mute-' + key);
-      if (mb) mb.classList.remove('muted');
-    }
-    sendVolumeThrottled(key, value);
-  }
-  function toggleMute(key) {
-    var muted = !window.appMutes[key];
-    window.appMutes[key] = muted;
-    var btn = $('vol-mute-' + key);
-    if (btn) btn.classList.toggle('muted', muted);
-    if (key === 'master') {
-      var n = $('notchmenu-mute'), mm = $('media-mute');
-      if (n) n.classList.toggle('muted', muted);
-      if (mm) mm.classList.toggle('muted', muted);
-    }
-    // UNE seule commande, avec la valeur explicite (une bascule « à l'aveugle » en plus
-    // s'annulerait un coup sur deux — voir l'ancien commentaire de toggleAppMute).
-    sendMsg({ type: 'audio.command', command: 'audio.app.mute.toggle', app: key, muted: muted });
-  }
-  ['master', 'jeu', 'musique', 'vocal'].forEach(function (key) {
-    var slider = $('vol-slider-' + key);
-    var mute = $('vol-mute-' + key);
-    if (mute) mute.addEventListener('click', function () { toggleMute(key); });
-    var sliders = [slider];
-    if (key === 'master') sliders.push($('sim-media-volume'));   // curseur du Lecteur = volume général
-    sliders.forEach(function (sl) {
-      if (!sl) return;
-      sl.addEventListener('input', function () { setVolume(key, sl.value); });
-      sl.addEventListener('change', function () { commitVolume(key, sl.value); });
-    });
-  });
-  /* ± du Volume : un pas au toucher, puis répétition en maintenant (350 ms puis
-     60 ms). Pas = data-vol-delta (5 %, à valider). */
-  [].forEach.call(TAB.querySelectorAll('[data-vol-key][data-vol-delta]'), function (btn) {
-    var key = btn.getAttribute('data-vol-key'), delta = parseInt(btn.getAttribute('data-vol-delta'), 10) || 0;
-    var timer = null, iv = null, active = false;
-    function step() { var s = $('vol-slider-' + key); setVolume(key, (s ? parseInt(s.value, 10) || 0 : 0) + delta); }
-    function clear() { if (timer) { clearTimeout(timer); timer = null; } if (iv) { clearInterval(iv); iv = null; } }
-    function stop() {
-      clear();
-      if (!active) return;
-      active = false;
-      var s = $('vol-slider-' + key);
-      commitVolume(key, s ? s.value : 0);
-    }
-    btn.addEventListener('pointerdown', function (e) {
-      if (!e.isPrimary) return;
-      clear();
-      active = true;
-      step();
-      timer = setTimeout(function () { iv = setInterval(step, 60); }, 350);
-      try { btn.setPointerCapture(e.pointerId); } catch (err) { /* facultatif */ }
-    });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { btn.addEventListener(ev, stop); });
-    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  });
-
-  /* Échap / Exit : seules commandes de jeu qui existent (core/websocket.py ->
-     _handle_game_action : Échap, ou Alt+F4 pour "exit"). Comme l'ancien code,
-     Exit part au premier toucher, sans confirmation. */
-  var esc = $('btn-escape');
-  if (esc) esc.addEventListener('click', function () { sendMsg({ type: 'game.action', action: 'escape', key: 'Escape' }); });
-  var ext = $('btn-exit');
-  if (ext) ext.addEventListener('click', function () { sendMsg({ type: 'game.action', action: 'exit' }); });
-
-  /* ═══ DÉMARRAGE ══════════════════════════════════════════════════════════
-     render({}) remplace toutes les valeurs de démo de la maquette par "--" /
-     l'état neutre, avant la première trame. */
-  resetSectors();
-  render({});
-  showMissingResume();
-  setLive(false);
-  connect();
-})();
 </script>
