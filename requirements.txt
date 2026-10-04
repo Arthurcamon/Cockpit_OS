@@ -9,7 +9,7 @@ Pillow                      # idem (conversion PNG des icônes)
 
 # --- Dépendances Windows (obligatoires sur Windows) ---
 # Installez-les avec :
-#   pip install winsdk pycaw comtypes pynput
+#   pip install winsdk pycaw comtypes pynput hidapi
 #
 # winsdk      : Windows Media Session (contrôle Firefox, Spotify, Deezer…)
 # pycaw       : Volume et applications audio Windows
@@ -19,3 +19,5 @@ Pillow                      # idem (conversion PNG des icônes)
 #               ni de garde-fou global entre les appels, état clavier réel
 #               (appui/relâchement séparés) nécessaire pour les combinaisons de
 #               touches. Voir le commentaire en tête de services/remote_input.py.
+# hidapi      : Base Fanatec Podium DD1 (module fanatec/, fournit `import hid`). Sans lui,
+#               la page Fanatec affiche « Base Fanatec non détectée ».

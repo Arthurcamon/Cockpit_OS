@@ -22,6 +22,8 @@ from core.shortcuts import router as shortcuts_router, verify_token
 from core.telemetry import router as telemetry_router
 from core.setup import router as setup_router
 from core.remote import router as remote_router
+from fanatec.router import router as fanatec_router
+from fanatec.service import fanatec_service
 from config import settings
 
 logger = get_logger(__name__)
@@ -86,6 +88,7 @@ def create_app() -> FastAPI:
     app.include_router(telemetry_router)
     app.include_router(setup_router)
     app.include_router(remote_router)
+    app.include_router(fanatec_router)
 
     # ── Routes API REST ────────────────────────────────────────────────────────
 
@@ -246,6 +249,7 @@ async def _lifespan(app: FastAPI):
         asyncio.create_task(_wifi_polling_task()),
         asyncio.create_task(_game_state_polling_task()),
         asyncio.create_task(_game_covers_task()),
+        asyncio.create_task(fanatec_service.run()),     # lecture de la base Fanatec (500 ms)
     ]
     logger.info("Cockpit OS démarré — polling média, audio, système, applications, Wi-Fi, jeu en cours & jaquettes actif")
     yield

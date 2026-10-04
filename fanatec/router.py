@@ -1,0 +1,81 @@
+"""
+WebSocket /ws/fanatec — pousse l'état de la base à la page Fanatec du dashboard
+Endurance, seulement quand il change (voir service.FanatecService.run).
+
+Même authentification que /ws et /ws/remote : `?token=<AUTH_TOKEN>`, fermeture
+1008 avant `accept()` si le jeton est absent ou invalide.
+
+Commandes acceptées :
+  {"type": "fanatec.profile.select", "file": "Nom.pws" | null}
+→ choix manuel du profil (niveau 4). Ne touche ni à la base ni à aucun fichier.
+  {"type": "fanatec.set", "key": "ffb", "value": 61, "id": 12}
+→ UN pas d'un réglage (sous-étape B). Le serveur valide (plage, un seul pas,
+  base connectée, pas de verrou), met en file, écrit et vérifie ; le résultat
+  revient dans un message {"type": "fanatec.result", "id", "key", "status", ...}.
+  {"type": "fanatec.unlock"}
+→ réactivation manuelle des écritures après une anomalie.
+  {"type": "fanatec.save", "file": "Nom.pws", "keys": ["ffb", ...], "id": 3}
+→ sous-étape C : écrit dans le .pws les écarts montrés à l'utilisateur (refusé si
+  l'état a changé depuis). Résultat : {"type": "fanatec.saveResult", ...}.
+  {"type": "fanatec.revert", "file": "Nom.pws", "id": 4}
+→ sous-étape C : ramène la base aux valeurs du .pws, un pas à la fois (file d'écriture).
+"""
+
+import asyncio
+import json
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from config import settings
+from core.logger import get_logger
+from fanatec.service import fanatec_service
+
+logger = get_logger(__name__)
+
+router = APIRouter(tags=["fanatec"])
+
+
+@router.websocket("/ws/fanatec")
+async def websocket_fanatec_endpoint(websocket: WebSocket):
+    if websocket.query_params.get("token") != settings.AUTH_TOKEN:
+        await websocket.close(code=1008)
+        return
+    await websocket.accept()
+    fanatec_service.add_listener(websocket)
+    try:
+        await websocket.send_text(json.dumps(fanatec_service.state))
+        while True:
+            raw = await websocket.receive_text()
+            try:
+                msg = json.loads(raw)
+            except ValueError:
+                continue
+            if not isinstance(msg, dict):
+                continue
+            kind = msg.get("type")
+            if kind == "fanatec.profile.select":
+                file = msg.get("file")
+                await asyncio.to_thread(fanatec_service.select_profile, file if isinstance(file, str) else None)
+                await fanatec_service.broadcast()
+            elif kind == "fanatec.set":
+                refused = fanatec_service.submit(msg.get("key"), msg.get("value"), msg.get("id"))
+                if refused:                       # refus immédiat : rien n'est mis en file
+                    await fanatec_service.broadcast_json(refused)
+            elif kind == "fanatec.unlock":
+                await asyncio.to_thread(fanatec_service.unlock)
+                await fanatec_service.broadcast()
+            elif kind == "fanatec.save":
+                result = await asyncio.to_thread(
+                    fanatec_service.save_profile, msg.get("file"), msg.get("keys"), msg.get("id"))
+                await fanatec_service.broadcast_json(result)
+                await fanatec_service.broadcast()
+            elif kind == "fanatec.revert":
+                refused = fanatec_service.submit_revert(msg.get("file"), msg.get("id"))
+                if refused:
+                    await fanatec_service.broadcast_json(refused)
+    except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        logger.warning(f"WebSocket Fanatec fermé : {e}")
+    finally:
+        fanatec_service.remove_listener(websocket)
