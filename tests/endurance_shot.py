@@ -67,6 +67,11 @@ try:
         page.click('#tab-automobile [data-launch="endurance"]')
         page.wait_for_selector("#en-root", state="visible")
         page.evaluate("() => document.getElementById('en-root').classList.remove('is-offline')")
+        page.evaluate("""() => {
+          Endurance.onServerMessage({type: 'media.state', status: 'playing', title: 'Ligne droite', artist: 'Les Voies Rapides', player: 'deezer', position: 74, duration: 214, shuffle: false, repeat: 'all'});
+          Endurance.onServerMessage({type: 'audio.state', master_volume: 0.72, muted: false, applications: [
+            {channel: 'jeu', volume: 0.85, muted: false}, {channel: 'musique', volume: 0.40, muted: false}, {channel: 'vocal', volume: 0.60, muted: true}]});
+        }""")
         for pg in PAGES:
             page.evaluate("(pg) => Endurance.setPage(pg)", pg)
             page.evaluate("(f) => Endurance.render(f)", FRAME)

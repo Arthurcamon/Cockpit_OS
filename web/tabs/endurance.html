@@ -270,17 +270,16 @@
     </div>
 
     <div class="en-panel en-mixer">
-      <span class="en-cap en-cap--18">MIXEUR DE COURSE</span>
       <div class="en-mixer__grid">
           <div class="en-ch" data-ch="master">
-            <span class="en-ch__name">Général</span>
-            <span class="en-ch__val" id="en-mix-val-master">--</span>
+            <div class="en-ch__head"><span class="en-ch__name">Général</span>
+            <span class="en-ch__val" id="en-mix-val-master">--</span></div>
             <button type="button" class="en-ch__slider" id="en-mix-slider-master" role="slider" aria-label="Volume Général" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-master"></span></span>
+              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-master"></span><span class="en-ch__thumb" id="en-mix-thumb-master"></span></span>
             </button>
             <div class="en-ch__steps">
-              <button type="button" class="en-ch__step" data-step="-2" aria-label="Baisser Général">−</button>
-              <button type="button" class="en-ch__step" data-step="2" aria-label="Monter Général">+</button>
+              <button type="button" class="en-ch__step" data-step="-5" aria-label="Baisser Général">−</button>
+              <button type="button" class="en-ch__step" data-step="5" aria-label="Monter Général">+</button>
             </div>
             <button type="button" class="en-ch__mute" id="en-mix-mute-master" aria-pressed="false" aria-label="Couper Général">
               <svg class="en-ch__ico-on" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
@@ -288,14 +287,14 @@
             </button>
           </div>
           <div class="en-ch" data-ch="jeu">
-            <span class="en-ch__name">Jeu</span>
-            <span class="en-ch__val" id="en-mix-val-jeu">--</span>
+            <div class="en-ch__head"><span class="en-ch__name">Jeu</span>
+            <span class="en-ch__val" id="en-mix-val-jeu">--</span></div>
             <button type="button" class="en-ch__slider" id="en-mix-slider-jeu" role="slider" aria-label="Volume Jeu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-jeu"></span></span>
+              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-jeu"></span><span class="en-ch__thumb" id="en-mix-thumb-jeu"></span></span>
             </button>
             <div class="en-ch__steps">
-              <button type="button" class="en-ch__step" data-step="-2" aria-label="Baisser Jeu">−</button>
-              <button type="button" class="en-ch__step" data-step="2" aria-label="Monter Jeu">+</button>
+              <button type="button" class="en-ch__step" data-step="-5" aria-label="Baisser Jeu">−</button>
+              <button type="button" class="en-ch__step" data-step="5" aria-label="Monter Jeu">+</button>
             </div>
             <button type="button" class="en-ch__mute" id="en-mix-mute-jeu" aria-pressed="false" aria-label="Couper Jeu">
               <svg class="en-ch__ico-on" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
@@ -303,14 +302,14 @@
             </button>
           </div>
           <div class="en-ch" data-ch="musique">
-            <span class="en-ch__name">Musique</span>
-            <span class="en-ch__val" id="en-mix-val-musique">--</span>
+            <div class="en-ch__head"><span class="en-ch__name">Musique</span>
+            <span class="en-ch__val" id="en-mix-val-musique">--</span></div>
             <button type="button" class="en-ch__slider" id="en-mix-slider-musique" role="slider" aria-label="Volume Musique" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-musique"></span></span>
+              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-musique"></span><span class="en-ch__thumb" id="en-mix-thumb-musique"></span></span>
             </button>
             <div class="en-ch__steps">
-              <button type="button" class="en-ch__step" data-step="-2" aria-label="Baisser Musique">−</button>
-              <button type="button" class="en-ch__step" data-step="2" aria-label="Monter Musique">+</button>
+              <button type="button" class="en-ch__step" data-step="-5" aria-label="Baisser Musique">−</button>
+              <button type="button" class="en-ch__step" data-step="5" aria-label="Monter Musique">+</button>
             </div>
             <button type="button" class="en-ch__mute" id="en-mix-mute-musique" aria-pressed="false" aria-label="Couper Musique">
               <svg class="en-ch__ico-on" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
@@ -318,14 +317,14 @@
             </button>
           </div>
           <div class="en-ch" data-ch="vocal">
-            <span class="en-ch__name">Discord</span>
-            <span class="en-ch__val" id="en-mix-val-vocal">--</span>
+            <div class="en-ch__head"><span class="en-ch__name">Discord</span>
+            <span class="en-ch__val" id="en-mix-val-vocal">--</span></div>
             <button type="button" class="en-ch__slider" id="en-mix-slider-vocal" role="slider" aria-label="Volume Discord" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-vocal"></span></span>
+              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-vocal"></span><span class="en-ch__thumb" id="en-mix-thumb-vocal"></span></span>
             </button>
             <div class="en-ch__steps">
-              <button type="button" class="en-ch__step" data-step="-2" aria-label="Baisser Discord">−</button>
-              <button type="button" class="en-ch__step" data-step="2" aria-label="Monter Discord">+</button>
+              <button type="button" class="en-ch__step" data-step="-5" aria-label="Baisser Discord">−</button>
+              <button type="button" class="en-ch__step" data-step="5" aria-label="Monter Discord">+</button>
             </div>
             <button type="button" class="en-ch__mute" id="en-mix-mute-vocal" aria-pressed="false" aria-label="Couper Discord">
               <svg class="en-ch__ico-on" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>

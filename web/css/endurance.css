@@ -541,15 +541,14 @@ body.endurance-active #automobile-exit-btn { display: none; }
   grid-template-columns: minmax(0, 1fr) 860px;
   gap: 18px;
 }
-.en-cap--18 { font-size: 18px; }
 
 /* ── Lecteur ─────────────────────────────────────────────────────────────── */
 .en-player { min-width: 0; padding: 33px 39px; display: flex; flex-direction: column; justify-content: space-between; }
 .en-player__top { display: flex; gap: 40px; align-items: center; min-width: 0; }
 .en-player__cover {
-  width: 310px;
-  height: 310px;
-  border-radius: 30px;
+  width: 280px;
+  height: 280px;
+  border-radius: var(--radius-panel);
   background: var(--en-line);
   color: var(--en-text-3);
   position: relative;
@@ -562,71 +561,75 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-player__cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .en-player__cover img[hidden] { display: none; }
 .en-player__meta { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
-.en-player__source { font-size: 18px; font-weight: 500; letter-spacing: 0.14em; color: var(--en-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.en-player__source { font-size: var(--fs-label); font-weight: 500; letter-spacing: var(--ls-caps); color: var(--en-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .en-player__title {
-  font-size: 66px;
+  font-size: var(--fs-value-xl);
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1.1;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;       /* un titre long passe à la ligne, jamais hors du panneau */
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.en-player__artist { font-size: 32px; font-weight: 500; color: var(--en-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.en-player__artist { font-size: var(--fs-value-m); font-weight: 500; color: var(--en-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .en-player__progress { display: flex; flex-direction: column; gap: 6px; }
 .en-seek { height: 72px; width: 100%; padding: 0; border: 0; background: transparent; display: flex; align-items: center; touch-action: none; }
-.en-seek__track { position: relative; display: block; width: 100%; height: 9px; border-radius: 4.5px; background: var(--en-line); pointer-events: none; }
-.en-seek__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4.5px; background: var(--en-blue); display: block; }
-.en-player__times { display: flex; justify-content: space-between; font-size: 21px; color: var(--en-text-2); }
+.en-seek__track { position: relative; display: block; width: 100%; height: 14px; border-radius: 7px; background: var(--en-line); pointer-events: none; }
+.en-seek__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 7px; background: var(--en-blue); display: block; }
+.en-player__times { display: flex; justify-content: space-between; font-size: var(--fs-body); font-weight: 600; color: var(--en-text-2); }
 
+/* Commandes : lecture/pause = seul bouton plein ; les autres sont à contour. */
 .en-transport { display: flex; align-items: center; justify-content: center; gap: 27px; }
-.en-tr { padding: 0; border: 0; background: transparent; color: var(--en-text); display: flex; align-items: center; justify-content: center; position: relative; }
-.en-tr--side { width: 90px; height: 90px; border-radius: 24px; color: var(--en-text-3); }
+.en-tr { padding: 0; border: var(--border); background: transparent; color: var(--en-text); display: flex; align-items: center; justify-content: center; position: relative; }
+.en-tr--side { width: 84px; height: 84px; border-radius: var(--radius-control); color: var(--en-text-3); }
 .en-tr--side.is-on { color: var(--en-blue); }
-.en-tr--skip { width: 108px; height: 108px; border-radius: 50%; }
-.en-tr--play { width: 138px; height: 138px; border-radius: 50%; background: var(--en-blue); color: #12172A; }
+.en-tr--skip { width: 100px; height: 100px; border-radius: 50%; }
+.en-tr--play { width: 138px; height: 138px; border-radius: 50%; border: 0; background: var(--en-blue); color: var(--c-on-accent); }
 .en-tr__pause { display: none; }
 .en-tr--play.is-playing .en-tr__pause { display: block; }
 .en-tr--play.is-playing .en-tr__play  { display: none; }
-.en-tr__one { display: none; position: absolute; top: 10px; right: 10px; font-size: 20px; font-weight: 700; }
+.en-tr__one { display: none; position: absolute; top: 10px; right: 10px; font-size: var(--fs-label); font-weight: 700; }
 .en-tr--side.is-one .en-tr__one { display: block; }
 
-/* ── Mixeur de course : 4 canaux fixes ───────────────────────────────────── */
-.en-mixer { min-width: 0; padding: 24px 27px; display: flex; flex-direction: column; gap: 18px; }
+/* ── Mixeur de course : 4 canaux fixes, sans titre ───────────────────────── */
+.en-mixer { min-width: 0; padding: 21px; display: flex; flex-direction: column; }
 .en-mixer__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
-.en-ch { min-height: 0; border-radius: 21px; padding: 18px 9px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.en-ch__name { font-size: 22.5px; font-weight: 700; }
-.en-ch__val { font-size: 33px; font-weight: 600; }
+.en-ch { min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+.en-ch__head { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.en-ch__name { font-size: var(--fs-body); font-weight: 600; letter-spacing: 0.02em; color: var(--en-text-2); }
+.en-ch__val { font-size: var(--fs-value-l); font-weight: 700; line-height: 1; }
 .en-ch.is-muted .en-ch__val { color: var(--en-red); }
-.en-ch__slider { flex: 1; min-height: 0; width: 100%; padding: 0; border: 0; background: transparent; display: flex; justify-content: center; touch-action: none; }
-.en-ch__track { width: 60px; height: 100%; border-radius: 18px; background: var(--en-line); position: relative; overflow: hidden; display: block; pointer-events: none; }
+/* Zone tactile = toute la largeur de la colonne ; le rail visible fait 110 px. */
+.en-ch__slider { flex: 1; min-height: 0; width: 100%; padding: 0; border: 0; border-radius: 24px; background: transparent; position: relative; display: block; touch-action: none; user-select: none; }
+.en-ch__track { position: absolute; left: 50%; width: 110px; margin-left: -55px; top: 0; bottom: 0; border-radius: 24px; background: var(--en-line); overflow: hidden; display: block; pointer-events: none; }
 .en-ch__fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--en-blue); display: block; }
-.en-ch.is-muted .en-ch__fill { background: var(--en-line); }
-.en-ch__steps { display: flex; gap: 9px; width: 100%; }
-.en-ch__step { flex: 1; height: 72px; padding: 0; border: 0; border-radius: 15px; background: var(--en-line); color: var(--en-text); font-size: 33px; touch-action: none; }
+.en-ch__thumb { position: absolute; left: 22px; right: 22px; bottom: 0; height: 8px; margin-bottom: -22px; border-radius: 4px; background: var(--en-text); display: block; }
+.en-ch.is-muted .en-ch__fill { background: var(--border-c); }
+.en-ch.is-muted .en-ch__thumb { background: var(--en-text-2); }
+.en-ch__steps { display: flex; gap: 12px; }
+.en-ch__step { flex: 1; height: 88px; padding: 0; border: var(--border); border-radius: var(--radius-control); background: transparent; color: var(--en-text); font-size: 48px; font-weight: 500; line-height: 1; touch-action: none; user-select: none; }
 .en-ch__mute {
   width: 100%;
-  height: 72px;
+  height: 88px;
   flex-shrink: 0;
   padding: 0;
-  border: 1.5px solid var(--en-line);
-  border-radius: 15px;
+  border: var(--border);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--en-text-2);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.en-ch.is-muted .en-ch__mute { border-color: var(--en-red); color: var(--en-red); }
+.en-ch.is-muted .en-ch__mute { border-color: var(--en-red); background: rgba(255, 122, 107, 0.16); color: var(--en-red); }
 .en-ch__ico-off { display: none; }
 .en-ch.is-muted .en-ch__ico-off { display: block; }
 .en-ch.is-muted .en-ch__ico-on  { display: none; }
 /* Canal sans application ouverte sur le PC (ex. Discord fermé) : rien à régler. */
 .en-ch.is-absent { opacity: 0.45; }
 .en-ch.is-absent button { pointer-events: none; }
-
 /* ═══ PAGE BUTTON BOX ═══════════════════════════════════════════════════════
    9 grandes touches (3 × 3). « Carte éclairée » quand la fonction est active :
    fond ~12 %, bordure ~55 %, halo, pictogramme et état en couleur pleine. */

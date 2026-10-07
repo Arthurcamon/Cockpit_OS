@@ -452,6 +452,7 @@ window.Endurance = (function () {
     var units = document.querySelectorAll('#en-fv .en-fv-cu');
     for (var i = 0; i < units.length; i++) if (units[i].textContent !== (isFuel ? 'L' : '%')) units[i].textContent = isFuel ? 'L' : '%';
   }
+
   // ═══ PAGE MÉDIAS & SON ═══════════════════════════════════════════════════
   // Aucune nouvelle API : le lecteur lit l'état média déjà diffusé par le
   // serveur (message `media.state`, le même que Deezer et la notch) et envoie
@@ -548,6 +549,8 @@ window.Endurance = (function () {
     setText('en-mix-val-' + k, !known ? '--' : (m.muted ? 'Muet' : m.vol + '%'));
     var fill = $('en-mix-fill-' + k), h = (known ? m.vol : 0) + '%';
     if (fill && fill._enH !== h) { fill._enH = h; fill.style.height = h; }
+    var thumb = $('en-mix-thumb-' + k);
+    if (thumb && thumb._enB !== h) { thumb._enB = h; thumb.style.bottom = h; }
     setClass(col, 'is-muted', known && m.muted);
     setClass(col, 'is-absent', !known);
     var sl = $('en-mix-slider-' + k), mu = $('en-mix-mute-' + k);
