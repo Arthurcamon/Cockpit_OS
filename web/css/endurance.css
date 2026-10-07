@@ -654,9 +654,9 @@ body.endurance-active #automobile-exit-btn { display: none; }
 }
 .en-bb svg { flex-shrink: 0; }
 .en-bb__txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.en-bb__title { font-size: 33px; font-weight: 600; color: var(--en-text); white-space: nowrap; }
-.en-bb__state { font-size: 22.5px; font-weight: 700; white-space: nowrap; }
-.en-bb__pit { width: 81px; flex-shrink: 0; text-align: center; font-size: 39px; font-weight: 700; letter-spacing: 0.04em; }
+.en-bb__title { font-size: var(--fs-value-m); font-weight: 600; color: var(--en-text); white-space: nowrap; }
+.en-bb__state { font-size: var(--fs-body); font-weight: 700; white-space: nowrap; }
+.en-bb__pit { width: 81px; flex-shrink: 0; text-align: center; font-size: var(--fs-value-l); font-weight: 700; letter-spacing: 0.04em; }
 .en-bb--blue   { --en-bb-rgb: 111, 151, 255; }
 .en-bb--cyan   { --en-bb-rgb: 34, 211, 238; }
 .en-bb--orange { --en-bb-rgb: 255, 171, 92; }
@@ -677,10 +677,10 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-confirm { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.85); display: flex; align-items: center; justify-content: center; z-index: 10; }
 .en-confirm[hidden], .en-toast[hidden] { display: none; }
 .en-confirm__box { width: 720px; background: var(--en-panel); border: 1.5px solid var(--en-line); border-radius: 36px; padding: 42px; display: flex; flex-direction: column; gap: 15px; }
-.en-confirm__title { font-size: 39px; font-weight: 600; }
-.en-confirm__text { font-size: 24px; line-height: 36px; color: var(--en-text-2); }
+.en-confirm__title { font-size: var(--fs-value-l); font-weight: 600; }
+.en-confirm__text { font-size: var(--fs-body); line-height: 36px; color: var(--en-text-2); }
 .en-confirm__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin-top: 21px; }
-.en-confirm__btn { height: 87px; padding: 0; border: 0; border-radius: 24px; background: var(--en-line); color: var(--en-text); font-size: 25.5px; font-weight: 700; }
+.en-confirm__btn { height: 87px; padding: 0; border: 0; border-radius: 24px; background: var(--en-line); color: var(--en-text); font-size: var(--fs-body); font-weight: 700; }
 .en-confirm__btn--danger { background: var(--en-red); }
 .en-toast {
   position: absolute;
@@ -694,7 +694,7 @@ body.endurance-active #automobile-exit-btn { display: none; }
   color: #12172A;
   display: flex;
   align-items: center;
-  font-size: 22.5px;
+  font-size: var(--fs-body);
   font-weight: 700;
   white-space: nowrap;
   z-index: 20;
