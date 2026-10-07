@@ -38,19 +38,20 @@ body #tab-endurance {
 body.endurance-active #automobile-exit-btn { display: none; }
 
 /* ── Tokens (couleurs de la maquette) ─────────────────────────────────────── */
+/* Alias locaux : les valeurs viennent de endurance-tokens.css (design v48). */
 .en-root {
-  --en-bg: #000000;
-  --en-panel: #0A0D18;
-  --en-line: #232A44;
-  --en-text: #FFFFFF;
-  --en-text-2: #A7B3CC;
-  --en-text-3: #626C85;
-  --en-blue: #6F97FF;
-  --en-violet: #A66FFF;
-  --en-green: #4ADE95;
-  --en-orange: #FFAB5C;
-  --en-red: #FF7A6B;
-  --en-cyan: #22D3EE;
+  --en-bg: var(--c-bg);
+  --en-panel: var(--c-panel);
+  --en-line: var(--c-track);
+  --en-text: var(--c-text);
+  --en-text-2: var(--c-text-2);
+  --en-text-3: var(--c-text-3);
+  --en-blue: var(--c-blue);
+  --en-violet: var(--c-violet);
+  --en-green: var(--c-green);
+  --en-orange: var(--c-orange);
+  --en-red: var(--c-red);
+  --en-cyan: var(--c-cyan);
 }
 
 /* ── Cadre 1920 × 1200 ────────────────────────────────────────────────────── */
@@ -78,20 +79,20 @@ body.endurance-active #automobile-exit-btn { display: none; }
 
 .en-panel {
   background: var(--en-panel);
-  border: 1.5px solid var(--en-line);
-  border-radius: 27px;
+  border: var(--border);
+  border-radius: var(--radius-panel);
 }
 .en-cap {            /* petit titre de panneau en capitales */
-  font-size: 14px;
+  font-size: var(--fs-caption);
   font-weight: 500;
-  letter-spacing: 0.14em;
+  letter-spacing: var(--ls-caps);
   color: var(--en-text-2);
 }
 .en-sep {            /* filet vertical du bandeau */
   width: 1.5px;
   align-self: stretch;
-  margin: 14px 0;
-  background: var(--en-line);
+  margin: 16px 0;
+  background: var(--border-c);
   flex-shrink: 0;
 }
 
@@ -108,16 +109,16 @@ body.endurance-active #automobile-exit-btn { display: none; }
   white-space: nowrap;
   overflow: hidden;
 }
-.en-top__nav  { flex: 45; min-width: 0; height: 100%; display: flex; align-items: center; }
-.en-top__info { flex: 55; min-width: 0; height: 100%; display: flex; align-items: center; }
+.en-top__nav  { flex: 56; min-width: 0; height: 100%; display: flex; align-items: center; }
+.en-top__info { flex: 44; min-width: 0; height: 100%; display: flex; align-items: center; }
 .en-top__pad  { padding: 0 12px; display: flex; align-items: center; }
 
 .en-back {
-  width: 72px;
-  height: 72px;
+  width: 82px;
+  height: 82px;
   padding: 0;
-  border: 1.5px solid var(--en-line);
-  border-radius: 18px;
+  border: var(--border);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--en-text);
   display: flex;
@@ -130,49 +131,38 @@ body.endurance-active #automobile-exit-btn { display: none; }
   min-width: 0;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
+  gap: 8px;
   padding: 0 10px;
 }
 .en-tab {
-  height: 72px;
+  height: 82px;
   padding: 0 2px;
-  border: 2px solid transparent;
-  border-radius: 18px;
+  border: var(--border-w) solid transparent;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--en-text-2);
-  font-size: 20px;
-  font-weight: 600;
+  font-size: var(--fs-body);
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .en-tab.is-selected { border-color: var(--en-text); color: var(--en-text); }
-
-.en-top__where {
-  flex: 1.3;
-  min-width: 0;
-  height: 72px;
-  padding: 0 22px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-.en-top__circuit { font-size: 22px; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
-.en-top__session { font-size: 17px; font-weight: 500; line-height: 1.3; color: var(--en-text-2); }
+.en-tab:active { background: rgba(255, 255, 255, 0.16); }
 
 .en-top__stat {
   flex: 1;
   min-width: 0;
-  height: 72px;
+  height: 84px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
 }
-.en-top__stat--wide { flex: 1.45; }
-.en-top__v { font-size: 36px; font-weight: 700; line-height: 1; white-space: nowrap; }
-.en-top__v--dim { color: var(--en-text-3); }
-.en-top__l { font-size: 14px; font-weight: 500; letter-spacing: 0.14em; color: var(--en-text-2); margin-top: 6px; }
+.en-top__stat--wide { flex: 1.5; }
+.en-top__v { font-size: var(--fs-value-l); font-weight: 700; line-height: 1; white-space: nowrap; }
+.en-top__v--dim { color: var(--en-text-2); }
+.en-top__l { font-size: var(--fs-caption); font-weight: 600; letter-spacing: var(--ls-caps); color: var(--en-text-2); margin-top: 7px; }
 
 /* Case drapeau. Les couleurs de chaque drapeau sont posées par setFlag()
    (endurance.js) via les 4 variables ci-dessous ; défaut = aucun drapeau. */
@@ -181,10 +171,10 @@ body.endurance-active #automobile-exit-btn { display: none; }
   --en-flag-border: var(--en-line);
   --en-flag-fg: var(--en-text-3);
   --en-flag-label-bg: transparent;
-  width: 72px;
-  height: 72px;
-  border-radius: 18px;
-  border: 2px solid var(--en-flag-border);
+  width: 82px;
+  height: 82px;
+  border-radius: var(--radius-control);
+  border: var(--border-w) solid var(--en-flag-border);
   background: var(--en-flag-bg);
   color: var(--en-flag-fg);
   display: flex;
@@ -207,7 +197,9 @@ body.endurance-active #automobile-exit-btn { display: none; }
 }
 .en-flag.is-waved .en-flag__label { display: block; }
 
-/* ═══ BANDEAU COURSE COMPACT (pages secondaires) ════════════════════════════ */
+/* ═══ BANDEAU COURSE COMPACT (pages secondaires) ════════════════════════════
+   Zone de swipe (pan-y). Remplacé par le bandeau orange STAND quand le stand
+   est imposé ce tour (.is-stand posé sur .en-root par endurance.js). */
 .en-band {
   height: 114px;
   flex-shrink: 0;
@@ -215,14 +207,41 @@ body.endurance-active #automobile-exit-btn { display: none; }
   grid-template-columns: 135px repeat(5, minmax(0, 1fr));
   align-items: center;
   padding: 0 12px;
+  touch-action: pan-y;
 }
-.en-band__gear { font-size: 81px; font-weight: 600; text-align: center; }
+.en-band__gear { font-size: var(--fs-hero-gear-band); font-weight: 600; text-align: center; }
 .en-band__cell { display: flex; flex-direction: column; align-items: center; }
-.en-band__l { font-size: 18px; font-weight: 500; letter-spacing: 0.14em; color: var(--en-text-2); }
-.en-band__v { font-size: 39px; font-weight: 600; }
-.en-band__u { font-size: 21px; font-weight: 500; color: var(--en-text-2); }
+.en-band__l { font-size: var(--fs-label); font-weight: 500; letter-spacing: var(--ls-caps); color: var(--en-text-2); }
+.en-band__v { font-size: var(--fs-value-l); font-weight: 600; }
+.en-band__u { font-size: var(--fs-label); font-weight: 500; color: var(--en-text-2); }
 .en-c-best { color: var(--en-violet); }
 
+.en-stand {
+  height: 114px;
+  flex-shrink: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-panel);
+  background: var(--en-orange);
+  color: var(--c-on-accent);
+  font-size: 64px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  touch-action: pan-y;
+  animation: en-pulse 2.5s ease-in-out infinite;
+}
+.en-root:not([data-page="course"]).is-stand .en-band  { display: none; }
+.en-root:not([data-page="course"]).is-stand .en-stand { display: flex; }
+/* Pulsation douce (< 1 Hz), opacité 0,45 → 1 : une seule animation à la fois. */
+@keyframes en-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+/* Changement de page : fondu de 150 ms (classe posée par goPage(), endurance.js). */
+.en-page, .en-band, .en-bottom { transition: opacity var(--fade-page) ease; }
+.en-root.is-fading .en-page,
+.en-root.is-fading .en-band,
+.en-root.is-fading .en-stand,
+.en-root.is-fading .en-bottom { opacity: 0; }
 /* ═══ PAGES ═════════════════════════════════════════════════════════════════
    Une seule visible à la fois : [data-page] sur .en-root choisit la page, le
    bandeau compact (toutes sauf Course) et le bas d'écran (toutes sauf
@@ -338,7 +357,7 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-bar__fill.en-bar__fill--wear { background: var(--en-text-2); }
 
 /* ── Bloc central ────────────────────────────────────────────────────────── */
-.en-center { min-height: 0; min-width: 0; padding: 21px; display: flex; flex-direction: column; gap: 14px; }
+.en-center { min-height: 0; min-width: 0; padding: 21px; display: flex; flex-direction: column; gap: 14px; touch-action: pan-y; }
 .en-delta {
   height: 96px;
   flex-shrink: 0;

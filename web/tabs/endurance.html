@@ -23,7 +23,7 @@
       <span class="en-sep" aria-hidden="true"></span>
       <div class="en-tabs" role="tablist" aria-label="Pages du tableau de bord">
         <button type="button" class="en-tab is-selected" role="tab" aria-selected="true"  data-page="course">Course</button>
-        <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="medias">Médias &amp; son</button>
+        <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="medias">Médias</button>
         <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="boutons">Button box</button>
         <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="classement">Classement</button>
         <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="fanatec">Fanatec</button>
@@ -31,11 +31,6 @@
     </div>
     <span class="en-sep" aria-hidden="true"></span>
     <div class="en-top__info en-data">
-      <div class="en-top__where">
-        <span class="en-top__circuit" id="en-circuit">--</span>
-        <span class="en-top__session" id="en-session-type">--</span>
-      </div>
-      <span class="en-sep" aria-hidden="true"></span>
       <div class="en-top__stat en-top__stat--wide"><span class="en-top__v" id="en-remaining">--:--:--</span><span class="en-top__l">RACE</span></div>
       <span class="en-sep" aria-hidden="true"></span>
       <div class="en-top__stat"><span class="en-top__v" id="en-position">--</span><span class="en-top__l">POS</span></div>
@@ -62,6 +57,9 @@
     <div class="en-band__cell"><span class="en-band__l">MEILLEUR</span><span class="en-band__v en-c-best" id="en-band-best">--:--.---</span></div>
     <div class="en-band__cell"><span class="en-band__l">CARBURANT</span><span class="en-band__v"><span id="en-band-fuel-laps">--</span> <span class="en-band__u">tours</span></span></div>
   </div>
+
+  <!-- Bandeau orange qui remplace le bandeau compact quand le stand est imposé ce tour -->
+  <div class="en-stand" id="en-stand" role="alert">STAND CE TOUR</div>
 
   <!-- ═══ PAGES (construites une par une) ═══ -->
   <div class="en-page en-page--course en-data">
@@ -153,7 +151,7 @@
     </div>
 
     <!-- Bloc central -->
-    <div class="en-panel en-center">
+    <div class="en-panel en-center" id="en-center">
       <div class="en-delta" id="en-delta-box"><span id="en-delta" aria-label="Delta">--</span></div>
       <div class="en-sectors">
         <div class="en-sector" id="en-sector-1">S1 <span id="en-sector-1-t">--</span></div>

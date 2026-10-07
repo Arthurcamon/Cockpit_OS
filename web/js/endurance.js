@@ -67,18 +67,6 @@ window.Endurance = (function () {
   /* Jauge : blanc, orange sous 15 %, rouge sous 5 %. */
   function levelColor(p) { return p < 5 ? C.red : (p < 15 ? C.orange : C.white); }
 
-  var SESSION_FR = {
-    practice: 'Essais libres', practise: 'Essais libres', testday: 'Essais libres',
-    qualify: 'Qualifications', qualifying: 'Qualifications', qualification: 'Qualifications',
-    warmup: 'Warm-up', 'warm-up': 'Warm-up',
-    race: 'Course'
-  };
-  function sessionLabel(type) {
-    if (!type) return '--';
-    var key = String(type).toLowerCase().replace(/\s+/g, '').replace(/\d+$/, '');
-    return SESSION_FR[key] || String(type);
-  }
-
   // ── Drapeaux ─────────────────────────────────────────────────────────────
   // AUCUNE donnée de drapeau dans la télémétrie pour l'instant : la case reste
   // sur « aucun ». setFlag() est le point d'entrée à appeler quand le champ
@@ -122,6 +110,34 @@ window.Endurance = (function () {
     }
   }
 
+  /* Changement de page avec fondu (150 ms) ; dans le fondu, un nouvel appel remplace le précédent. */
+  var FADE_MS = 150, fadeT = null;
+  function goPage(id) {
+    if (!root || PAGES.indexOf(id) === -1 || id === root.getAttribute('data-page')) return;
+    clearTimeout(fadeT);
+    root.classList.add('is-fading');
+    fadeT = setTimeout(function () { setPage(id); root.classList.remove('is-fading'); }, FADE_MS);
+  }
+
+  /* Swipe horizontal (boucle course → médias → boutons → classement → fanatec → course).
+     Zones : widget central (Course) et bandeaux compact / STAND (autres pages), en
+     touch-action: pan-y. Geste valide : |dx| ≥ 80 px, |dx| ≥ 1.8 × |dy|, ≤ 700 ms. */
+  var SWIPE_MIN_DX = 80, SWIPE_RATIO = 1.8, SWIPE_MAX_MS = 700;
+  function bindSwipe(el) {
+    if (!el) return;
+    var start = null;
+    el.addEventListener('pointerdown', function (e) { start = { x: e.clientX, y: e.clientY, t: Date.now() }; });
+    el.addEventListener('pointercancel', function () { start = null; });
+    el.addEventListener('pointerup', function (e) {
+      var a = start; start = null;
+      if (!a) return;
+      var dx = e.clientX - a.x, dy = e.clientY - a.y;
+      if (Math.abs(dx) < SWIPE_MIN_DX || Math.abs(dx) < SWIPE_RATIO * Math.abs(dy) || Date.now() - a.t > SWIPE_MAX_MS) return;
+      var i = PAGES.indexOf(root.getAttribute('data-page'));
+      goPage(PAGES[(i + (dx < 0 ? 1 : PAGES.length - 1)) % PAGES.length]);
+    });
+  }
+
   // ═══ RENDU ══════════════════════════════════════════════════════════════
 
   /* Couleur du rapport : orange limiteur actif OU régime de passage atteint. */
@@ -147,8 +163,6 @@ window.Endurance = (function () {
 
   function renderTop(d) {
     var s = d.session || {};
-    setText('en-circuit', '--');                         // MANQUANT : nom du circuit
-    setText('en-session-type', sessionLabel(s.type));
     setText('en-remaining', hms(s.timeLeftSeconds));
     setText('en-position', isNum(s.position) ? String(s.position) : '--');
     setText('en-lap', isNum(s.lap) ? String(s.lap) : '--');
@@ -166,6 +180,9 @@ window.Endurance = (function () {
     setText('en-band-last', lapTime(s.lastLapTimeSeconds));
     setText('en-band-best', lapTime(s.bestLapTimeSeconds));
     setText('en-band-fuel-laps', laps !== null ? String(Math.floor(laps)) : '--');
+    // Stand imposé ce tour : moins d'un tour de carburant. MANQUANT : tours d'énergie
+    // virtuelle (la condition de la maquette est min(carburant, VE) < 1 tour).
+    setClass(root, 'is-stand', laps !== null && laps < 1);
   }
 
   function renderBottom(d) {
@@ -1188,9 +1205,12 @@ window.Endurance = (function () {
     var tabs = root.querySelectorAll('.en-tab');
     for (var i = 0; i < tabs.length; i++) {
       (function (btn) {
-        btn.addEventListener('click', function () { setPage(btn.getAttribute('data-page')); });
+        btn.addEventListener('click', function () { goPage(btn.getAttribute('data-page')); });
       })(tabs[i]);
     }
+    bindSwipe($('en-center'));
+    bindSwipe(root.querySelector('.en-band'));
+    bindSwipe($('en-stand'));
     var back = $('en-back');
     if (back) back.addEventListener('click', function () {
       if (typeof exitAutomobileFullscreen === 'function') exitAutomobileFullscreen();
@@ -1216,7 +1236,7 @@ window.Endurance = (function () {
 
   return {
     init: init, onActivate: onActivate, onDeactivate: onDeactivate,
-    setPage: setPage, setFlag: setFlag, onServerMessage: onServerMessage,
+    setPage: setPage, goPage: goPage, setFlag: setFlag, onServerMessage: onServerMessage,
     setFanatecState: setFanatecState,   // point d'entrée de l'état Fanatec (aussi utilisable en console)
     render: render                  // aussi utilisable en console pour tester une trame
   };
