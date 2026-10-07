@@ -42,6 +42,7 @@ window.Endurance = (function () {
   function setText(id, txt) { var e = $(id); if (e && e.textContent !== txt) e.textContent = txt; }
   function setColor(id, color) { var e = $(id); if (e && e._enColor !== color) { e._enColor = color; e.style.color = color; } }
   function setWidth(id, pct) { var e = $(id), w = pct + '%'; if (e && e._enW !== w) { e._enW = w; e.style.width = w; } }
+  function setHeight(id, pct) { var e = $(id), h = pct + '%'; if (e && e._enH !== h) { e._enH = h; e.style.height = h; } }
   function setBg(id, color) { var e = $(id); if (e && e._enBg !== color) { e._enBg = color; e.style.background = color; } }
   function setClass(el, cls, on) { if (el) el.classList.toggle(cls, !!on); }
 
@@ -81,11 +82,16 @@ window.Endurance = (function () {
     noir:   { bg: '#000000', border: '#FFFFFF', fg: '#FFFFFF', label: 'NOIR' },
     damier: { bg: 'repeating-conic-gradient(#FFFFFF 0% 25%, #000000 0% 50%) 0 0 / 18px 18px', border: '#FFFFFF', fg: '#FFFFFF', label: 'ARRIVÉE', labelBg: '#000000' }
   };
-  var currentFlag = null;
+  var currentFlag = null, flagPulseUntil = 0;
   function setFlag(name) {
     var key = FLAGS[name] ? name : 'aucun';
     if (key === currentFlag) return;
     currentFlag = key;
+    // Drapeau jaune / bleu : contour du widget central coloré, qui pulse 10 s après le changement.
+    var ctr = en-center;
+    setClass(ctr, 'is-flag-yellow', key === 'jaune');
+    setClass(ctr, 'is-flag-blue', key === 'bleu');
+    flagPulseUntil = (key === 'jaune' || key === 'bleu') ? Date.now() + 10000 : 0;
     var f = FLAGS[key], box = $('en-flag');
     if (!box) return;
     box.style.setProperty('--en-flag-bg', f.bg);
@@ -140,10 +146,10 @@ window.Endurance = (function () {
 
   // ═══ RENDU ══════════════════════════════════════════════════════════════
 
-  /* Couleur du rapport : orange limiteur actif OU régime de passage atteint. */
+  /* Couleur du rapport : orange limiteur actif, bleu au régime de passage. */
   function gearColor(d) {
     if (d.pitLimiterOn) return C.orange;
-    if (isNum(d.rpm) && isNum(d.maxRpm) && d.maxRpm > 0 && d.rpm >= d.maxRpm * SHIFT_RPM_RATIO) return C.orange;
+    if (isNum(d.rpm) && isNum(d.maxRpm) && d.maxRpm > 0 && d.rpm >= d.maxRpm * SHIFT_RPM_RATIO) return C.blue;
     return C.white;
   }
   function gearText(d) {
@@ -241,24 +247,36 @@ window.Endurance = (function () {
   var COMPOUND = { H: C.red, M: C.orange, S: C.white, W: C.blue, I: C.green };
   function tireColor(v) { return v > 100 ? C.red : (v < 75 || v > 95 ? C.orange : C.green); }
   function brakeColor(v) { return v > 750 ? C.red : (v > 650 ? C.orange : C.green); }
+  function wearColor(w) { return w < 40 ? C.red : (w < 70 ? C.orange : C.white); }
+  var CMPNAME = { H: 'Hard', M: 'Medium', S: 'Soft', W: 'Wet', I: 'Inter' };
+  var tireAlert = false;
   function renderTires(d) {
-    var tires = d.tires || {}, brakes = d.brakes || {};
+    var tires = d.tires || {}, brakes = d.brakes || {}, letter0 = '';
+    tireAlert = false;
     for (var i = 0; i < TIRE_POS.length; i++) {
       var p = TIRE_POS[i], t = tires[p] || {}, b = brakes[p];
-      setText('en-tire-temp-' + p, isNum(t.innerTemp) ? t.innerTemp.toFixed(1) : '--');
-      setBg('en-tire-chip-' + p, isNum(t.innerTemp) ? tireColor(t.innerTemp) : '#232A44');
+      var hasT = isNum(t.innerTemp), alert = (hasT && t.innerTemp > 100) || (isNum(b) && b > 750);
+      if (alert) tireAlert = true;
+      setText('en-tire-temp-' + p, hasT ? String(Math.round(t.innerTemp)) : '--');
+      setBg('en-tire-chip-' + p, hasT ? tireColor(t.innerTemp) : '#232A44');
+      setClass($('en-tire-chip-' + p), 'is-alert', alert);
       setText('en-tire-psi-' + p, isNum(t.psi) ? t.psi.toFixed(1) : '--');
       setText('en-tire-brake-' + p, isNum(b) ? String(Math.round(b)) : '--');
-      setColor('en-tire-brake-' + p, isNum(b) ? brakeColor(b) : C.text2);
+      setColor('en-tire-brake-' + p, isNum(b) ? brakeColor(b) : C.white);
       setText('en-tire-wear-' + p, isNum(t.wear) ? String(Math.round(t.wear)) : '--');
-      setWidth('en-tire-wearbar-' + p, clampPct(t.wear));
-      var letter = t.compound ? String(t.compound).toUpperCase() : '', col = COMPOUND[letter] || C.text3;
-      var cmp = $('en-tire-cmp-' + p);
-      setText('en-tire-cmp-' + p, letter || '–');
-      if (cmp && cmp._enCmp !== col) { cmp._enCmp = col; cmp.style.color = col; cmp.style.borderColor = col; }
+      setColor('en-tire-wear-' + p, isNum(t.wear) ? wearColor(t.wear) : C.text2);
+      if (!letter0 && t.compound) letter0 = String(t.compound).charAt(0).toUpperCase();
+    }
+    // Pastille de gomme (en-tête du panneau) : « M · Medium », couleur de la gomme.
+    var cmp = $('en-tires-cmp');
+    if (cmp) {
+      cmp.hidden = !letter0;
+      if (letter0) {
+        setText('en-tires-cmp', letter0 + ' · ' + (CMPNAME[letter0] || letter0));
+        cmp.style.color = COMPOUND[letter0] || C.orange;
+      }
     }
   }
-
   /* Secteurs. Secteur bouclé ce tour : son temps, violet (record piste), vert
      (record de la session) ou orange (plus lent). Secteur en cours : « en
      cours », gris. Secteur pas encore atteint : « -- ». À la ligne d'arrivée,
@@ -274,8 +292,7 @@ window.Endurance = (function () {
     return { text: sectorTime(t), color: color };
   }
   function showSector(n, st) {
-    setText('en-sector-' + n + '-t', st.text);
-    setColor('en-sector-' + n, st.color);
+    setColor('en-sector-' + n, st.color);          // pastille S1 / S2 / S3 : couleur seule, sans temps
   }
   function renderSectors(d) {
     var s = d.session || {}, cur = s.currentSectorIndex, now = Date.now(), n;
@@ -302,18 +319,51 @@ window.Endurance = (function () {
     }
   }
 
+  /* « Prise de contrôle » du widget central : IGN OFF (rouge), ENG OFF (jaune),
+     PIT LIMITER (bleu). MANQUANT : l'état du contact (ignitionOn n'existe pas dans
+     la télémétrie) ; IGN OFF reste donc inactif tant que le champ n'existe pas. */
+  function takeoverOf(d) {
+    if (d.ignitionOn === false) return 'ign';
+    if (d.engineRunning === false) return 'eng';
+    if (d.pitLimiterOn) return 'pit';
+    return '';
+  }
+  var TAKE_WORD = { ign: 'IGN', eng: 'ENG' };
   function renderCenter(d) {
     var s = d.session || {}, dl = deltaParts(s.deltaToSessionBest);
+    var spd = isNum(d.speedKmh) ? String(Math.round(d.speedKmh)) : '--', gear = gearText(d);
     setText('en-delta', dl.text);
     setColor('en-delta-box', dl.color);
-    setText('en-gear', gearText(d));
+    setText('en-gear', gear);
     setColor('en-gear', gearColor(d));
     setText('en-rpm', isNum(d.rpm) ? Math.round(d.rpm).toLocaleString('fr-FR') : '--');
     setWidth('en-throttle', clampPct(d.throttle));
     setWidth('en-brake', clampPct(d.brake));
-    setText('en-speed', isNum(d.speedKmh) ? String(Math.round(d.speedKmh)) : '--');
+    setText('en-speed', spd);
     setText('en-air', isNum(s.airTemp) ? String(Math.round(s.airTemp)) : '--');
     setText('en-track', isNum(s.trackTemp) ? String(Math.round(s.trackTemp)) : '--');
+
+    var tk = takeoverOf(d), ctr = $('en-center');
+    if (ctr && ctr.getAttribute('data-take') !== tk) ctr.setAttribute('data-take', tk);
+    setClass(ctr, 'has-limiter', !!d.pitLimiterOn);
+    if (tk) {
+      setText('en-take-speed', spd); setText('en-take-gear', gear);
+      setText('en-take-speed2', spd); setText('en-take-gear2', gear);
+      setText('en-take-word', TAKE_WORD[tk] || 'ENG');
+    }
+  }
+
+  /* Une seule animation à la fois (pulsation < 1 Hz). Priorité :
+     prise de contrôle > stand > drapeau > alerte carburant > alerte pneu. */
+  var fuelAlert = false;
+  function renderPulse(d) {
+    var tk = takeoverOf(d), owner = '';
+    if (tk === 'ign' || tk === 'eng') owner = 'tk';
+    else if (root.classList.contains('is-stand')) owner = 'stand';
+    else if (Date.now() < flagPulseUntil) owner = 'flag';
+    else if (fuelAlert) owner = 'fuel';
+    else if (tireAlert) owner = 'tire';
+    if (root.getAttribute('data-pulse') !== owner) root.setAttribute('data-pulse', owner);
   }
 
   /* 1:12:40 — durée tenable avec le carburant à bord. */
@@ -321,44 +371,87 @@ window.Endurance = (function () {
     var s = Math.floor(sec);
     return Math.floor(s / 3600) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60);
   }
+  /* 6.3 → « 6 » ; sous un tour : « 0.6 ». */
+  function lapsText(v) { return v === null ? '--' : (v < 1 ? v.toFixed(1) : String(Math.floor(v))); }
+
+  // Temps au tour : un tour qui vient d'être bouclé est mis en évidence (contour blanc,
+  // violet si c'est le meilleur) pendant LAP_FLASH_MS (durée choisie ici, pas dans la maquette).
+  var LAP_FLASH_MS = 8000;
+  var lastSeen = null, lapFlashUntil = 0, lapFlashBest = false;
+
+  var fvView = 'fuel', lastData = {};
+  function setFvView(v) {
+    fvView = v;
+    var box = $('en-fv');
+    if (box) box.setAttribute('data-view', v);
+    renderLapsFuel(lastData);
+  }
+
   function renderLapsFuel(d) {
     var s = d.session || {}, f = d.fuel || {};
     setText('en-predicted', '--:--.---');                // MANQUANT : tour prédit
     setText('en-last-lap', lapTime(s.lastLapTimeSeconds));
     setText('en-best-lap', lapTime(s.bestLapTimeSeconds));
 
+    var last = s.lastLapTimeSeconds, best = s.bestLapTimeSeconds, now = Date.now();
+    if (isNum(last) && last > 0) {
+      if (lastSeen !== null && last !== lastSeen) { lapFlashUntil = now + LAP_FLASH_MS; lapFlashBest = isNum(best) && last <= best + 0.0005; }
+      lastSeen = last;
+    } else { lastSeen = null; lapFlashUntil = 0; }
+    var flash = now < lapFlashUntil, box = $('en-laps');
+    setClass(box, 'is-new', flash && !lapFlashBest);
+    setClass(box, 'is-best', flash && lapFlashBest);
+
     // Réservoir : fuel.percent, sinon litres / capacité.
     var pct = isNum(f.percent) ? f.percent
             : (isNum(f.liters) && isNum(f.maxCapacity) && f.maxCapacity > 0 ? f.liters / f.maxCapacity * 100 : null);
-    setText('en-fuel-l', isNum(f.liters) ? f.liters.toFixed(1) : '--');
-    setWidth('en-fuel-bar', clampPct(pct));
-    setBg('en-fuel-bar', levelColor(isNum(pct) ? pct : 100));
-
-    // Énergie virtuelle (LMU) : le plugin la range dans fuel.ersPercent.
-    var ve = f.ersPercent;
-    setText('en-energy', isNum(ve) ? String(Math.round(ve)) : '--');
-    setWidth('en-energy-bar', clampPct(ve));
-    setBg('en-energy-bar', levelColor(isNum(ve) ? ve : 100));
+    var ve = f.ersPercent;                                // énergie virtuelle (LMU)
+    var fuelCol = levelColor(isNum(pct) ? pct : 100), veCol = levelColor(isNum(ve) ? ve : 100);
+    fuelAlert = (isNum(pct) && fuelCol !== C.white) || (isNum(ve) && veCol !== C.white);
 
     var laps = fuelLaps(f), lapT = s.lastLapTimeSeconds, hasLap = isNum(lapT) && lapT > 0;
     var avg = (isNum(f.avgConsumptionPerLap) && f.avgConsumptionPerLap > 0) ? f.avgConsumptionPerLap : null;
-    var last = (isNum(f.lastLapConsumption) && f.lastLapConsumption > 0) ? f.lastLapConsumption : null;
-    setText('en-fuel-laps', laps !== null ? String(Math.floor(laps)) : '--');
-    // Tenable = autonomie en tours × dernier temps au tour (calculé ici).
-    setText('en-fuel-time', (laps !== null && hasLap) ? hmsShort(laps * lapT) : '--');
-    setText('en-fuel-last', last !== null ? last.toFixed(2) : '--');
-    setText('en-fuel-avg', avg !== null ? avg.toFixed(2) : '--');
+    var lastC = (isNum(f.lastLapConsumption) && f.lastLapConsumption > 0) ? f.lastLapConsumption : null;
+
+    // Onglets : mini-valeur de chaque ressource, toujours visible. MANQUANT : tours
+    // d'énergie virtuelle, donc pas de tag « LIMITANT » (jamais affiché à tort).
+    function tab(id, mini, col) {
+      var el = $('en-fv-tab-' + id), low = col !== C.white;
+      setText('en-fv-mini-' + id, mini);
+      setColor('en-fv-mini-' + id, low ? col : C.text2);
+      setClass(el, 'is-selected', fvView === id);
+      if (el) { el.setAttribute('aria-selected', fvView === id ? 'true' : 'false'); setClass(el, 'is-low', low); el.style.setProperty('--fv-c', col); }
+    }
+    tab('fuel', isNum(f.liters) ? f.liters.toFixed(1) + ' L' : '--', isNum(pct) ? fuelCol : C.white);
+    tab('ve', isNum(ve) ? Math.round(ve) + ' %' : '--', isNum(ve) ? veCol : C.white);
+
+    var isFuel = fvView === 'fuel', col = isFuel ? fuelCol : veCol, level = isFuel ? pct : ve;
+    setHeight('en-fv-gauge', clampPct(level));
+    setBg('en-fv-gauge', isNum(level) ? col : C.text2);
+    setText('en-fv-value', isFuel ? (isNum(f.liters) ? f.liters.toFixed(1) : '--') : (isNum(ve) ? String(Math.round(ve)) : '--'));
+    setColor('en-fv-value', isNum(level) ? col : C.text2);
+    setText('en-fv-unit', isFuel ? 'L' : '%');
+    setText('en-fv-laps', isFuel ? lapsText(laps) : '--');              // VE : MANQUANT (tours d'énergie estimés)
 
     // À ajouter : valeur du plugin (refuelLiters) ; sinon estimation = tours
     // restants dans le temps de session × conso moyenne − litres à bord.
-    var add = '--';
-    if (isNum(f.refuelLiters)) add = Math.max(0, f.refuelLiters).toFixed(1);
+    var add = null;
+    if (isNum(f.refuelLiters)) add = Math.max(0, f.refuelLiters);
     else if (avg !== null && hasLap && isNum(s.timeLeftSeconds) && s.timeLeftSeconds > 0 && isNum(f.liters)) {
-      add = Math.max(0, s.timeLeftSeconds / lapT * avg - f.liters).toFixed(1);
+      add = Math.max(0, s.timeLeftSeconds / lapT * avg - f.liters);
     }
-    setText('en-fuel-add', add);
+    var showAdd = isFuel && add !== null;                               // VE : MANQUANT
+    setText('en-fv-add', showAdd ? (add > 0 ? '+' : '') + add.toFixed(1) : '--');
+    setColor('en-fv-add', showAdd && add > 0 ? C.green : C.white);
+    setText('en-fv-add-u', isFuel ? 'L' : '%');
+    setText('en-fuel-time', isFuel && laps !== null && hasLap ? hmsShort(laps * lapT) : '--');
+    setText('en-fv-ratio', '--');                                       // MANQUANT : ratio VE / fuel optimal
+    setText('en-fv-last', isFuel && lastC !== null ? lastC.toFixed(2) : '--');   // VE : MANQUANT
+    setColor('en-fv-last', isFuel && lastC !== null && avg !== null ? (lastC > avg ? C.orange : C.green) : C.white);
+    setText('en-fv-avg', isFuel && avg !== null ? avg.toFixed(2) : '--');
+    var units = document.querySelectorAll('#en-fv .en-fv-cu');
+    for (var i = 0; i < units.length; i++) if (units[i].textContent !== (isFuel ? 'L' : '%')) units[i].textContent = isFuel ? 'L' : '%';
   }
-
   // ═══ PAGE MÉDIAS & SON ═══════════════════════════════════════════════════
   // Aucune nouvelle API : le lecteur lit l'état média déjà diffusé par le
   // serveur (message `media.state`, le même que Deezer et la notch) et envoie
@@ -1137,11 +1230,12 @@ window.Endurance = (function () {
   // Fonctions de rendu appelées à chaque trame de télémétrie.
   var RENDERERS = [renderTop, renderBand, renderBottom,
                    renderLeds, renderTires, renderSectors, renderCenter, renderLapsFuel,
-                   renderButtons, renderStandings];
+                   renderButtons, renderStandings, renderPulse];
   var warned = {};
   function render(d) {
     if (!initialized) return;
     d = d || {};
+    lastData = d;
     for (var i = 0; i < RENDERERS.length; i++) {
       try { RENDERERS[i](d); }
       catch (err) {                 // une zone en erreur ne doit pas figer les autres
@@ -1209,6 +1303,7 @@ window.Endurance = (function () {
       })(tabs[i]);
     }
     bindSwipe($('en-center'));
+    initFuelView();
     bindSwipe(root.querySelector('.en-band'));
     bindSwipe($('en-stand'));
     var back = $('en-back');
@@ -1228,6 +1323,17 @@ window.Endurance = (function () {
     render({});                     // état initial : tout à « -- »
     connect();
     setInterval(watchdog, 500);
+  }
+
+  /* Widget Fuel / VE : un tap sur le widget bascule, un tap sur un onglet choisit. */
+  function initFuelView() {
+    var box = $('en-fv');
+    if (!box) return;
+    box.addEventListener('click', function () { setFvView(fvView === 'fuel' ? 've' : 'fuel'); });
+    ['fuel', 've'].forEach(function (id) {
+      var tb = $('en-fv-tab-' + id);
+      if (tb) tb.addEventListener('click', function (e) { e.stopPropagation(); setFvView(id); });
+    });
   }
 
   /* Appelés par activateTab() (app.js). */

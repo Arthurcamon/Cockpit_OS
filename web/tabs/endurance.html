@@ -83,122 +83,147 @@
         <button type="button" class="en-led en-led--txt" id="en-led-drs" aria-label="DRS">DRS</button>
       </div>
 
+      <!-- Pneus & freins : 4 quadrants séparés par des filets, pastille de gomme en en-tête -->
       <div class="en-panel en-tires">
-        <span class="en-cap">PNEUS &amp; FREINS</span>
+        <div class="en-tires__head">
+          <span class="en-cap">PNEUS &amp; FREINS</span>
+          <span class="en-tires__cmp" id="en-tires-cmp" hidden></span>
+        </div>
         <div class="en-tires__grid">
-          <div class="en-tire">
-            <div class="en-tire__head">
-              <span class="en-tire__id"><span class="en-tire__pos">AVG</span><span class="en-tire__cmp" id="en-tire-cmp-fl">–</span></span>
-              <span class="en-tire__chip" id="en-tire-chip-fl" aria-hidden="true"></span>
-            </div>
-            <span class="en-tire__temp"><span id="en-tire-temp-fl">--</span><small>°C</small></span>
-            <div class="en-tire__row">
-              <span><b id="en-tire-psi-fl">--</b><small>psi</small></span>
-              <span><b id="en-tire-brake-fl">--</b><small>°C</small></span>
-            </div>
-            <div class="en-tire__wear">
-              <span class="en-bar en-bar--8"><span class="en-bar__fill en-bar__fill--wear" id="en-tire-wearbar-fl"></span></span>
-              <span><b id="en-tire-wear-fl">--</b><small>%</small></span>
-            </div>
+        <div class="en-tire">
+          <div class="en-tire__head">
+            <span class="en-tire__pos">AVG</span>
+            <span class="en-tire__chip" id="en-tire-chip-fl" aria-hidden="true"></span>
           </div>
-          <div class="en-tire">
-            <div class="en-tire__head">
-              <span class="en-tire__id"><span class="en-tire__pos">AVD</span><span class="en-tire__cmp" id="en-tire-cmp-fr">–</span></span>
-              <span class="en-tire__chip" id="en-tire-chip-fr" aria-hidden="true"></span>
-            </div>
-            <span class="en-tire__temp"><span id="en-tire-temp-fr">--</span><small>°C</small></span>
-            <div class="en-tire__row">
-              <span><b id="en-tire-psi-fr">--</b><small>psi</small></span>
-              <span><b id="en-tire-brake-fr">--</b><small>°C</small></span>
-            </div>
-            <div class="en-tire__wear">
-              <span class="en-bar en-bar--8"><span class="en-bar__fill en-bar__fill--wear" id="en-tire-wearbar-fr"></span></span>
-              <span><b id="en-tire-wear-fr">--</b><small>%</small></span>
-            </div>
+          <span class="en-tire__temp"><span id="en-tire-temp-fl">--</span><small>°C</small></span>
+          <div class="en-tire__wear">
+            <span class="en-tire__wl">USURE</span>
+            <span class="en-tire__wv"><b id="en-tire-wear-fl">--</b><small>%</small></span>
           </div>
-          <div class="en-tire">
-            <div class="en-tire__head">
-              <span class="en-tire__id"><span class="en-tire__pos">ARG</span><span class="en-tire__cmp" id="en-tire-cmp-rl">–</span></span>
-              <span class="en-tire__chip" id="en-tire-chip-rl" aria-hidden="true"></span>
-            </div>
-            <span class="en-tire__temp"><span id="en-tire-temp-rl">--</span><small>°C</small></span>
-            <div class="en-tire__row">
-              <span><b id="en-tire-psi-rl">--</b><small>psi</small></span>
-              <span><b id="en-tire-brake-rl">--</b><small>°C</small></span>
-            </div>
-            <div class="en-tire__wear">
-              <span class="en-bar en-bar--8"><span class="en-bar__fill en-bar__fill--wear" id="en-tire-wearbar-rl"></span></span>
-              <span><b id="en-tire-wear-rl">--</b><small>%</small></span>
-            </div>
+          <div class="en-tire__row">
+            <span><b id="en-tire-psi-fl">--</b><small>psi</small></span>
+            <span><b id="en-tire-brake-fl">--</b><small>°C</small></span>
           </div>
-          <div class="en-tire">
-            <div class="en-tire__head">
-              <span class="en-tire__id"><span class="en-tire__pos">ARD</span><span class="en-tire__cmp" id="en-tire-cmp-rr">–</span></span>
-              <span class="en-tire__chip" id="en-tire-chip-rr" aria-hidden="true"></span>
-            </div>
-            <span class="en-tire__temp"><span id="en-tire-temp-rr">--</span><small>°C</small></span>
-            <div class="en-tire__row">
-              <span><b id="en-tire-psi-rr">--</b><small>psi</small></span>
-              <span><b id="en-tire-brake-rr">--</b><small>°C</small></span>
-            </div>
-            <div class="en-tire__wear">
-              <span class="en-bar en-bar--8"><span class="en-bar__fill en-bar__fill--wear" id="en-tire-wearbar-rr"></span></span>
-              <span><b id="en-tire-wear-rr">--</b><small>%</small></span>
-            </div>
+        </div>
+        <div class="en-tire">
+          <div class="en-tire__head">
+            <span class="en-tire__pos">AVD</span>
+            <span class="en-tire__chip" id="en-tire-chip-fr" aria-hidden="true"></span>
           </div>
+          <span class="en-tire__temp"><span id="en-tire-temp-fr">--</span><small>°C</small></span>
+          <div class="en-tire__wear">
+            <span class="en-tire__wl">USURE</span>
+            <span class="en-tire__wv"><b id="en-tire-wear-fr">--</b><small>%</small></span>
+          </div>
+          <div class="en-tire__row">
+            <span><b id="en-tire-psi-fr">--</b><small>psi</small></span>
+            <span><b id="en-tire-brake-fr">--</b><small>°C</small></span>
+          </div>
+        </div>
+        <div class="en-tire">
+          <div class="en-tire__head">
+            <span class="en-tire__pos">ARG</span>
+            <span class="en-tire__chip" id="en-tire-chip-rl" aria-hidden="true"></span>
+          </div>
+          <span class="en-tire__temp"><span id="en-tire-temp-rl">--</span><small>°C</small></span>
+          <div class="en-tire__wear">
+            <span class="en-tire__wl">USURE</span>
+            <span class="en-tire__wv"><b id="en-tire-wear-rl">--</b><small>%</small></span>
+          </div>
+          <div class="en-tire__row">
+            <span><b id="en-tire-psi-rl">--</b><small>psi</small></span>
+            <span><b id="en-tire-brake-rl">--</b><small>°C</small></span>
+          </div>
+        </div>
+        <div class="en-tire">
+          <div class="en-tire__head">
+            <span class="en-tire__pos">ARD</span>
+            <span class="en-tire__chip" id="en-tire-chip-rr" aria-hidden="true"></span>
+          </div>
+          <span class="en-tire__temp"><span id="en-tire-temp-rr">--</span><small>°C</small></span>
+          <div class="en-tire__wear">
+            <span class="en-tire__wl">USURE</span>
+            <span class="en-tire__wv"><b id="en-tire-wear-rr">--</b><small>%</small></span>
+          </div>
+          <div class="en-tire__row">
+            <span><b id="en-tire-psi-rr">--</b><small>psi</small></span>
+            <span><b id="en-tire-brake-rr">--</b><small>°C</small></span>
+          </div>
+        </div>
         </div>
       </div>
     </div>
 
-    <!-- Bloc central -->
-    <div class="en-panel en-center" id="en-center">
-      <div class="en-delta" id="en-delta-box"><span id="en-delta" aria-label="Delta">--</span></div>
-      <div class="en-sectors">
-        <div class="en-sector" id="en-sector-1">S1 <span id="en-sector-1-t">--</span></div>
-        <div class="en-sector" id="en-sector-2">S2 <span id="en-sector-2-t">--</span></div>
-        <div class="en-sector" id="en-sector-3">S3 <span id="en-sector-3-t">--</span></div>
+    <!-- Widget central : normal, ou « prise de contrôle » (PIT LIMITER / IGN OFF / ENG OFF) -->
+    <div class="en-center" id="en-center" data-take="">
+      <div class="en-ctr-normal">
+        <div class="en-delta" id="en-delta-box"><span id="en-delta" aria-label="Delta">--</span></div>
+        <div class="en-sectors">
+          <div class="en-sector" id="en-sector-1">S1</div>
+          <div class="en-sector" id="en-sector-2">S2</div>
+          <div class="en-sector" id="en-sector-3">S3</div>
+        </div>
+        <div class="en-gearbox">
+          <span class="en-gear" id="en-gear" aria-label="Rapport engagé">–</span>
+          <span class="en-rpm" id="en-rpm" aria-label="Régime moteur">--</span>
+        </div>
+        <div class="en-pedals" aria-hidden="true">
+          <span class="en-pedal"><span class="en-pedal__fill en-pedal__fill--thr" id="en-throttle"></span></span>
+          <span class="en-pedal"><span class="en-pedal__fill en-pedal__fill--brk" id="en-brake"></span></span>
+        </div>
+        <span class="en-speed" id="en-speed" aria-label="Vitesse en km/h">--</span>
+        <div class="en-temps" id="en-temps">
+          <span class="en-temp"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#A7B3CC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"></path><path d="M12 9v7"></path></svg><span class="en-temp__l">AIR</span><span class="en-temp__v"><span id="en-air">--</span>°C</span></span>
+          <span class="en-temp"><span class="en-temp__v"><span id="en-track">--</span>°C</span><span class="en-temp__l">PISTE</span><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#A7B3CC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"></path><path d="M12 9v7"></path></svg></span>
+        </div>
+        <div class="en-stand-pill" id="en-stand-pill" role="alert">STAND CE TOUR</div>
       </div>
-      <div class="en-gearbox">
-        <span class="en-gear" id="en-gear" aria-label="Rapport engagé">–</span>
-        <span class="en-rpm" id="en-rpm" aria-label="Régime moteur">--</span>
-      </div>
-      <div class="en-pedals" aria-hidden="true">
-        <span class="en-pedal"><span class="en-pedal__fill en-pedal__fill--thr" id="en-throttle"></span></span>
-        <span class="en-pedal"><span class="en-pedal__fill en-pedal__fill--brk" id="en-brake"></span></span>
-      </div>
-      <span class="en-speed" id="en-speed" aria-label="Vitesse en km/h">--</span>
-      <div class="en-temps">
-        <span class="en-temp"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#A7B3CC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"></path><path d="M12 9v7"></path></svg><span class="en-temp__l">AIR</span><span class="en-temp__v"><span id="en-air">--</span>°C</span></span>
-        <span class="en-temp"><span class="en-temp__v"><span id="en-track">--</span>°C</span><span class="en-temp__l">PISTE</span><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#A7B3CC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"></path><path d="M12 9v7"></path></svg></span>
+      <div class="en-ctr-take">
+        <div class="en-take en-take--pit">
+          <span class="en-take__title">PIT LIMITER</span>
+          <span class="en-take__speed" id="en-take-speed" aria-label="Vitesse">--</span>
+          <span class="en-take__unit">KM/H</span>
+          <span class="en-take__gear" id="en-take-gear" aria-label="Rapport engagé">–</span>
+        </div>
+        <div class="en-take en-take--off">
+          <div class="en-take__word"><span id="en-take-word">ENG</span><span>OFF</span></div>
+          <span class="en-take__row">
+            <span class="en-take__sp"><span id="en-take-speed2" aria-label="Vitesse">--</span><small>KM/H</small></span>
+            <span id="en-take-gear2" aria-label="Rapport engagé">–</span>
+          </span>
+        </div>
+        <span class="en-take__tag" id="en-take-tag">PIT LIMITER</span>
       </div>
     </div>
 
-    <!-- Colonne droite : temps au tour + carburant (la batterie est dans le bas d'écran commun) -->
+    <!-- Colonne droite : temps au tour + widget carburant / énergie virtuelle (la batterie est dans le bas d'écran commun) -->
     <div class="en-col">
-      <div class="en-panel en-laps">
-        <span class="en-cap">TEMPS AU TOUR</span>
-        <div class="en-laps__row"><span class="en-laps__l">Prédit</span><span class="en-laps__v en-laps__v--pred" id="en-predicted">--:--.---</span></div>
-        <div class="en-laps__row"><span class="en-laps__l">Dernier</span><span class="en-laps__v en-laps__v--last" id="en-last-lap">--:--.---</span></div>
-        <div class="en-laps__row"><span class="en-laps__l">Meilleur</span><span class="en-laps__v en-laps__v--best" id="en-best-lap">--:--.---</span></div>
+      <div class="en-panel en-laps" id="en-laps">
+        <div class="en-laps__cell"><span class="en-laps__l">Prédit</span><span class="en-laps__v en-laps__v--pred" id="en-predicted">--:--.---</span></div>
+        <div class="en-laps__cell en-laps__cell--last" id="en-laps-last"><span class="en-laps__l">Dernier</span><span class="en-laps__v en-laps__v--last" id="en-last-lap">--:--.---</span></div>
+        <div class="en-laps__cell"><span class="en-laps__l">Meilleur</span><span class="en-laps__v en-laps__v--best" id="en-best-lap">--:--.---</span></div>
       </div>
 
-      <div class="en-panel en-fuel">
-        <span class="en-cap">CARBURANT</span>
-        <div class="en-fuel__block">
-          <div class="en-fuel__head"><span class="en-fuel__big"><span id="en-fuel-l">--</span><span class="en-fuel__u"> L</span></span><span class="en-fuel__l">Réservoir</span></div>
-          <span class="en-bar en-bar--20"><span class="en-bar__fill" id="en-fuel-bar"></span></span>
+      <!-- Fuel / VE : un seul affichage à la fois ; toucher le widget pour changer -->
+      <div class="en-panel en-fv" id="en-fv" role="button" tabindex="0" aria-label="Changer d'affichage carburant / énergie virtuelle" data-view="fuel">
+        <div class="en-fv__tabs" role="tablist" aria-label="Ressource affichée">
+          <div class="en-fv__tab is-selected" id="en-fv-tab-fuel" role="tab" aria-selected="true"><span class="en-fv__trow"><span class="en-fv__tl">FUEL</span><span class="en-fv__tm" id="en-fv-mini-fuel">--</span></span><span class="en-fv__tag" id="en-fv-tag-fuel">LIMITANT</span></div>
+          <div class="en-fv__tab" id="en-fv-tab-ve" role="tab" aria-selected="false"><span class="en-fv__trow"><span class="en-fv__tl">VE</span><span class="en-fv__tm" id="en-fv-mini-ve">--</span></span><span class="en-fv__tag" id="en-fv-tag-ve">LIMITANT</span></div>
         </div>
-        <div class="en-fuel__block">
-          <div class="en-fuel__head"><span class="en-fuel__big"><span id="en-energy">--</span><span class="en-fuel__u"> %</span></span><span class="en-fuel__l">Énergie virtuelle</span></div>
-          <span class="en-bar en-bar--20"><span class="en-bar__fill" id="en-energy-bar"></span></span>
+        <div class="en-fv__body">
+          <span class="en-fv__gauge" aria-hidden="true"><span class="en-fv__gfill" id="en-fv-gauge"></span></span>
+          <div class="en-fv__main">
+            <span class="en-fv__big"><span class="en-fv__bv" id="en-fv-value">--</span><span class="en-fv__bu" id="en-fv-unit">L</span></span>
+            <span class="en-fv__laps"><b id="en-fv-laps">--</b><span>tours estimés</span></span>
+            <div class="en-fv__grid">
+              <div class="en-fv__box"><span class="en-fv__bl">À ajouter</span><span class="en-fv__bn"><b id="en-fv-add">--</b><small id="en-fv-add-u">L</small></span></div>
+              <div class="en-fv__box" id="en-fv-box-time"><span class="en-fv__bl">Tenable</span><span class="en-fv__bn"><b id="en-fuel-time">--</b></span></div>
+              <div class="en-fv__box" id="en-fv-box-ratio"><span class="en-fv__bl">Ratio VE / Fuel</span><span class="en-fv__bn"><b id="en-fv-ratio">--</b></span></div>
+              <div class="en-fv__box"><span class="en-fv__bl">Dernier tour</span><span class="en-fv__bn"><b id="en-fv-last">--</b><small class="en-fv-cu">L</small></span></div>
+              <div class="en-fv__box"><span class="en-fv__bl">Moy. 5 tours</span><span class="en-fv__bn"><b id="en-fv-avg">--</b><small class="en-fv-cu">L</small></span></div>
+            </div>
+          </div>
         </div>
-        <div class="en-fuel__stats">
-          <div><span>Autonomie</span><b><span id="en-fuel-laps">--</span> tours</b></div>
-          <div><span>Tenable</span><b id="en-fuel-time">--</b></div>
-          <div><span>Dernier tour</span><b><span id="en-fuel-last">--</span> L</b></div>
-          <div><span>Moy. 5 tours</span><b><span id="en-fuel-avg">--</span> L</b></div>
-        </div>
-        <div class="en-fuel__add"><span>À ajouter pour finir</span><b><span id="en-fuel-add">--</span> L</b></div>
       </div>
     </div>
   </div>
@@ -487,7 +512,6 @@
   <!-- ═══ BAS D'ÉCRAN COMMUN (toutes les pages sauf Fanatec) ═══ -->
   <div class="en-bottom en-data">
     <div class="en-panel en-settings">
-      <span class="en-cap">RÉGLAGES</span>
       <div class="en-settings__grid">
         <div class="en-set en-set--tc"><span class="en-set__l">TC</span><span class="en-set__v" id="en-set-tc">--</span></div>
         <div class="en-set en-set--tc"><span class="en-set__l">TC CUT</span><span class="en-set__v" id="en-set-tcCut">--</span></div>
@@ -500,13 +524,10 @@
       </div>
     </div>
     <div class="en-panel en-hyb" id="en-hyb">
-      <div class="en-hyb__head">
-        <span class="en-cap">BATTERIE HYBRIDE</span>
-        <span class="en-hyb__alert" id="en-hyb-alert"></span>
-      </div>
       <div class="en-hyb__row">
-        <span class="en-hyb__pct"><span id="en-hyb-pct">--</span><span>%</span></span>
+        <span class="en-hyb__pct"><span id="en-hyb-pct">--</span><small>%</small></span>
         <span class="en-bar"><span class="en-bar__fill" id="en-hyb-bar"></span></span>
+        <span class="en-hyb__alert" id="en-hyb-alert"></span>
       </div>
       <div class="en-hyb__flows">
         <span class="en-hyb__flow"><span class="en-hyb__flow-l">Régén.</span><span class="en-hyb__flow-v en-c-regen"><span id="en-hyb-regen">--</span><small> kW</small></span></span>

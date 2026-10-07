@@ -229,12 +229,20 @@ body.endurance-active #automobile-exit-btn { display: none; }
   font-weight: 700;
   letter-spacing: 0.06em;
   touch-action: pan-y;
-  animation: en-pulse 2.5s ease-in-out infinite;
 }
 .en-root:not([data-page="course"]).is-stand .en-band  { display: none; }
 .en-root:not([data-page="course"]).is-stand .en-stand { display: flex; }
 /* Pulsation douce (< 1 Hz), opacité 0,45 → 1 : une seule animation à la fois. */
 @keyframes en-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+/* Une seule animation à la fois : endurance.js pose data-pulse sur .en-root. */
+.en-root[data-pulse="tk"] .en-ctr-take,
+.en-root[data-pulse="stand"] .en-stand,
+.en-root[data-pulse="stand"] .en-stand-pill,
+.en-root[data-pulse="fuel"] .en-fv__tab.is-low,
+.en-root[data-pulse="tire"] .en-tire__chip.is-alert { animation: en-pulse 2.5s ease-in-out infinite; }
+.en-root[data-pulse="flag"] .en-center { animation: en-pulse-border 2.5s ease-in-out infinite; }
+@keyframes en-pulse-border { 0%, 100% { border-color: var(--en-ctr-border); } 50% { border-color: var(--en-line); } }
 
 /* Changement de page : fondu de 150 ms (classe posée par goPage(), endurance.js). */
 .en-page, .en-band, .en-bottom { transition: opacity var(--fade-page) ease; }
@@ -277,7 +285,7 @@ body.endurance-active #automobile-exit-btn { display: none; }
    commun, plus haut dans ce fichier. */
 .en-root[data-page="course"] .en-page--course {
   display: grid;
-  grid-template-columns: 558px minmax(0, 1fr) 600px;
+  grid-template-columns: 650px minmax(0, 1fr) 690px;
   gap: 18px;
 }
 .en-col { display: flex; flex-direction: column; gap: 18px; min-height: 0; min-width: 0; }
@@ -288,15 +296,15 @@ body.endurance-active #automobile-exit-btn { display: none; }
   --en-led-c: var(--en-text-3);
   position: relative;
   padding: 0;
-  border: 2px solid var(--en-line);
-  border-radius: 21px;
+  border: var(--border-w) solid var(--en-line);
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--en-text-3);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.en-led--txt { font-size: 30px; font-weight: 700; letter-spacing: 0.04em; }
+.en-led--txt { font-size: var(--fs-value-m); font-weight: 700; letter-spacing: 0.04em; }
 .en-led.is-on { border-color: var(--en-led-c); color: var(--en-led-c); }
 .en-led--lights { --en-led-c: var(--en-blue); }
 .en-led--wipers { --en-led-c: var(--en-cyan); }
@@ -314,124 +322,217 @@ body.endurance-active #automobile-exit-btn { display: none; }
   padding: 0 6px;
   border-radius: 9px;
   background: var(--en-cyan);
-  color: #12172A;
-  font-size: 19px;
+  color: var(--c-on-accent);
+  font-size: var(--fs-label);
   font-weight: 700;
   align-items: center;
   justify-content: center;
 }
 .en-led.is-on .en-led__badge:not(:empty) { display: flex; }
 
-/* ── Pneus & freins : 4 cartes ───────────────────────────────────────────── */
+/* ── Pneus & freins : 4 quadrants (filets en croix), pastille de gomme en en-tête ──
+   Hiérarchie : température (100) > usure % (42) > frein + pression (24) > gomme. */
 .en-tires { flex: 1; min-height: 0; padding: 18px 21px 21px; display: flex; flex-direction: column; gap: 14px; }
-.en-tires__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.en-tire { border: 1.5px solid var(--en-line); border-radius: 21px; padding: 16px 18px; display: flex; flex-direction: column; justify-content: space-between; }
-.en-tire small { font-weight: 500; color: var(--en-text-2); }
-.en-tire__head { display: flex; align-items: center; justify-content: space-between; }
-.en-tire__id { display: flex; align-items: center; gap: 10px; }
-.en-tire__pos { font-size: 20px; font-weight: 500; color: var(--en-text-2); }
-.en-tire__cmp {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: 2px solid var(--en-text-3);
-  color: var(--en-text-3);
+.en-tires__head { height: 34px; flex-shrink: 0; padding: 0 4px; display: flex; align-items: center; justify-content: space-between; }
+.en-tires__cmp {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  border: var(--border-w) solid currentColor;
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 18px;
+  font-size: var(--fs-label);
   font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
-.en-tire__chip { width: 22px; height: 46px; border-radius: 8px; background: var(--en-line); display: block; }
-.en-tire__temp { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; font-size: 62px; font-weight: 700; line-height: 1; }
-.en-tire__temp small { font-size: 22px; }
+.en-tires__cmp[hidden] { display: none; }
+.en-tires__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.en-tire { min-width: 0; min-height: 0; padding: 12px 20px 14px; display: flex; flex-direction: column; justify-content: space-between; }
+.en-tire:nth-child(even) { border-left: var(--border-sep); }
+.en-tire:nth-child(n+3) { border-top: var(--border-sep); }
+.en-tire small { font-weight: 500; color: var(--en-text-2); }
+.en-tire__head { display: flex; align-items: center; justify-content: space-between; }
+.en-tire__pos { font-size: var(--fs-body); font-weight: 600; letter-spacing: 0.06em; color: var(--en-text-2); }
+.en-tire__chip { width: 24px; height: 52px; border-radius: 9px; background: var(--en-line); display: block; }
+.en-tire__temp { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; margin-top: -6px; font-size: var(--fs-hero-tire); font-weight: 700; line-height: 1; }
+.en-tire__temp small { font-size: var(--fs-body); }
+.en-tire__wear { display: flex; align-items: baseline; justify-content: space-between; white-space: nowrap; }
+.en-tire__wl { font-size: var(--fs-label); font-weight: 500; letter-spacing: var(--ls-caps); color: var(--en-text-2); }
+.en-tire__wv { display: flex; align-items: baseline; gap: 4px; }
+.en-tire__wv b { font-size: var(--fs-value-l); font-weight: 700; line-height: 1; }
+.en-tire__wv small { font-size: var(--fs-body); }
 .en-tire__row { display: flex; align-items: baseline; justify-content: space-between; white-space: nowrap; }
-.en-tire__row > span, .en-tire__wear > span:last-child { display: flex; align-items: baseline; gap: 4px; }
-.en-tire__row b { font-size: 28px; font-weight: 600; }
-.en-tire__row small { font-size: 17px; }
-.en-tire__wear { display: flex; align-items: center; gap: 12px; }
-.en-tire__wear b { font-size: 22px; font-weight: 600; }
-.en-tire__wear small { font-size: 15px; }
+.en-tire__row > span { display: flex; align-items: baseline; gap: 4px; }
+.en-tire__row b { font-size: var(--fs-body); font-weight: 600; }
+.en-tire__row small { font-size: var(--fs-label); }
 .en-bar.en-bar--8  { height: 8px;  border-radius: 4px; }
 .en-bar.en-bar--20 { flex: none; height: 20px; border-radius: 10px; }
 .en-bar__fill.en-bar__fill--wear { background: var(--en-text-2); }
 
-/* ── Bloc central ────────────────────────────────────────────────────────── */
-.en-center { min-height: 0; min-width: 0; padding: 21px; display: flex; flex-direction: column; gap: 14px; touch-action: pan-y; }
+/* ── Widget central ───────────────────────────────────────────────────────
+   Contour d'origine 1,5 px #232A44 (3 px coloré sous drapeau jaune / bleu).
+   Trois états de « prise de contrôle » (data-take = pit | ign | eng) : fond et
+   contour pleins, seulement vitesse + rapport, texte #12172A. */
+.en-center {
+  --en-ctr-bg: var(--en-panel);
+  --en-ctr-border: var(--en-line);
+  --en-ctr-bw: 1.5px;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  padding: 21px;
+  display: flex;
+  flex-direction: column;
+  background: var(--en-ctr-bg);
+  border: var(--en-ctr-bw) solid var(--en-ctr-border);
+  border-radius: var(--radius-panel);
+  touch-action: pan-y;
+}
+.en-ctr-normal { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.en-ctr-take { display: none; flex: 1; min-height: 0; flex-direction: column; align-items: center; justify-content: center; color: var(--c-on-accent); white-space: nowrap; }
+.en-center.is-flag-yellow { --en-ctr-border: var(--c-yellow); --en-ctr-bw: 3px; }
+.en-center.is-flag-blue   { --en-ctr-border: var(--c-blue);   --en-ctr-bw: 3px; }
+.en-center[data-take="pit"] { --en-ctr-bg: var(--c-blue);   --en-ctr-border: var(--c-blue);   }
+.en-center[data-take="ign"] { --en-ctr-bg: var(--c-red);    --en-ctr-border: var(--c-red);    }
+.en-center[data-take="eng"] { --en-ctr-bg: var(--c-yellow); --en-ctr-border: var(--c-yellow); }
+.en-center[data-take]:not([data-take=""]) .en-ctr-normal { display: none; }
+.en-center[data-take]:not([data-take=""]) .en-ctr-take   { display: flex; }
+.en-take { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.en-center[data-take="pit"] .en-take--pit { display: flex; }
+.en-center[data-take="ign"] .en-take--off, .en-center[data-take="eng"] .en-take--off { display: flex; }
+.en-take__title { font-size: var(--fs-value-xl); font-weight: 700; letter-spacing: 0.08em; line-height: 1; }
+.en-take__speed { font-size: var(--fs-hero-gear); font-weight: 700; line-height: 1; }
+.en-take__unit { font-size: var(--fs-body); font-weight: 600; letter-spacing: var(--ls-caps); margin-top: -14px; }
+.en-take__gear { font-size: 200px; font-weight: 700; line-height: 1; margin-top: 18px; }
+.en-take__word { display: flex; flex-direction: column; align-items: center; font-size: 210px; font-weight: 700; line-height: 0.92; }
+.en-take__row { display: flex; align-items: baseline; gap: 32px; margin-top: 34px; font-size: var(--fs-hero-speed); font-weight: 700; line-height: 1; }
+.en-take__sp { display: flex; align-items: baseline; gap: 8px; }
+.en-take__sp small { font-size: var(--fs-body); font-weight: 600; letter-spacing: var(--ls-caps); color: inherit; }
+.en-take__tag {
+  display: none;
+  position: absolute;
+  left: 18px;
+  top: 18px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 18px;
+  border: var(--border-w) solid var(--c-on-accent);
+  color: var(--c-on-accent);
+  align-items: center;
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.en-center[data-take="ign"].has-limiter .en-take__tag, .en-center[data-take="eng"].has-limiter .en-take__tag { display: flex; }
+
 .en-delta {
   height: 96px;
   flex-shrink: 0;
-  border-radius: 18px;
-  border: 2px solid currentColor;
+  border-radius: var(--radius-control);
+  border: var(--border-w) solid currentColor;
   color: var(--en-text-2);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 72px;
+  font-size: var(--fs-hero-delta);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 .en-sectors { height: 36px; flex-shrink: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
 .en-sector {
   border-radius: 9px;
-  border: 2px solid currentColor;
+  border: var(--border-w) solid currentColor;
   color: var(--en-text-3);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  font-size: 20px;
+  font-size: var(--fs-label);
   font-weight: 700;
-  white-space: nowrap;
 }
 .en-gearbox { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.en-gear { font-size: 290px; font-weight: 700; line-height: 0.95; }
-.en-rpm { font-size: 38px; font-weight: 600; line-height: 1.2; color: var(--en-text-2); }
+.en-gear { font-size: var(--fs-hero-gear); font-weight: 700; line-height: 0.95; }
+.en-rpm { font-size: var(--fs-value-l); font-weight: 600; line-height: 1.2; color: var(--en-text-2); }
 .en-pedals { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
 .en-pedal { height: 12px; border-radius: 6px; background: var(--en-line); position: relative; overflow: hidden; display: block; }
 .en-pedal__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 6px; display: block; }
 .en-pedal__fill--thr { background: var(--en-green); }
 .en-pedal__fill--brk { background: var(--en-red); }
-.en-speed { height: 118px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 96px; font-weight: 700; line-height: 1; }
+.en-speed { height: 118px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: var(--fs-hero-speed); font-weight: 700; line-height: 1; }
 .en-temps { height: 46px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }
 .en-temp { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-.en-temp__l { font-size: 17px; font-weight: 600; letter-spacing: 0.1em; color: var(--en-text-2); }
-.en-temp__v { font-size: 34px; font-weight: 700; }
-
-/* ── Temps au tour ───────────────────────────────────────────────────────── */
-.en-laps { flex: 1.05; min-height: 0; padding: 21px 27px; display: flex; flex-direction: column; justify-content: space-between; }
-.en-laps__row { display: flex; align-items: baseline; justify-content: space-between; }
-.en-laps__l { font-size: 21px; font-weight: 500; color: var(--en-text-2); }
-.en-laps__v { line-height: 1; font-weight: 700; }
-.en-laps__v--pred { font-size: 50px; font-weight: 600; color: var(--en-text-2); }
-.en-laps__v--last { font-size: 58px; }
-.en-laps__v--best { font-size: 50px; color: var(--en-violet); }
-
-/* ── Carburant ───────────────────────────────────────────────────────────── */
-.en-fuel { flex: 1.7; min-height: 0; padding: 21px 27px; display: flex; flex-direction: column; justify-content: space-between; }
-.en-fuel__block { display: flex; flex-direction: column; gap: 12px; }
-.en-fuel__head { display: flex; align-items: baseline; justify-content: space-between; }
-.en-fuel__big { font-size: 52px; font-weight: 700; line-height: 1; }
-.en-fuel__u { font-size: 24px; font-weight: 500; color: var(--en-text-2); }
-.en-fuel__l { font-size: 21px; font-weight: 500; color: var(--en-text-2); }
-.en-fuel__stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 30px; font-size: 21px; }
-.en-fuel__stats > div { display: flex; justify-content: space-between; align-items: baseline; white-space: nowrap; }
-.en-fuel__stats span { color: var(--en-text-2); }
-.en-fuel__stats b, .en-fuel__stats b span { font-size: 26px; font-weight: 700; color: var(--en-text); }
-.en-fuel__add {
-  height: 62px;
+.en-temp__l { font-size: var(--fs-caption); font-weight: 600; letter-spacing: var(--ls-caps); color: var(--en-text-2); }
+.en-temp__v { font-size: var(--fs-value-m); font-weight: 700; }
+/* Pastille « STAND CE TOUR » : remplace le pied AIR / PISTE (carburant ou VE < 1 tour). */
+.en-stand-pill {
+  display: none;
+  height: 74px;
   flex-shrink: 0;
-  border-radius: 15px;
-  border: 2px solid var(--en-orange);
-  color: var(--en-orange);
-  display: flex;
+  border-radius: var(--radius-control);
+  background: var(--en-orange);
+  color: var(--c-on-accent);
   align-items: center;
-  justify-content: space-between;
-  padding: 0 18px;
-  font-size: 21px;
-  font-weight: 600;
+  justify-content: center;
+  font-size: var(--fs-value-l);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
 }
-.en-fuel__add b { font-size: 28px; font-weight: 700; }
+.en-root.is-stand .en-stand-pill { display: flex; }
+.en-root.is-stand .en-temps { display: none; }
+
+/* ── Temps au tour : bande compacte de 150 px, sans titre ─────────────────── */
+.en-laps {
+  height: 150px;
+  flex-shrink: 0;
+  padding: 0 27px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+}
+.en-laps.is-best { border-color: var(--en-violet); }
+.en-laps__cell { display: flex; flex-direction: column; gap: 4px; }
+.en-laps__cell--last { border: var(--border-w) solid transparent; border-radius: 16px; padding: 10px; }
+.en-laps.is-new .en-laps__cell--last { border-color: var(--en-text); }
+.en-laps.is-best .en-laps__cell--last { border-color: var(--en-violet); }
+.en-laps__l { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
+.en-laps__v { font-size: var(--fs-value-l); line-height: 1; font-weight: 700; }
+.en-laps__v--pred { font-weight: 600; color: var(--en-text-2); }
+.en-laps.is-best .en-laps__v--pred { color: var(--en-violet); }
+.en-laps__v--best { color: var(--en-violet); }
+.en-laps.is-best .en-laps__v--last { color: var(--en-violet); }
+
+/* ── Widget Fuel / VE : un seul affichage à la fois (tap = bascule) ─────────── */
+.en-fv { flex: 1; min-height: 0; padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 14px; cursor: pointer; }
+.en-fv__tabs { height: 76px; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.en-fv__tab { border: 1.5px solid var(--en-line); border-radius: var(--radius-control); padding: 0 16px; display: flex; flex-direction: column; justify-content: center; gap: 2px; white-space: nowrap; min-width: 0; }
+.en-fv__tab.is-selected { border: var(--border-w) solid var(--en-text); }
+.en-fv__trow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: var(--fs-body); font-weight: 700; }
+.en-fv__tl { letter-spacing: 0.04em; color: var(--en-text-2); }
+.en-fv__tab.is-selected .en-fv__tl { color: var(--en-text); }
+.en-fv__tm { color: var(--en-text-2); }
+.en-fv__tag { height: 16px; font-size: var(--fs-caption); font-weight: 700; letter-spacing: var(--ls-caps); color: var(--en-text-2); visibility: hidden; }
+.en-fv__tab.is-limiting .en-fv__tag { visibility: visible; }
+.en-fv__tab.is-low .en-fv__tag { color: var(--fv-c); }
+.en-fv__body { flex: 1; min-height: 0; display: flex; gap: 18px; padding: 0 6px; }
+.en-fv__gauge { width: 64px; flex-shrink: 0; border-radius: 32px; background: var(--en-line); position: relative; overflow: hidden; display: block; }
+.en-fv__gfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; border-radius: 32px; background: var(--en-text); display: block; }
+.en-fv__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.en-fv__big { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.en-fv__bv { font-size: var(--fs-hero-fuel); font-weight: 700; line-height: 1; }
+.en-fv__bu { font-size: var(--fs-value-l); font-weight: 500; color: var(--en-text-2); }
+.en-fv__laps { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.en-fv__laps b { font-size: var(--fs-value-xl); font-weight: 700; line-height: 1; }
+.en-fv__laps span { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
+.en-fv__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.en-fv__box { border: 1.5px solid var(--en-line); border-radius: var(--radius-control); padding: 10px 16px; display: flex; flex-direction: column; justify-content: center; gap: 2px; white-space: nowrap; min-width: 0; }
+.en-fv__bl { font-size: var(--fs-label); font-weight: 500; color: var(--en-text-2); }
+.en-fv__bn { display: flex; align-items: baseline; gap: 5px; }
+.en-fv__bn b { font-size: var(--fs-value-l); font-weight: 700; line-height: 1.05; }
+.en-fv__bn small { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
+.en-fv[data-view="fuel"] #en-fv-box-ratio, .en-fv[data-view="ve"] #en-fv-box-time { display: none; }
 
 /* ═══ PAGE MÉDIAS & SON ═════════════════════════════════════════════════════
    Lecteur à gauche, mixeur de course (860 px) à droite. */
@@ -737,49 +838,48 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-fz-base__motor-v small { font-size: 22px; font-weight: 500; color: var(--en-text-2); }
 .en-fz-rows.is-nobase .en-fz-base__motor-v b { color: var(--en-text-3); }
 
-/* ═══ BAS D'ÉCRAN COMMUN : Réglages + Batterie hybride ══════════════════════ */
+/* ═══ BAS D'ÉCRAN COMMUN : Réglages + Batterie hybride ══════════════════════
+   Même rendu sur Course et sur les pages secondaires (sans titres). */
 .en-bottom {
   height: 186px;
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 600px;
+  grid-template-columns: minmax(0, 1fr) 690px;
   gap: 18px;
 }
 
-.en-settings { min-height: 0; padding: 16px 12px 14px; display: flex; flex-direction: column; gap: 8px; }
-.en-settings > .en-cap { padding-left: 15px; }
+.en-settings { min-height: 0; padding: 0 12px; display: flex; flex-direction: column; }
 .en-settings__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
 .en-set {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 10px;
   border-left: 1.5px solid var(--en-line);
 }
 .en-set:first-child { border-left: 0; }
-.en-set__l { font-size: 20px; font-weight: 500; letter-spacing: 0.06em; color: var(--en-text-2); white-space: nowrap; }
-.en-set__v { font-size: 46px; font-weight: 700; line-height: 1; }
+.en-set__l { font-size: var(--fs-body); font-weight: 500; letter-spacing: 0.02em; color: var(--en-text-2); white-space: nowrap; }
+.en-set__v { font-size: 48px; font-weight: 700; line-height: 1; }
 .en-set--tc  .en-set__v { color: var(--en-blue); }
 .en-set--arb .en-set__v { color: var(--en-orange); }
 .en-set--abs .en-set__v { color: var(--en-green); }
 .en-set--bb  .en-set__v { color: var(--en-red); }
 
-.en-hyb { min-height: 0; padding: 18px 27px; display: flex; flex-direction: column; justify-content: space-between; }
+.en-hyb { min-height: 0; padding: 0 27px; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
 .en-hyb.is-critical { background: rgba(255, 122, 107, 0.10); border-color: rgba(255, 122, 107, 0.55); }
-.en-hyb__head { display: flex; align-items: center; justify-content: space-between; }
-.en-hyb__alert { font-size: 20px; font-weight: 700; color: var(--en-orange); }
+.en-hyb__alert { font-size: var(--fs-body); font-weight: 700; letter-spacing: 0.06em; color: var(--en-orange); }
 .en-hyb.is-critical .en-hyb__alert { color: var(--en-red); }
 .en-hyb__row { display: flex; align-items: center; gap: 20px; }
-.en-hyb__pct { font-size: 52px; font-weight: 700; line-height: 1; width: 118px; }
-.en-hyb__pct span:last-child { font-size: 24px; font-weight: 500; color: var(--en-text-2); }
-.en-bar { flex: 1; height: 22px; border-radius: 11px; background: var(--en-line); position: relative; overflow: hidden; display: block; }
+.en-hyb__pct { font-size: var(--fs-value-xl); font-weight: 700; line-height: 1; width: 130px; }
+.en-hyb__pct small { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
+.en-bar { flex: 1; height: 32px; border-radius: 16px; background: var(--en-line); position: relative; overflow: hidden; display: block; }
 .en-bar__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: var(--en-text); display: block; }
 .en-hyb__flows { display: flex; align-items: baseline; justify-content: space-between; }
 .en-hyb__flow { display: flex; align-items: baseline; gap: 10px; }
-.en-hyb__flow-l { font-size: 20px; font-weight: 500; color: var(--en-text-2); }
-.en-hyb__flow-v { font-size: 34px; font-weight: 700; }
-.en-hyb__flow-v small { font-size: 18px; font-weight: 500; }
+.en-hyb__flow-l { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
+.en-hyb__flow-v { font-size: var(--fs-value-l); font-weight: 700; }
+.en-hyb__flow-v small { font-size: var(--fs-body); font-weight: 500; }
 .en-c-regen  { color: var(--en-green); }
 .en-c-deploy { color: var(--en-red); }
 

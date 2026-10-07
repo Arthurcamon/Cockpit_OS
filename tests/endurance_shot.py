@@ -77,6 +77,25 @@ try:
             check(not r["scroll"], f"{pg} : aucun défilement interne {r['scroll'][:4]}")
             check(r["rootScroll"][0] <= r["rootScroll"][1] and r["rootScroll"][2] <= r["rootScroll"][3], f"{pg} : pas de débordement {r['rootScroll']}")
             check(not r["small"], f"{pg} : cibles tactiles >= 72 px {r['small'][:6]}")
+        # Course : états du widget central, bascule Fuel/VE
+        page.evaluate("() => Endurance.setPage('course')"); page.wait_for_timeout(300)
+        for name, patch in [("pit", {"pitLimiterOn": True}), ("eng", {"engineRunning": False}), ("ign", {"ignitionOn": False}),
+                            ("pit-eng", {"pitLimiterOn": True, "engineRunning": False})]:
+            f3 = json.loads(json.dumps(FRAME)); f3.update(patch)
+            page.evaluate("(f) => Endurance.render(f)", f3); page.wait_for_timeout(250)
+            page.screenshot(path=str(OUT / f"endurance-course-{name}.png"))
+            r = page.evaluate(CHECKS_JS)
+            check(not r["cut"] and not r["small"], f"course/{name} : pas de texte coupé ni cible < 72 px {r['cut'][:3]} {r['small'][:3]}")
+        page.evaluate("(f) => Endurance.render(f)", FRAME)
+        page.click("#en-fv"); page.wait_for_timeout(250)
+        check(page.evaluate("document.getElementById('en-fv').dataset.view") == "ve", "tap sur le widget : bascule vers VE")
+        page.screenshot(path=str(OUT / "endurance-course-ve.png"))
+        page.click("#en-fv-tab-fuel"); page.wait_for_timeout(250)
+        check(page.evaluate("document.getElementById('en-fv').dataset.view") == "fuel", "tap sur l'onglet FUEL : retour carburant")
+        f4 = json.loads(json.dumps(FRAME)); f4["session"]["lastLapTimeSeconds"] = 111.5
+        page.evaluate("(f) => Endurance.render(f)", f4); page.wait_for_timeout(250)
+        check(page.evaluate("document.getElementById('en-laps').classList.contains('is-best')"), "nouveau meilleur tour : bande violette")
+        page.evaluate("(f) => Endurance.render(f)", FRAME)
         if "nav" in PAGES or len(sys.argv) == 1 or "course" in PAGES:
             # Navigation : swipe + boucle + STAND (bandeau orange)
             page.evaluate("() => Endurance.setPage('course')")
