@@ -1,0 +1,54 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   TOKENS DESIGN v48 — Endurance (HANDOFF-Endurance-v48.md, section 0)
+   Source de vérité : la maquette Endurance (Main.dc.html v48). Chargé avant
+   endurance.css : toute valeur qui a un token doit l'utiliser.
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  /* Échelle typographique unique (Saira Semi Condensed 500–700, chiffres tabulaires) */
+  --fs-caption: 16px;
+  --fs-label: 20px;
+  --fs-body: 24px;
+  --fs-value-m: 32px;
+  --fs-value-l: 42px;
+  --fs-value-xl: 56px;
+  /* Hors échelle (valeurs « héros ») */
+  --fs-hero-gear: 290px;
+  --fs-hero-tire: 100px;
+  --fs-hero-fuel: 124px;
+  --fs-hero-delta: 72px;
+  --fs-hero-speed: 84px;
+  --fs-hero-gear-band: 81px;
+
+  /* Rayons */
+  --radius-panel: 27px;
+  --radius-control: 18px;
+
+  /* Couleurs */
+  --c-bg: #000000;
+  --c-panel: #0A0D18;
+  --c-text: #FFFFFF;
+  --c-text-2: #A7B3CC;
+  --c-text-3: #626C85;
+  --c-blue: #6F97FF;
+  --c-violet: #A66FFF;
+  --c-green: #4ADE95;
+  --c-orange: #FFAB5C;
+  --c-red: #FF7A6B;
+  --c-cyan: #22D3EE;
+  --c-yellow: #FACC15;
+  --c-track: #232A44;          /* rails de jauges, filets discrets */
+  --c-on-accent: #12172A;      /* texte sur fond de couleur pleine */
+
+  /* Bordures */
+  --border-w: 2px;
+  --border-c: #3A4363;
+  --border: var(--border-w) solid var(--border-c);
+  --border-sep: 1.5px solid var(--border-c);   /* séparateurs du bandeau haut */
+
+  /* Libellés en capitales */
+  --ls-caps: 0.12em;
+
+  /* Tactile */
+  --touch-min: 72px;
+  --fade-page: 150ms;
+}
