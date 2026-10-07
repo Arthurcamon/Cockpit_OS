@@ -1,10 +1,8 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    COCKPIT OS — ONGLET ENDURANCE v2
 
-   SEULE référence visuelle : Design_code/mockups/Main.dc.html (export Claude
-   Design, 1920 × 1200). Les valeurs ci-dessous (tailles, couleurs, rayons,
-   espacements) sont celles des attributs style="…" de la maquette, recopiées
-   telles quelles. Réimplémentation « vanilla » : ni dc-runtime ni support.js.
+   Référence visuelle : maquette Endurance v48 (HANDOFF-Endurance-v48.md). Les
+   tailles, couleurs, rayons et bordures viennent de endurance-tokens.css.
 
    Mise à l'échelle : aucune ici. Tout est en pixels du canevas 1920 × 1200 ;
    c'est #app-shell (applyAppScale, app-core.js) qui réduit ou agrandit le
@@ -12,11 +10,6 @@
 
    Classes préfixées `en-` (états : `is-*`). Logique : web/js/endurance.js.
    Ancienne version (7 zones, classes `ed-`) : archive/endurance-v1/.
-
-   AVANCEMENT — étapes 1.1 (structure : bandeau du haut, changement de page,
-   bandeau course compact, bas d'écran Réglages + Batterie) 1.2 (page
-   Course) 1.3 (page Médias & son), 1.4 (Button box), 1.5 (Classement) et 1.6
-   (Fanatec, interface seule). Les 5 pages sont en place.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Panneau de l'onglet : plein cadre, sans marge ni défilement ──────────── */

@@ -14,9 +14,13 @@
  * d'écran (Réglages + Batterie), état hors ligne, page Course. Les autres
  * pages s'ajoutent ensuite (voir RENDERERS).
  *
- * DONNÉES MANQUANTES côté télémétrie (affichées « -- » ou état neutre) :
- *   nom du circuit, drapeau, tour prédit, tour moyen, arrêts effectués,
- *   positions gagnées depuis le départ, état du contact, vue caméra.
+ * DONNÉES MANQUANTES côté télémétrie (affichées « -- » ou état neutre, jamais inventées) :
+ *   drapeau, tour prédit, tour moyen, arrêts effectués, positions gagnées depuis le
+ *   départ, état du contact (IGN OFF), vue caméra, tours d'énergie virtuelle estimés
+ *   et conso VE (tag LIMITANT, ratio VE/Fuel), température moteur et firmware Fanatec.
+ *
+ * Design v48 : tokens dans web/css/endurance-tokens.css ; capture + contrôles de mise en
+ * page : python tests/endurance_shot.py.
  */
 
 'use strict';
