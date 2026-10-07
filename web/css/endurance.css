@@ -771,45 +771,45 @@ body.endurance-active #automobile-exit-btn { display: none; }
 
 .en-fz-status { height: 96px; flex-shrink: 0; display: flex; align-items: center; gap: 18px; padding: 0 11px 0 24px; white-space: nowrap; }
 .en-fz-status__car { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.en-fz-status__name { font-size: 22px; font-weight: 600; }
+.en-fz-status__name { font-size: var(--fs-body); font-weight: 600; }
 .en-fz-status__name.is-warn { color: var(--en-orange); }
 .en-fz-status__name.is-dim { color: var(--en-text-3); }
-.en-fz-pick { height: 72px; padding: 0 18px; border: 1.5px solid var(--en-text-3); border-radius: 18px; background: transparent; color: var(--en-text-2); font-size: 20px; font-weight: 600; }
+.en-fz-pick { height: 72px; padding: 0 18px; border: 1.5px solid var(--en-text-3); border-radius: var(--radius-control); background: transparent; color: var(--en-text-2); font-size: var(--fs-label); font-weight: 600; }
 .en-fz-pick[hidden] { display: none; }
-.en-fz-status__shared { font-size: 18px; font-weight: 500; color: var(--en-text-3); }
-.en-fz-status__msg { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 20px; font-weight: 600; color: var(--en-orange); overflow: hidden; white-space: normal; text-align: center; line-height: 1.15; }
+.en-fz-status__shared { font-size: var(--fs-label); font-weight: 500; color: var(--en-text-3); }
+.en-fz-status__msg { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: var(--fs-label); font-weight: 600; color: var(--en-orange); overflow: hidden; white-space: normal; text-align: center; line-height: 1.15; }
 .en-fz-status__msg.is-error { color: var(--en-red); }
 .en-fz-status__msg.is-empty { visibility: hidden; }
 .en-fz-status__dot { width: 12px; height: 12px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 .en-fz-status__actions { display: flex; gap: 12px; flex-shrink: 0; }
-.en-fz-act { height: 72px; padding: 0 20px; border: 1.5px solid var(--en-text-3); border-radius: 18px; background: transparent; color: var(--en-text-2); font-size: 20px; font-weight: 600; }
+.en-fz-act { height: 72px; padding: 0 20px; border: 1.5px solid var(--en-text-3); border-radius: var(--radius-control); background: transparent; color: var(--en-text-2); font-size: var(--fs-label); font-weight: 600; }
 .en-fz-act--save { border: 2px solid var(--en-blue); color: var(--en-blue); font-weight: 700; }
 .en-fz-act[aria-disabled="true"] { opacity: 0.4; cursor: default; }
 
 .en-fz-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
 .en-fz-row { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 18px; }
-.en-fz-panel { min-width: 0; background: var(--en-panel); border: 1.5px solid #3A4363; border-radius: 27px; padding: 16px 4px 12px; display: flex; flex-direction: column; gap: 6px; }
+.en-fz-panel { min-width: 0; background: var(--en-panel); border: var(--border); border-radius: var(--radius-panel); padding: 16px 4px 12px; display: flex; flex-direction: column; gap: 6px; }
 .en-fz-rows.is-nobase .en-fz-panel:not(.en-fz-panel--base) { opacity: 0.55; }
 .en-fz-panel > .en-cap { padding-left: 18px; }
 .en-fz-items { flex: 1; min-height: 0; display: grid; column-gap: 29px; }
 .en-fz-item { position: relative; min-width: 0; padding: 6px 4px 2px; display: flex; flex-direction: column; gap: 10px; }
 .en-fz-item + .en-fz-item::before { content: ''; position: absolute; left: -15.25px; top: 4px; bottom: 4px; width: 1.5px; background: var(--en-line); }
 .en-fz-item__head { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; padding-left: 10px; }
-.en-fz-item__abbr { font-size: 26px; font-weight: 600; letter-spacing: 0.06em; line-height: 1.1; color: var(--en-text-2); }
-.en-fz-item__name { font-size: 17px; font-weight: 500; color: var(--en-text-3); overflow: hidden; text-overflow: ellipsis; }
+.en-fz-item__abbr { font-size: var(--fs-body); font-weight: 600; letter-spacing: 0.06em; line-height: 1.1; color: var(--en-text-2); }
+.en-fz-item__name { font-size: var(--fs-caption); font-weight: 500; color: var(--en-text-3); overflow: hidden; text-overflow: ellipsis; }
 .en-fz-item__body { flex: 1; min-height: 0; display: flex; gap: 8px; }
 .en-fz-item__val { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding-left: 10px; }
 .en-fz-item__num { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
-.en-fz-item__num b { font-size: 48px; font-weight: 700; line-height: 1; }
-.en-fz-item__num small { font-size: 22px; font-weight: 500; color: var(--en-text-2); }
+.en-fz-item__num b { font-size: var(--fs-value-l); font-weight: 700; line-height: 1; }
+.en-fz-item__num small { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
 .en-fz-item.is-modified .en-fz-item__num b { color: var(--en-orange); }
 .en-fz-rows.is-nobase .en-fz-item__num b { color: var(--en-text-3); }
-.en-fz-item__prof { font-size: 19px; font-weight: 500; color: var(--en-text-2); white-space: nowrap; visibility: hidden; }
+.en-fz-item__prof { font-size: var(--fs-label); font-weight: 500; color: var(--en-text-2); white-space: nowrap; visibility: hidden; }
 .en-fz-item.is-modified .en-fz-item__prof { visibility: visible; }
 .en-fz-rows.is-nobase .en-fz-item__prof { visibility: hidden; }
 .en-fz-item__btns { width: 76px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; }
-.en-fz-btn { flex: 1; min-height: 72px; padding: 0; border: 1.5px solid var(--en-text-3); border-radius: 18px; background: transparent; color: var(--en-text); font-size: 40px; font-weight: 500; touch-action: none; }
-.en-fz-btn--opt { font-size: 20px; font-weight: 600; color: var(--en-text-3); touch-action: manipulation; }
+.en-fz-btn { flex: 1; min-height: 72px; padding: 0; border: 1.5px solid var(--en-text-3); border-radius: var(--radius-control); background: transparent; color: var(--en-text); font-size: var(--fs-value-l); font-weight: 500; touch-action: none; }
+.en-fz-btn--opt { font-size: var(--fs-label); font-weight: 600; color: var(--en-text-3); touch-action: manipulation; }
 .en-fz-btn--opt.is-selected { border: 2px solid var(--en-text); color: var(--en-text); }
 /* Lecture seule, verrou d'anomalie ou base absente : boutons visibles mais inactifs. */
 .en-fz-rows.is-readonly .en-fz-item__btns, .en-fz-rows.is-nobase .en-fz-item__btns { opacity: 0.5; }
@@ -829,16 +829,16 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-fz-panel--base { padding-bottom: 16px; }
 .en-fz-base { flex: 1; min-height: 0; padding: 6px 14px 0; display: flex; flex-direction: column; justify-content: space-between; white-space: nowrap; }
 .en-fz-base__id { display: flex; flex-direction: column; gap: 2px; }
-.en-fz-base__name { font-size: 26px; font-weight: 600; line-height: 1.1; }
-.en-fz-base__sub { font-size: 17px; font-weight: 500; color: var(--en-text-3); }
-.en-fz-base__state { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 600; color: var(--en-green); }
+.en-fz-base__name { font-size: var(--fs-body); font-weight: 600; line-height: 1.1; }
+.en-fz-base__sub { font-size: var(--fs-caption); font-weight: 500; color: var(--en-text-3); }
+.en-fz-base__state { display: flex; align-items: center; gap: 10px; font-size: var(--fs-body); font-weight: 600; color: var(--en-green); }
 .en-fz-base__state::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: currentColor; }
 .en-fz-base__state.is-off { color: var(--en-red); }
 .en-fz-base__motor { display: flex; flex-direction: column; gap: 4px; }
-.en-fz-base__motor-l { font-size: 17px; font-weight: 500; letter-spacing: 0.06em; color: var(--en-text-2); }
+.en-fz-base__motor-l { font-size: var(--fs-caption); font-weight: 500; letter-spacing: 0.06em; color: var(--en-text-2); }
 .en-fz-base__motor-v { display: flex; align-items: baseline; gap: 4px; }
-.en-fz-base__motor-v b { font-size: 48px; font-weight: 700; line-height: 1; }
-.en-fz-base__motor-v small { font-size: 22px; font-weight: 500; color: var(--en-text-2); }
+.en-fz-base__motor-v b { font-size: var(--fs-value-l); font-weight: 700; line-height: 1; }
+.en-fz-base__motor-v small { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
 .en-fz-rows.is-nobase .en-fz-base__motor-v b { color: var(--en-text-3); }
 
 /* ═══ BAS D'ÉCRAN COMMUN : Réglages + Batterie hybride ══════════════════════

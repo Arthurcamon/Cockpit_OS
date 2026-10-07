@@ -72,6 +72,20 @@ try:
           Endurance.onServerMessage({type: 'audio.state', master_volume: 0.72, muted: false, applications: [
             {channel: 'jeu', volume: 0.85, muted: false}, {channel: 'musique', volume: 0.40, muted: false}, {channel: 'vocal', volume: 0.60, muted: true}]});
         }""")
+        page.evaluate("""() => {
+          const T = (g, key, abbr, name, extra) => Object.assign({group: g, key, abbr, name, kind: 'step'}, extra || {});
+          const table = [
+            T('DIRECTION', 'sen', 'SEN', 'Sensitivity', {unit: '°', max: 2520}), T('DIRECTION', 'ffb', 'FFB', 'Force Feedback', {unit: '%', max: 100}),
+            T('DIRECTION', 'ffs', 'FFS', 'FFB Scale', {kind: 'toggle', options: ['Linear', 'Peak']}),
+            T('EFFETS NATURELS', 'ndp', 'NDP', 'Natural Damper', {unit: '%'}), T('EFFETS NATURELS', 'nfr', 'NFR', 'Natural Friction', {unit: '%'}), T('EFFETS NATURELS', 'nin', 'NIN', 'Natural Inertia', {unit: '%'}),
+            T('EFFETS DU JEU', 'for', 'FOR', 'Force Effect', {unit: '%'}), T('EFFETS DU JEU', 'spr', 'SPR', 'Spring Effect', {unit: '%'}), T('EFFETS DU JEU', 'dpr', 'DPR', 'Damper Effect', {unit: '%'}), T('EFFETS DU JEU', 'fei', 'FEI', 'Force Effect Intensity'),
+            T('FILTRE', 'int', 'INT', 'FFB Interpolation Filter'),
+            T('PÉDALES', 'brf', 'BRF', 'Brake Force', {unit: '%'}), T('PÉDALES', 'bli', 'BLI', 'Brake Level Indicator', {max: 101})];
+          const vals = {sen: 2530, ffb: 62, ffs: 'Peak', ndp: 25, nfr: 0, nin: 0, for: 100, spr: 0, dpr: 100, fei: 70, int: 3, brf: 85, bli: 101};
+          const pv = Object.assign({}, vals, {ffb: 60, ndp: 30});
+          Endurance.setFanatecState({table, values: vals, diffs: ['ffb', 'ndp'], writable: true, base: {name: 'Podium DD1', status: 'connected'},
+            car: {name: 'BMW M Team WRT 2024 #15'}, profile: {name: 'LMU BMW M Hybrid V8', values: pv, sharedCount: 4, method: 'voiture'}, candidates: []});
+        }""")
         for pg in PAGES:
             page.evaluate("(pg) => Endurance.setPage(pg)", pg)
             page.evaluate("(f) => Endurance.render(f)", FRAME)
