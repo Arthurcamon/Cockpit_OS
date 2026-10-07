@@ -708,8 +708,8 @@ body.endurance-active #automobile-exit-btn { display: none; }
 }
 .en-st { min-height: 0; min-width: 0; padding: 18px 24px 21px; display: flex; flex-direction: column; gap: 8px; }
 .en-st__head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 18px; height: 40px; flex-shrink: 0; }
-.en-st__me { font-size: 30px; font-weight: 700; white-space: nowrap; }
-.en-st__total { font-size: 20px; font-weight: 500; color: var(--en-text-2); }
+.en-st__me { font-size: var(--fs-value-m); font-weight: 700; white-space: nowrap; }
+.en-st__total { font-size: var(--fs-label); font-weight: 500; color: var(--en-text-2); }
 .en-st__dot { color: var(--en-text-3); }
 .en-st__cols, .en-st__row {
   display: grid;
@@ -719,9 +719,9 @@ body.endurance-active #automobile-exit-btn { display: none; }
   align-items: center;
   flex-shrink: 0;
 }
-.en-st__cols { height: 32px; font-size: 16px; font-weight: 500; letter-spacing: 0.12em; color: var(--en-text-2); }
+.en-st__cols { height: 32px; font-size: var(--fs-caption); font-weight: 500; letter-spacing: var(--ls-caps); color: var(--en-text-2); }
 .en-st__r { text-align: right; }
-.en-st__row { height: 48px; border-radius: 14px; font-size: 24px; font-weight: 600; }
+.en-st__row { height: 48px; border-radius: 14px; font-size: var(--fs-body); font-weight: 600; }
 .en-st__row[hidden] { display: none; }
 .en-st__row.is-me { background: rgba(111, 151, 255, 0.14); box-shadow: inset 0 0 0 1.5px rgba(111, 151, 255, 0.55); }
 .en-st__pos { font-weight: 700; }
@@ -735,7 +735,7 @@ body.endurance-active #automobile-exit-btn { display: none; }
   color: var(--en-text-2);
   display: flex;
   align-items: center;
-  font-size: 16px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -743,18 +743,18 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-st__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .en-st__gap { text-align: right; white-space: nowrap; }
 .en-st__int { text-align: right; white-space: nowrap; color: var(--en-text-2); }
-.en-st__empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 500; color: var(--en-text-3); }
+.en-st__empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: var(--fs-body); font-weight: 500; color: var(--en-text-3); }
 .en-st__empty[hidden] { display: none; }
 
 .en-sum { min-height: 0; padding: 21px 27px; display: flex; flex-direction: column; justify-content: space-between; }
 .en-sum__row { display: flex; justify-content: space-between; align-items: baseline; }
 .en-sum__row--center { align-items: center; }
-.en-sum__l { font-size: 21px; font-weight: 500; color: var(--en-text-2); }
+.en-sum__l { font-size: var(--fs-label); font-weight: 500; color: var(--en-text-2); }
 .en-sum__v { line-height: 1; font-weight: 700; }
-.en-sum__v--pred { font-size: 48px; font-weight: 600; color: var(--en-text-2); }
-.en-sum__v--last { font-size: 54px; }
-.en-sum__v--best { font-size: 48px; color: var(--en-violet); }
-.en-sum__v2 { font-size: 34px; font-weight: 700; }
+.en-sum__v--pred { font-size: var(--fs-value-l); font-weight: 600; color: var(--en-text-2); }
+.en-sum__v--last { font-size: var(--fs-value-xl); }
+.en-sum__v--best { font-size: var(--fs-value-l); color: var(--en-violet); }
+.en-sum__v2 { font-size: var(--fs-value-m); font-weight: 700; }
 .en-sum__line { height: 1.5px; background: var(--en-line); }
 .en-sum__gain { display: flex; align-items: center; gap: 8px; }
 .en-sum__gain svg { display: none; }
