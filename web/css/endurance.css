@@ -56,7 +56,7 @@ body.endurance-active #automobile-exit-btn { display: none; }
   overflow: hidden;
   background: var(--en-bg);
   color: var(--en-text);
-  font-family: 'Saira Semi Condensed', system-ui, sans-serif;
+  font-family: var(--f-ui);
   font-size: 16px;
   line-height: normal;          /* l'app pose line-height:1.5 sur body */
   font-variant-numeric: tabular-nums;
@@ -93,156 +93,62 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-data { transition: opacity 200ms ease; }
 .en-root.is-offline .en-data { opacity: 0.45; }
 
-/* ═══ BANDEAU DU HAUT (un seul panneau) ═════════════════════════════════════ */
+/* ═══ BARRE DU HAUT (refonte R1, maquette v8 : onglets en pilules, Touches, Quitter) ══ */
 .en-top {
-  height: 96px;
+  height: 84px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
+  gap: 12px;
   white-space: nowrap;
   overflow: hidden;
 }
-.en-top__nav  { flex: 56; min-width: 0; height: 100%; display: flex; align-items: center; }
-.en-top__info { flex: 44; min-width: 0; height: 100%; display: flex; align-items: center; }
-.en-top__pad  { padding: 0 12px; display: flex; align-items: center; }
-
-.en-back {
-  width: 82px;
-  height: 82px;
-  padding: 0;
-  border: var(--border);
-  border-radius: var(--radius-control);
+.en-top__info { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.en-top__pad  { padding: 0 8px; display: flex; align-items: center; }
+.en-pill {
+  height: 76px;
+  padding: 0 30px;
+  flex-shrink: 0;
+  border: 1.5px solid var(--en-text);
+  border-radius: 99px;
   background: transparent;
   color: var(--en-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  font-size: 23px;
+  font-weight: 500;
 }
+.en-pill.is-on, .en-pill:active { background: var(--c-ink); color: var(--c-on-accent); border-color: var(--c-ink); }
 
-.en-tabs {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  padding: 0 10px;
-}
+
+.en-tabs { flex-shrink: 0; display: flex; gap: 10px; }
 .en-tab {
-  height: 82px;
-  padding: 0 2px;
-  border: var(--border-w) solid transparent;
-  border-radius: var(--radius-control);
+  height: 76px;
+  padding: 0 32px;
+  border: 1.5px solid var(--en-text);
+  border-radius: 99px;
   background: transparent;
-  color: var(--en-text-2);
-  font-size: var(--fs-body);
-  font-weight: 700;
+  color: var(--en-text);
+  font-size: 23px;
+  font-weight: 500;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.en-tab.is-selected { border-color: var(--en-text); color: var(--en-text); }
-.en-tab:active { background: rgba(255, 255, 255, 0.16); }
+.en-tab.is-selected { background: var(--c-ink); color: var(--c-on-accent); border-color: var(--c-ink); }
+.en-tab:active { background: rgba(242, 242, 240, 0.16); }
 
 .en-top__stat {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
-  height: 84px;
+  padding: 0 14px;
+  height: 80px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
 }
-.en-top__stat--wide { flex: 1.5; }
-.en-top__v { font-size: var(--fs-value-l); font-weight: 700; line-height: 1; white-space: nowrap; }
+.en-top__stat--wide { flex: 0 1 auto; }
+.en-top__v { font-family: var(--f-dot); font-size: 40px; font-weight: 700; line-height: 1; white-space: nowrap; }
 .en-top__v--dim { color: var(--en-text-2); }
-.en-top__l { font-size: var(--fs-caption); font-weight: 600; letter-spacing: var(--ls-caps); color: var(--en-text-2); margin-top: 7px; }
+.en-top__l { font-family: var(--f-mono); font-size: 14px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.06em; color: var(--en-text-3); margin-top: 8px; }
 
-/* Case drapeau. Les couleurs de chaque drapeau sont posées par setFlag()
-   (endurance.js) via les 4 variables ci-dessous ; défaut = aucun drapeau. */
-.en-flag {
-  --en-flag-bg: transparent;
-  --en-flag-border: var(--en-line);
-  --en-flag-fg: var(--en-text-3);
-  --en-flag-label-bg: transparent;
-  width: 82px;
-  height: 82px;
-  border-radius: var(--radius-control);
-  border: var(--border-w) solid var(--en-flag-border);
-  background: var(--en-flag-bg);
-  color: var(--en-flag-fg);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  position: relative;
-  overflow: hidden;
-}
-.en-flag__label {
-  display: none;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  line-height: 1;
-  padding: 2px 4px;
-  border-radius: 4px;
-  background: var(--en-flag-label-bg);
-}
-.en-flag.is-waved .en-flag__label { display: block; }
-
-/* ═══ BANDEAU COURSE COMPACT (pages secondaires) ════════════════════════════
-   Zone de swipe (pan-y). Remplacé par le bandeau orange STAND quand le stand
-   est imposé ce tour (.is-stand posé sur .en-root par endurance.js). */
-.en-band {
-  height: 114px;
-  flex-shrink: 0;
-  display: none;
-  grid-template-columns: 135px repeat(5, minmax(0, 1fr));
-  align-items: center;
-  padding: 0 12px;
-  touch-action: pan-y;
-}
-.en-band__gear { font-size: var(--fs-hero-gear-band); font-weight: 600; text-align: center; }
-.en-band__cell { display: flex; flex-direction: column; align-items: center; }
-.en-band__l { font-size: var(--fs-label); font-weight: 500; letter-spacing: var(--ls-caps); color: var(--en-text-2); }
-.en-band__v { font-size: var(--fs-value-l); font-weight: 600; }
-.en-band__u { font-size: var(--fs-label); font-weight: 500; color: var(--en-text-2); }
-.en-c-best { color: var(--en-violet); }
-
-.en-stand {
-  height: 114px;
-  flex-shrink: 0;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-panel);
-  background: var(--en-orange);
-  color: var(--c-on-accent);
-  font-size: 64px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  touch-action: pan-y;
-}
-.en-root:not([data-page="course"]).is-stand .en-band  { display: none; }
-.en-root:not([data-page="course"]).is-stand .en-stand { display: flex; }
-/* Pulsation douce (< 1 Hz), opacité 0,45 → 1 : une seule animation à la fois. */
-@keyframes en-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-
-/* Une seule animation à la fois : endurance.js pose data-pulse sur .en-root. */
-.en-root[data-pulse="tk"] .en-ctr-take,
-.en-root[data-pulse="stand"] .en-stand,
-.en-root[data-pulse="stand"] .en-stand-pill,
-.en-root[data-pulse="fuel"] .en-fv__tab.is-low,
-.en-root[data-pulse="tire"] .en-tire__chip.is-alert { animation: en-pulse 2.5s ease-in-out infinite; }
-.en-root[data-pulse="flag"] .en-center { animation: en-pulse-border 2.5s ease-in-out infinite; }
-@keyframes en-pulse-border { 0%, 100% { border-color: var(--en-ctr-border); } 50% { border-color: var(--en-line); } }
-
-/* Changement de page : fondu de 150 ms (classe posée par goPage(), endurance.js). */
-.en-page, .en-band, .en-bottom { transition: opacity var(--fade-page) ease; }
-.en-root.is-fading .en-page,
-.en-root.is-fading .en-band,
-.en-root.is-fading .en-stand,
-.en-root.is-fading .en-bottom { opacity: 0; }
 /* ═══ PAGES ═════════════════════════════════════════════════════════════════
    Une seule visible à la fois : [data-page] sur .en-root choisit la page, le
    bandeau compact (toutes sauf Course) et le bas d'écran (toutes sauf
@@ -250,241 +156,94 @@ body.endurance-active #automobile-exit-btn { display: none; }
    pages secondaires : mêmes dimensions dans la maquette (Réglages sur les
    colonnes 1-2, Batterie de 186 px en bas de la colonne de droite). */
 .en-page { flex: 1; min-height: 0; display: none; }
-.en-root[data-page="course"]     .en-page--course,
-.en-root[data-page="medias"]     .en-page--medias,
-.en-root[data-page="boutons"]    .en-page--boutons,
-.en-root[data-page="classement"] .en-page--classement,
-.en-root[data-page="fanatec"]    .en-page--fanatec { display: flex; }
-
-.en-root:not([data-page="course"]) .en-band { display: grid; }
-.en-root[data-page="fanatec"] .en-bottom { display: none; }
-
-/* Emplacement provisoire d'une page pas encore construite (retiré page par page). */
-.en-todo {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px dashed var(--en-line);
-  border-radius: 27px;
-  font-size: 24px;
-  font-weight: 500;
-  color: var(--en-text-3);
-}
+.en-root[data-page="course"]     .en-page--course { display: flex; }
 
 /* ═══ PAGE COURSE ═══════════════════════════════════════════════════════════
    3 colonnes : voyants + pneus (558) · bloc central · temps + carburant (600).
    La rangée du bas de la maquette (Réglages, Batterie) est le bas d'écran
    commun, plus haut dans ce fichier. */
 .en-root[data-page="course"] .en-page--course {
-  display: grid;
-  grid-template-columns: 650px minmax(0, 1fr) 690px;
-  gap: 18px;
-}
-.en-col { display: flex; flex-direction: column; gap: 18px; min-height: 0; min-width: 0; }
-
-/* ── Voyants : contour et pictogramme colorés quand la fonction est active ── */
-.en-leds { height: 138px; flex-shrink: 0; padding: 15px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-.en-led {
-  --en-led-c: var(--en-text-3);
-  position: relative;
-  padding: 0;
-  border: var(--border-w) solid var(--en-line);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--en-text-3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.en-led--txt { font-size: var(--fs-value-m); font-weight: 700; letter-spacing: 0.04em; }
-.en-led.is-on { border-color: var(--en-led-c); color: var(--en-led-c); }
-.en-led--lights { --en-led-c: var(--en-blue); }
-.en-led--wipers { --en-led-c: var(--en-cyan); }
-.en-led--pit    { --en-led-c: var(--en-orange); }
-.en-led--engine { --en-led-c: var(--en-red); }
-.en-led.is-drs-available { --en-led-c: var(--en-blue); }
-.en-led.is-drs-active    { --en-led-c: var(--en-green); }
-.en-led__badge {
-  display: none;
-  position: absolute;
-  right: 7px;
-  top: 7px;
-  min-width: 30px;
-  height: 30px;
-  padding: 0 6px;
-  border-radius: 9px;
-  background: var(--en-cyan);
-  color: var(--c-on-accent);
-  font-size: var(--fs-label);
-  font-weight: 700;
-  align-items: center;
-  justify-content: center;
-}
-.en-led.is-on .en-led__badge:not(:empty) { display: flex; }
-
-/* ── Pneus & freins : 4 quadrants (filets en croix), pastille de gomme en en-tête ──
-   Hiérarchie : température (100) > usure % (42) > frein + pression (24) > gomme. */
-.en-tires { flex: 1; min-height: 0; padding: 18px 21px 21px; display: flex; flex-direction: column; gap: 14px; }
-.en-tires__head { height: 34px; flex-shrink: 0; padding: 0 4px; display: flex; align-items: center; justify-content: space-between; }
-.en-tires__cmp {
-  height: 34px;
-  padding: 0 14px;
-  border-radius: 17px;
-  border: var(--border-w) solid currentColor;
-  display: flex;
-  align-items: center;
-  font-size: var(--fs-label);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-.en-tires__cmp[hidden] { display: none; }
-.en-tires__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
-.en-tire { min-width: 0; min-height: 0; padding: 12px 20px 14px; display: flex; flex-direction: column; justify-content: space-between; }
-.en-tire:nth-child(even) { border-left: var(--border-sep); }
-.en-tire:nth-child(n+3) { border-top: var(--border-sep); }
-.en-tire small { font-weight: 500; color: var(--en-text-2); }
-.en-tire__head { display: flex; align-items: center; justify-content: space-between; }
-.en-tire__pos { font-size: var(--fs-body); font-weight: 600; letter-spacing: 0.06em; color: var(--en-text-2); }
-.en-tire__chip { width: 24px; height: 52px; border-radius: 9px; background: var(--en-line); display: block; }
-.en-tire__temp { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; margin-top: -6px; font-size: var(--fs-hero-tire); font-weight: 700; line-height: 1; }
-.en-tire__temp small { font-size: var(--fs-body); }
-.en-tire__wear { display: flex; align-items: baseline; justify-content: space-between; white-space: nowrap; }
-.en-tire__wl { font-size: var(--fs-label); font-weight: 500; letter-spacing: var(--ls-caps); color: var(--en-text-2); }
-.en-tire__wv { display: flex; align-items: baseline; gap: 4px; }
-.en-tire__wv b { font-size: var(--fs-value-l); font-weight: 700; line-height: 1; }
-.en-tire__wv small { font-size: var(--fs-body); }
-.en-tire__row { display: flex; align-items: baseline; justify-content: space-between; white-space: nowrap; }
-.en-tire__row > span { display: flex; align-items: baseline; gap: 4px; }
-.en-tire__row b { font-size: var(--fs-body); font-weight: 600; }
-.en-tire__row small { font-size: var(--fs-label); }
-.en-bar.en-bar--8  { height: 8px;  border-radius: 4px; }
-.en-bar.en-bar--20 { flex: none; height: 20px; border-radius: 10px; }
-.en-bar__fill.en-bar__fill--wear { background: var(--en-text-2); }
-
-/* ── Widget central ───────────────────────────────────────────────────────
-   Contour d'origine 1,5 px #232A44 (3 px coloré sous drapeau jaune / bleu).
-   Trois états de « prise de contrôle » (data-take = pit | ign | eng) : fond et
-   contour pleins, seulement vitesse + rapport, texte #12172A. */
-.en-center {
-  --en-ctr-bg: var(--en-panel);
-  --en-ctr-border: var(--en-line);
-  --en-ctr-bw: 1.5px;
-  position: relative;
-  min-height: 0;
-  min-width: 0;
-  padding: 21px;
   display: flex;
   flex-direction: column;
-  background: var(--en-ctr-bg);
-  border: var(--en-ctr-bw) solid var(--en-ctr-border);
-  border-radius: var(--radius-panel);
-  touch-action: pan-y;
+  gap: 18px;
 }
-.en-ctr-normal { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
-.en-ctr-take { display: none; flex: 1; min-height: 0; flex-direction: column; align-items: center; justify-content: center; color: var(--c-on-accent); white-space: nowrap; }
-.en-center.is-flag-yellow { --en-ctr-border: var(--c-yellow); --en-ctr-bw: 3px; }
-.en-center.is-flag-blue   { --en-ctr-border: var(--c-blue);   --en-ctr-bw: 3px; }
-.en-center[data-take="pit"] { --en-ctr-bg: var(--c-blue);   --en-ctr-border: var(--c-blue);   }
-.en-center[data-take="ign"] { --en-ctr-bg: var(--c-red);    --en-ctr-border: var(--c-red);    }
-.en-center[data-take="eng"] { --en-ctr-bg: var(--c-yellow); --en-ctr-border: var(--c-yellow); }
-.en-center[data-take]:not([data-take=""]) .en-ctr-normal { display: none; }
-.en-center[data-take]:not([data-take=""]) .en-ctr-take   { display: flex; }
-.en-take { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
-.en-center[data-take="pit"] .en-take--pit { display: flex; }
-.en-center[data-take="ign"] .en-take--off, .en-center[data-take="eng"] .en-take--off { display: flex; }
-.en-take__title { font-size: var(--fs-value-xl); font-weight: 700; letter-spacing: 0.08em; line-height: 1; }
-.en-take__speed { font-size: var(--fs-hero-gear); font-weight: 700; line-height: 1; }
-.en-take__unit { font-size: var(--fs-body); font-weight: 600; letter-spacing: var(--ls-caps); margin-top: -14px; }
-.en-take__gear { font-size: 200px; font-weight: 700; line-height: 1; margin-top: 18px; }
-.en-take__word { display: flex; flex-direction: column; align-items: center; font-size: 210px; font-weight: 700; line-height: 0.92; }
-.en-take__row { display: flex; align-items: baseline; gap: 32px; margin-top: 34px; font-size: var(--fs-hero-speed); font-weight: 700; line-height: 1; }
-.en-take__sp { display: flex; align-items: baseline; gap: 8px; }
-.en-take__sp small { font-size: var(--fs-body); font-weight: 600; letter-spacing: var(--ls-caps); color: inherit; }
-.en-take__tag {
-  display: none;
-  position: absolute;
-  left: 18px;
-  top: 18px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 18px;
-  border: var(--border-w) solid var(--c-on-accent);
-  color: var(--c-on-accent);
-  align-items: center;
-  font-size: var(--fs-caption);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-}
-.en-center[data-take="ign"].has-limiter .en-take__tag, .en-center[data-take="eng"].has-limiter .en-take__tag { display: flex; }
+/* Refonte R2 : le bas d'écran commun (réglages + batterie) n'est plus sur Course (batterie dans le bandeau,
+   réglages sur l'iPad) ; il reste sur la page Média. */
 
-.en-delta {
-  height: 96px;
-  flex-shrink: 0;
-  border-radius: var(--radius-control);
-  border: var(--border-w) solid currentColor;
-  color: var(--en-text-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-hero-delta);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.en-sectors { height: 36px; flex-shrink: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
-.en-sector {
-  border-radius: 9px;
-  border: var(--border-w) solid currentColor;
-  color: var(--en-text-3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-label);
-  font-weight: 700;
-}
-.en-gearbox { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.en-gear { font-size: var(--fs-hero-gear); font-weight: 700; line-height: 0.95; }
-.en-rpm { font-size: var(--fs-value-l); font-weight: 600; line-height: 1.2; color: var(--en-text-2); }
-.en-pedals { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; }
-.en-pedal { height: 12px; border-radius: 6px; background: var(--en-line); position: relative; overflow: hidden; display: block; }
-.en-pedal__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 6px; display: block; }
-.en-pedal__fill--thr { background: var(--en-green); }
-.en-pedal__fill--brk { background: var(--en-red); }
-.en-speed { height: 118px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: var(--fs-hero-speed); font-weight: 700; line-height: 1; }
-.en-temps { height: 46px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 6px; }
-.en-temp { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-.en-temp__l { font-size: var(--fs-caption); font-weight: 600; letter-spacing: var(--ls-caps); color: var(--en-text-2); }
-.en-temp__v { font-size: var(--fs-value-m); font-weight: 700; }
-/* Pastille « STAND CE TOUR » : remplace le pied AIR / PISTE (carburant ou VE < 1 tour). */
-.en-stand-pill {
-  display: none;
-  height: 74px;
-  flex-shrink: 0;
-  border-radius: var(--radius-control);
-  background: var(--en-orange);
-  color: var(--c-on-accent);
-  align-items: center;
-  justify-content: center;
-  font-size: var(--fs-value-l);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-.en-root.is-stand .en-stand-pill { display: flex; }
-.en-root.is-stand .en-temps { display: none; }
+/* ── Bandeau de session (R2, maquette v8) ── */
+.en-sess { height: 150px; flex-shrink: 0; touch-action: pan-y; display: grid; grid-template-columns: 1.15fr 1.6fr 0.75fr 0.85fr 1.05fr 1.25fr; }
+.en-sess > div { padding: 16px 24px; display: flex; flex-direction: column; justify-content: center; gap: 10px; border-right: 1px solid var(--border-c); min-width: 0; }
+.en-sess > div:last-child { border-right: 0; }
+.en-cap2 { font-family: var(--f-mono); font-size: 18px; color: var(--en-text-3); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+.en-num { font-family: var(--f-dot); font-weight: 700; line-height: 0.9; white-space: nowrap; }
+.en-num--big { font-size: 88px; }
+.en-num--sm { font-size: 46px; }
+.en-num small { font-family: var(--f-mono); font-weight: 400; font-size: 22px; color: var(--en-text-3); margin-left: 6px; }
+.en-s-class { margin-left: 8px; color: var(--en-text-2); }
+.en-chip { display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 99px; border: 1.5px solid currentColor;
+  font-family: var(--f-mono); font-size: 16px; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; align-self: flex-start; color: var(--en-text-2); }
+.en-top > .en-chip { margin-left: 8px; height: 40px; font-size: 18px; align-self: center; }
+.en-top__grow { flex: 1; }
+.en-chip--flag.is-green { color: var(--en-green); } .en-chip--flag.is-yellow { color: var(--c-yellow); }
+.en-chip--flag.is-blue { color: var(--en-blue); } .en-chip--flag.is-red, .en-chip--flag.is-black { color: var(--en-red); }
+.en-chip--flag.is-white, .en-chip--flag.is-checkered { color: var(--en-text); } .en-chip--flag.is-orange { color: var(--en-orange); }
+.en-batt { display: flex; align-items: center; gap: 12px; }
+.en-batt__cells { flex: 1; height: 26px; display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.en-batt__cells i { border-radius: 4px; background: var(--c-track); }
+.en-batt__cells i.is-on { background: var(--c-ink); }
+.en-batt.is-low .en-batt__cells i.is-on { background: var(--en-red); } .en-batt.is-low .en-num { color: var(--en-red); }
+
+/* ── Corps : classement + colonne droite ── */
+.en-cbody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 690px; gap: 18px; }
+.en-cright { min-height: 0; }
+.en-std { min-height: 0; padding: 18px 22px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.en-std__h { flex-shrink: 0; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.en-std__t { margin-right: auto; font-family: var(--f-mono); font-size: 20px; color: var(--en-text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+.en-filt { height: 72px; min-width: 96px; padding: 0 20px; border-radius: 99px; border: 1.5px solid var(--en-text-3); background: transparent;
+  font-family: var(--f-mono); font-size: 18px; color: var(--en-text-2); text-transform: uppercase; }
+.en-filt.is-on { background: var(--c-ink); color: var(--c-on-accent); border-color: var(--c-ink); }
+.en-std__rows { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.en-sr { flex: 1; min-height: 0; display: grid; grid-template-columns: 10px 76px 80px minmax(0, 1fr) 130px 104px 82px; align-items: center; gap: 12px;
+  border-bottom: 1px solid var(--border-c); font-size: 26px; padding-right: 8px; }
+.en-sr > span:nth-child(5), .en-sr > span:nth-child(6) { text-align: right; color: var(--en-text-2); font-variant-numeric: tabular-nums; }
+.en-sr__bar { align-self: stretch; margin: 8px 0; border-radius: 5px; background: transparent; }
+.en-sr__p { font-family: var(--f-dot); font-weight: 700; font-size: 52px; text-align: center; line-height: 1; }
+.en-sr__n { font-family: var(--f-mono); font-size: 22px; color: var(--en-text-2); }
+.en-sr__nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.en-sr__pit { font-family: var(--f-mono); font-size: 15px; color: var(--en-blue); }
+.en-sr.is-me { background: var(--c-ink); color: var(--c-on-accent); border-radius: 16px; border-color: transparent; }
+.en-sr.is-me > span { color: var(--c-on-accent) !important; }
+.en-sr.is-empty { visibility: hidden; }
+.en-sr--sep { flex: 0 0 24px; border: 0; display: flex; justify-content: center; color: var(--en-text-3); font-family: var(--f-mono); font-size: 20px; letter-spacing: 0.4em; }
+.en-sr--hd { flex: 0 0 34px; font-family: var(--f-mono); font-size: 15px; color: var(--en-text-3); text-transform: uppercase; }
+.en-sr--hd > span { color: var(--en-text-3) !important; }
+
+/* Drapeau jaune : bande pleine largeur en haut de l'écran (R2) */
+.en-flagband { position: absolute; left: 0; right: 0; top: 0; height: 16px; display: none; background: var(--c-yellow); z-index: 6; }
+.en-root.is-flag-yellow .en-flagband { display: block; }
+.en-col { display: flex; flex-direction: column; gap: 18px; min-height: 0; min-width: 0; }
 
 /* ── Temps au tour : bande compacte de 150 px, sans titre ─────────────────── */
-.en-laps {
-  height: 150px;
-  flex-shrink: 0;
-  padding: 0 27px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  white-space: nowrap;
-}
+.en-laps { flex-shrink: 0; padding: 12px 27px 10px; display: flex; flex-direction: column; gap: 10px; white-space: nowrap; }
+.en-laps__row { height: 92px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) minmax(0, 1fr); align-items: center; gap: 14px; }
+/* Courbe des 10 derniers tours (R3a) : le plus récent à droite ; violet = meilleur tour, orange = le plus lent de la série */
+.en-spark { position: relative; height: 100px; }
+.en-spark__l { position: absolute; left: 0; top: 0; font-family: var(--f-mono); font-size: 16px; color: var(--en-text-3); text-transform: uppercase; letter-spacing: .06em; }
+.en-spark__svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 74px; overflow: visible; }
+.en-spark__e { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; font-size: 18px; color: var(--en-text-3); }
+.en-spark.has-data .en-spark__e { display: none; }
+.en-spark__line { fill: none; stroke: var(--en-text-3); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+/* Relais (R3a) */
+.en-rel { flex-shrink: 0; padding: 14px 24px 12px; display: flex; flex-direction: column; gap: 10px; }
+.en-rel__top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; white-space: nowrap; }
+.en-rel__v { font-size: var(--fs-value-l); font-weight: 700; line-height: 1.1; }
+.en-rel__sub { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
+.en-rel__bar { position: relative; height: 22px; border-radius: 11px; background: var(--en-line); }
+.en-rel__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 11px; background: var(--en-text); display: block; }
+.en-rel__stop { position: absolute; top: -6px; bottom: -6px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--en-orange); display: none; }
+.en-rel.has-stop .en-rel__stop { display: block; }
+.en-rel__lab { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 17px; color: var(--en-text-3); text-transform: uppercase; }
+.en-rel__lab #en-rel-m { color: var(--en-orange); }
 .en-laps.is-best { border-color: var(--en-violet); }
 .en-laps__cell { display: flex; flex-direction: column; gap: 4px; }
 .en-laps__cell--last { border: var(--border-w) solid transparent; border-radius: 16px; padding: 10px; }
@@ -527,393 +286,51 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-fv__bn small { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
 .en-fv[data-view="fuel"] #en-fv-box-ratio, .en-fv[data-view="ve"] #en-fv-box-time { display: none; }
 
-/* ═══ PAGE MÉDIAS & SON ═════════════════════════════════════════════════════
-   Lecteur à gauche, mixeur de course (860 px) à droite. */
-.en-root[data-page="medias"] .en-page--medias {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 860px;
-  gap: 18px;
-}
+/* ═══ ÉCRAN D'ATTENTE (S2) ═══════════════════════════════════════════════════
+   Remplace la page Course tant que le serveur est en ATTENTE (classe .is-offline posée par endurance.js depuis
+   race.state). Animations légères : transform et opacity seulement. */
+.en-wait { display: none; position: absolute; left: 0; right: 0; top: 116px; bottom: 21px; z-index: 4;
+  flex-direction: column; align-items: center; justify-content: center; gap: 26px; text-align: center; background: var(--en-bg); }
+.en-root.is-offline .en-wait { display: flex; }
+.en-wait__ring { width: 190px; height: 190px; border-radius: 50%; border: 5px dotted var(--en-text-3);
+  display: flex; align-items: center; justify-content: center; animation: en-wait-spin 16s linear infinite; }
+.en-wait__core { display: flex; gap: 14px; animation: en-wait-spin-back 16s linear infinite; }   /* garde les points droits */
+.en-wait__core i { width: 18px; height: 18px; border-radius: 50%; background: var(--en-text-2); opacity: .25; animation: en-wait-pulse 1.5s ease-in-out infinite; }
+.en-wait__core i:nth-child(2) { animation-delay: .25s; }
+.en-wait__core i:nth-child(3) { animation-delay: .5s; }
+.en-wait b { font-family: var(--f-mono); font-size: 36px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.08em; }
+.en-wait p { font-size: 26px; color: var(--en-text-2); margin: 0; }
+.en-wait__info { display: flex; gap: 22px; margin: 18px 0 0; }
+.en-wait__info > div { min-width: 300px; padding: 18px 26px; border: var(--border); border-radius: var(--radius-control); background: var(--en-panel); }
+.en-wait__info dt { font-family: var(--f-mono); font-size: 17px; color: var(--en-text-3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+.en-wait__info dd { margin: 0; font-size: 28px; font-weight: 500; color: var(--en-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes en-wait-spin { to { transform: rotate(360deg); } }
+@keyframes en-wait-spin-back { to { transform: rotate(-360deg); } }
+@keyframes en-wait-pulse { 0%, 100% { opacity: .25; transform: scale(1); } 50% { opacity: 1; transform: scale(1.35); } }
 
-/* ── Lecteur ─────────────────────────────────────────────────────────────── */
-.en-player { min-width: 0; padding: 33px 39px; display: flex; flex-direction: column; justify-content: space-between; }
-.en-player__top { display: flex; gap: 40px; align-items: center; min-width: 0; }
-.en-player__cover {
-  width: 280px;
-  height: 280px;
-  border-radius: var(--radius-panel);
-  background: var(--en-line);
-  color: var(--en-text-3);
-  position: relative;
-  overflow: hidden;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.en-player__cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.en-player__cover img[hidden] { display: none; }
-.en-player__meta { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
-.en-player__source { font-size: var(--fs-label); font-weight: 500; letter-spacing: var(--ls-caps); color: var(--en-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.en-player__title {
-  font-size: var(--fs-value-xl);
-  font-weight: 700;
-  line-height: 1.1;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;       /* un titre long passe à la ligne, jamais hors du panneau */
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.en-player__artist { font-size: var(--fs-value-m); font-weight: 500; color: var(--en-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* R3a : le carburant / VE partage la colonne avec chronos et relais : version compacte */
+.en-cright .en-fv { padding: 12px 16px 14px; gap: 10px; }
+.en-cright .en-fv__tabs { height: 62px; }
+.en-cright .en-fv__bv { font-size: 92px; }
+.en-cright .en-fv__laps b { font-size: 42px; }
+.en-cright .en-fv__main { gap: 8px; }
+.en-cright .en-fv__grid { gap: 8px; }
+.en-cright .en-fv__box { padding: 6px 14px; }
+.en-cright .en-fv__bn b { font-size: 38px; }
 
-.en-player__progress { display: flex; flex-direction: column; gap: 6px; }
-.en-seek { height: 72px; width: 100%; padding: 0; border: 0; background: transparent; display: flex; align-items: center; touch-action: none; }
-.en-seek__track { position: relative; display: block; width: 100%; height: 14px; border-radius: 7px; background: var(--en-line); pointer-events: none; }
-.en-seek__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 7px; background: var(--en-blue); display: block; }
-.en-player__times { display: flex; justify-content: space-between; font-size: var(--fs-body); font-weight: 600; color: var(--en-text-2); }
-
-/* Commandes : lecture/pause = seul bouton plein ; les autres sont à contour. */
-.en-transport { display: flex; align-items: center; justify-content: center; gap: 27px; }
-.en-tr { padding: 0; border: var(--border); background: transparent; color: var(--en-text); display: flex; align-items: center; justify-content: center; position: relative; }
-.en-tr--side { width: 84px; height: 84px; border-radius: var(--radius-control); color: var(--en-text-3); }
-.en-tr--side.is-on { color: var(--en-blue); }
-.en-tr--skip { width: 100px; height: 100px; border-radius: 50%; }
-.en-tr--play { width: 138px; height: 138px; border-radius: 50%; border: 0; background: var(--en-blue); color: var(--c-on-accent); }
-.en-tr__pause { display: none; }
-.en-tr--play.is-playing .en-tr__pause { display: block; }
-.en-tr--play.is-playing .en-tr__play  { display: none; }
-.en-tr__one { display: none; position: absolute; top: 10px; right: 10px; font-size: var(--fs-label); font-weight: 700; }
-.en-tr--side.is-one .en-tr__one { display: block; }
-
-/* ── Mixeur de course : 4 canaux fixes, sans titre ───────────────────────── */
-.en-mixer { min-width: 0; padding: 21px; display: flex; flex-direction: column; }
-.en-mixer__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; }
-.en-ch { min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
-.en-ch__head { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.en-ch__name { font-size: var(--fs-body); font-weight: 600; letter-spacing: 0.02em; color: var(--en-text-2); }
-.en-ch__val { font-size: var(--fs-value-l); font-weight: 700; line-height: 1; }
-.en-ch.is-muted .en-ch__val { color: var(--en-red); }
-/* Zone tactile = toute la largeur de la colonne ; le rail visible fait 110 px. */
-.en-ch__slider { flex: 1; min-height: 0; width: 100%; padding: 0; border: 0; border-radius: 24px; background: transparent; position: relative; display: block; touch-action: none; user-select: none; }
-.en-ch__track { position: absolute; left: 50%; width: 110px; margin-left: -55px; top: 0; bottom: 0; border-radius: 24px; background: var(--en-line); overflow: hidden; display: block; pointer-events: none; }
-.en-ch__fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--en-blue); display: block; }
-.en-ch__thumb { position: absolute; left: 22px; right: 22px; bottom: 0; height: 8px; margin-bottom: -22px; border-radius: 4px; background: var(--en-text); display: block; }
-.en-ch.is-muted .en-ch__fill { background: var(--border-c); }
-.en-ch.is-muted .en-ch__thumb { background: var(--en-text-2); }
-.en-ch__steps { display: flex; gap: 12px; }
-.en-ch__step { flex: 1; height: 88px; padding: 0; border: var(--border); border-radius: var(--radius-control); background: transparent; color: var(--en-text); font-size: 48px; font-weight: 500; line-height: 1; touch-action: none; user-select: none; }
-.en-ch__mute {
-  width: 100%;
-  height: 88px;
-  flex-shrink: 0;
-  padding: 0;
-  border: var(--border);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--en-text-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.en-ch.is-muted .en-ch__mute { border-color: var(--en-red); background: rgba(255, 122, 107, 0.16); color: var(--en-red); }
-.en-ch__ico-off { display: none; }
-.en-ch.is-muted .en-ch__ico-off { display: block; }
-.en-ch.is-muted .en-ch__ico-on  { display: none; }
-/* Canal sans application ouverte sur le PC (ex. Discord fermé) : rien à régler. */
-.en-ch.is-absent { opacity: 0.45; }
-.en-ch.is-absent button { pointer-events: none; }
-/* ═══ PAGE BUTTON BOX ═══════════════════════════════════════════════════════
-   9 grandes touches (3 × 3). « Carte éclairée » quand la fonction est active :
-   fond ~12 %, bordure ~55 %, halo, pictogramme et état en couleur pleine. */
-.en-root[data-page="boutons"] .en-page--boutons {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-.en-bb {
-  --en-bb-rgb: 167, 179, 204;
-  min-width: 0;
-  padding: 0 36px;
-  border: 1.5px solid var(--en-line);
-  border-radius: 30px;
-  background: var(--en-panel);
-  color: var(--en-text-2);
-  display: flex;
-  align-items: center;
-  gap: 27px;
-  text-align: left;
-}
-.en-bb svg { flex-shrink: 0; }
-.en-bb__txt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.en-bb__title { font-size: var(--fs-value-m); font-weight: 600; color: var(--en-text); white-space: nowrap; }
-.en-bb__state { font-size: var(--fs-body); font-weight: 700; white-space: nowrap; }
-.en-bb__pit { width: 81px; flex-shrink: 0; text-align: center; font-size: var(--fs-value-l); font-weight: 700; letter-spacing: 0.04em; }
-.en-bb--blue   { --en-bb-rgb: 111, 151, 255; }
-.en-bb--cyan   { --en-bb-rgb: 34, 211, 238; }
-.en-bb--orange { --en-bb-rgb: 255, 171, 92; }
-.en-bb--green  { --en-bb-rgb: 74, 222, 149; }
-.en-bb--white  { --en-bb-rgb: 255, 255, 255; }
-.en-bb.is-lit {
-  background: rgba(var(--en-bb-rgb), 0.12);
-  border-color: rgba(var(--en-bb-rgb), 0.55);
-  box-shadow: 0 0 18px rgba(var(--en-bb-rgb), 0.22);
-  color: rgb(var(--en-bb-rgb));
-}
-.en-bb--danger { border-color: rgba(255, 122, 107, 0.5); background: rgba(255, 122, 107, 0.08); color: var(--en-red); }
-/* Retour d'appui, seulement pour les touches réellement branchées. */
-.en-bb:not([aria-disabled="true"]):active { filter: brightness(1.5); }
-.en-bb[aria-disabled="true"] { cursor: default; }
-
-/* ═══ CONFIRMATION + NOTIFICATION ═══════════════════════════════════════════ */
-.en-confirm { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.85); display: flex; align-items: center; justify-content: center; z-index: 10; }
-.en-confirm[hidden], .en-toast[hidden] { display: none; }
-.en-confirm__box { width: 720px; background: var(--en-panel); border: 1.5px solid var(--en-line); border-radius: 36px; padding: 42px; display: flex; flex-direction: column; gap: 15px; }
-.en-confirm__title { font-size: var(--fs-value-l); font-weight: 600; }
-.en-confirm__text { font-size: var(--fs-body); line-height: 36px; color: var(--en-text-2); }
-.en-confirm__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin-top: 21px; }
-.en-confirm__btn { height: 87px; padding: 0; border: 0; border-radius: 24px; background: var(--en-line); color: var(--en-text); font-size: var(--fs-body); font-weight: 700; }
-.en-confirm__btn--danger { background: var(--en-red); }
-.en-toast {
-  position: absolute;
-  left: 50%;
-  bottom: 36px;
-  transform: translateX(-50%);
-  height: 72px;
-  padding: 0 30px;
-  border-radius: 999px;
-  background: #FFFFFF;
-  color: #12172A;
-  display: flex;
-  align-items: center;
-  font-size: var(--fs-body);
-  font-weight: 700;
-  white-space: nowrap;
-  z-index: 20;
-}
-
-/* ═══ PAGE CLASSEMENT ═══════════════════════════════════════════════════════ */
-.en-root[data-page="classement"] .en-page--classement {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 510px;
-  gap: 18px;
-}
-.en-st { min-height: 0; min-width: 0; padding: 18px 24px 21px; display: flex; flex-direction: column; gap: 8px; }
-.en-st__head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 18px; height: 40px; flex-shrink: 0; }
-.en-st__me { font-size: var(--fs-value-m); font-weight: 700; white-space: nowrap; }
-.en-st__total { font-size: var(--fs-label); font-weight: 500; color: var(--en-text-2); }
-.en-st__dot { color: var(--en-text-3); }
-.en-st__cols, .en-st__row {
-  display: grid;
-  grid-template-columns: 84px 84px 84px minmax(0, 1fr) 170px 150px;
-  gap: 15px;
-  padding: 0 18px;
-  align-items: center;
-  flex-shrink: 0;
-}
-.en-st__cols { height: 32px; font-size: var(--fs-caption); font-weight: 500; letter-spacing: var(--ls-caps); color: var(--en-text-2); }
-.en-st__r { text-align: right; }
-.en-st__row { height: 48px; border-radius: 14px; font-size: var(--fs-body); font-weight: 600; }
-.en-st__row[hidden] { display: none; }
-.en-st__row.is-me { background: rgba(111, 151, 255, 0.14); box-shadow: inset 0 0 0 1.5px rgba(111, 151, 255, 0.55); }
-.en-st__pos { font-weight: 700; }
-.en-st__num { color: var(--en-text-2); }
-.en-st__cat {
-  justify-self: start;
-  height: 30px;
-  padding: 0 9px;
-  border-radius: 8px;
-  border: 1.5px solid currentColor;
-  color: var(--en-text-2);
-  display: flex;
-  align-items: center;
-  font-size: var(--fs-caption);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-.en-st__cat:empty { visibility: hidden; }
-.en-st__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.en-st__gap { text-align: right; white-space: nowrap; }
-.en-st__int { text-align: right; white-space: nowrap; color: var(--en-text-2); }
-.en-st__empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: var(--fs-body); font-weight: 500; color: var(--en-text-3); }
-.en-st__empty[hidden] { display: none; }
-
-.en-sum { min-height: 0; padding: 21px 27px; display: flex; flex-direction: column; justify-content: space-between; }
-.en-sum__row { display: flex; justify-content: space-between; align-items: baseline; }
-.en-sum__row--center { align-items: center; }
-.en-sum__l { font-size: var(--fs-label); font-weight: 500; color: var(--en-text-2); }
-.en-sum__v { line-height: 1; font-weight: 700; }
-.en-sum__v--pred { font-size: var(--fs-value-l); font-weight: 600; color: var(--en-text-2); }
-.en-sum__v--last { font-size: var(--fs-value-xl); }
-.en-sum__v--best { font-size: var(--fs-value-l); color: var(--en-violet); }
-.en-sum__v2 { font-size: var(--fs-value-m); font-weight: 700; }
-.en-sum__line { height: 1.5px; background: var(--en-line); }
-.en-sum__gain { display: flex; align-items: center; gap: 8px; }
-.en-sum__gain svg { display: none; }
-.en-sum__gain.is-up   { color: var(--en-green); }
-.en-sum__gain.is-down { color: var(--en-red); }
-.en-sum__gain.is-up .en-sum__up, .en-sum__gain.is-down .en-sum__down { display: block; }
-
-/* ═══ PAGE FANATEC (interface seule) ════════════════════════════════════════
-   Ligne d'état du profil + 5 panneaux de réglages et le panneau BASE sur une
-   grille commune de 7 colonnes égales. Écart interne des panneaux (29 px) =
-   écart externe (18) + 2 × (bordure + marge du panneau) : chaque réglage tombe
-   sur sa colonne. */
-.en-root[data-page="fanatec"] .en-page--fanatec { flex-direction: column; gap: 18px; }
-
-.en-fz-status { height: 96px; flex-shrink: 0; display: flex; align-items: center; gap: 18px; padding: 0 11px 0 24px; white-space: nowrap; }
-.en-fz-status__car { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.en-fz-status__name { font-size: var(--fs-body); font-weight: 600; }
-.en-fz-status__name.is-warn { color: var(--en-orange); }
-.en-fz-status__name.is-dim { color: var(--en-text-3); }
-.en-fz-pick { height: 72px; padding: 0 18px; border: 1.5px solid var(--en-text-3); border-radius: var(--radius-control); background: transparent; color: var(--en-text-2); font-size: var(--fs-label); font-weight: 600; }
-.en-fz-pick[hidden] { display: none; }
-.en-fz-status__shared { font-size: var(--fs-label); font-weight: 500; color: var(--en-text-3); }
-.en-fz-status__msg { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: var(--fs-label); font-weight: 600; color: var(--en-orange); overflow: hidden; white-space: normal; text-align: center; line-height: 1.15; }
-.en-fz-status__msg.is-error { color: var(--en-red); }
-.en-fz-status__msg.is-empty { visibility: hidden; }
-.en-fz-status__dot { width: 12px; height: 12px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
-.en-fz-status__actions { display: flex; gap: 12px; flex-shrink: 0; }
-.en-fz-act { height: 72px; padding: 0 20px; border: 1.5px solid var(--en-text-3); border-radius: var(--radius-control); background: transparent; color: var(--en-text-2); font-size: var(--fs-label); font-weight: 600; }
-.en-fz-act--save { border: 2px solid var(--en-blue); color: var(--en-blue); font-weight: 700; }
-.en-fz-act[aria-disabled="true"] { opacity: 0.4; cursor: default; }
-
-.en-fz-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
-.en-fz-row { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 18px; }
-.en-fz-panel { min-width: 0; background: var(--en-panel); border: var(--border); border-radius: var(--radius-panel); padding: 16px 4px 12px; display: flex; flex-direction: column; gap: 6px; }
-.en-fz-rows.is-nobase .en-fz-panel:not(.en-fz-panel--base) { opacity: 0.55; }
-.en-fz-panel > .en-cap { padding-left: 18px; }
-.en-fz-items { flex: 1; min-height: 0; display: grid; column-gap: 29px; }
-.en-fz-item { position: relative; min-width: 0; padding: 6px 4px 2px; display: flex; flex-direction: column; gap: 10px; }
-.en-fz-item + .en-fz-item::before { content: ''; position: absolute; left: -15.25px; top: 4px; bottom: 4px; width: 1.5px; background: var(--en-line); }
-.en-fz-item__head { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; padding-left: 10px; }
-.en-fz-item__abbr { font-size: var(--fs-body); font-weight: 600; letter-spacing: 0.06em; line-height: 1.1; color: var(--en-text-2); }
-.en-fz-item__name { font-size: var(--fs-caption); font-weight: 500; color: var(--en-text-3); overflow: hidden; text-overflow: ellipsis; }
-.en-fz-item__body { flex: 1; min-height: 0; display: flex; gap: 8px; }
-.en-fz-item__val { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding-left: 10px; }
-.en-fz-item__num { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; }
-.en-fz-item__num b { font-size: var(--fs-value-l); font-weight: 700; line-height: 1; }
-.en-fz-item__num small { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
-.en-fz-item.is-modified .en-fz-item__num b { color: var(--en-orange); }
-.en-fz-rows.is-nobase .en-fz-item__num b { color: var(--en-text-3); }
-.en-fz-item__prof { font-size: var(--fs-label); font-weight: 500; color: var(--en-text-2); white-space: nowrap; visibility: hidden; }
-.en-fz-item.is-modified .en-fz-item__prof { visibility: visible; }
-.en-fz-rows.is-nobase .en-fz-item__prof { visibility: hidden; }
-.en-fz-item__btns { width: 76px; flex-shrink: 0; display: flex; flex-direction: column; gap: 10px; }
-.en-fz-btn { flex: 1; min-height: 72px; padding: 0; border: 1.5px solid var(--en-text-3); border-radius: var(--radius-control); background: transparent; color: var(--en-text); font-size: var(--fs-value-l); font-weight: 500; touch-action: none; }
-.en-fz-btn--opt { font-size: var(--fs-label); font-weight: 600; color: var(--en-text-3); touch-action: manipulation; }
-.en-fz-btn--opt.is-selected { border: 2px solid var(--en-text); color: var(--en-text); }
-/* Lecture seule, verrou d'anomalie ou base absente : boutons visibles mais inactifs. */
-.en-fz-rows.is-readonly .en-fz-item__btns, .en-fz-rows.is-nobase .en-fz-item__btns { opacity: 0.5; }
-.en-fz-rows.is-readonly .en-fz-btn { cursor: default; }
-.en-fz-rows.is-nobase .en-fz-btn { color: var(--en-text-3); border: 1.5px solid var(--en-text-3); cursor: default; }
-.en-fz-btn:not([aria-disabled="true"]):active { background: rgba(255, 255, 255, 0.08); border-color: var(--en-text); }
-.en-fz-btn--opt.is-selected:not([aria-disabled="true"]) { border-color: var(--en-blue); }
-.en-fz-act[hidden] { display: none; }
-.en-fz-act--unlock { border: 2px solid var(--en-orange); color: var(--en-orange); font-weight: 700; }
-/* Trois états d'un pas (sous-étape B) : en cours (valeur visée, point qui pulse), confirmé (vert), refusé (rouge). */
-.en-fz-item.is-pending .en-fz-item__num b { opacity: 0.7; }
-.en-fz-item.is-pending .en-fz-item__num::after { content: ''; align-self: center; width: 10px; height: 10px; margin-left: 4px; border-radius: 50%; background: var(--en-blue); animation: en-fz-pulse 0.8s ease-in-out infinite; }
-.en-fz-item.is-confirmed .en-fz-item__num b { color: var(--en-green); }
-.en-fz-item.is-refused .en-fz-item__num b { color: var(--en-red); }
-@keyframes en-fz-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
-
-.en-fz-panel--base { padding-bottom: 16px; }
-.en-fz-base { flex: 1; min-height: 0; padding: 6px 14px 0; display: flex; flex-direction: column; justify-content: space-between; white-space: nowrap; }
-.en-fz-base__id { display: flex; flex-direction: column; gap: 2px; }
-.en-fz-base__name { font-size: var(--fs-body); font-weight: 600; line-height: 1.1; }
-.en-fz-base__sub { font-size: var(--fs-caption); font-weight: 500; color: var(--en-text-3); }
-.en-fz-base__state { display: flex; align-items: center; gap: 10px; font-size: var(--fs-body); font-weight: 600; color: var(--en-green); }
-.en-fz-base__state::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: currentColor; }
-.en-fz-base__state.is-off { color: var(--en-red); }
-.en-fz-base__motor { display: flex; flex-direction: column; gap: 4px; }
-.en-fz-base__motor-l { font-size: var(--fs-caption); font-weight: 500; letter-spacing: 0.06em; color: var(--en-text-2); }
-.en-fz-base__motor-v { display: flex; align-items: baseline; gap: 4px; }
-.en-fz-base__motor-v b { font-size: var(--fs-value-l); font-weight: 700; line-height: 1; }
-.en-fz-base__motor-v small { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
-.en-fz-rows.is-nobase .en-fz-base__motor-v b { color: var(--en-text-3); }
-
-/* ═══ BAS D'ÉCRAN COMMUN : Réglages + Batterie hybride ══════════════════════
-   Même rendu sur Course et sur les pages secondaires (sans titres). */
-.en-bottom {
-  height: 186px;
-  flex-shrink: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 690px;
-  gap: 18px;
-}
-
-.en-settings { min-height: 0; padding: 0 12px; display: flex; flex-direction: column; }
-.en-settings__grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
-.en-set {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  border-left: 1.5px solid var(--en-line);
-}
-.en-set:first-child { border-left: 0; }
-.en-set__l { font-size: var(--fs-body); font-weight: 500; letter-spacing: 0.02em; color: var(--en-text-2); white-space: nowrap; }
-.en-set__v { font-size: 48px; font-weight: 700; line-height: 1; }
-.en-set--tc  .en-set__v { color: var(--en-blue); }
-.en-set--arb .en-set__v { color: var(--en-orange); }
-.en-set--abs .en-set__v { color: var(--en-green); }
-.en-set--bb  .en-set__v { color: var(--en-red); }
-
-.en-hyb { min-height: 0; padding: 0 27px; display: flex; flex-direction: column; justify-content: center; gap: 18px; }
-.en-hyb.is-critical { background: rgba(255, 122, 107, 0.10); border-color: rgba(255, 122, 107, 0.55); }
-.en-hyb__alert { font-size: var(--fs-body); font-weight: 700; letter-spacing: 0.06em; color: var(--en-orange); }
-.en-hyb.is-critical .en-hyb__alert { color: var(--en-red); }
-.en-hyb__row { display: flex; align-items: center; gap: 20px; }
-.en-hyb__pct { font-size: var(--fs-value-xl); font-weight: 700; line-height: 1; width: 130px; }
-.en-hyb__pct small { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
-.en-bar { flex: 1; height: 32px; border-radius: 16px; background: var(--en-line); position: relative; overflow: hidden; display: block; }
-.en-bar__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: inherit; background: var(--en-text); display: block; }
-.en-hyb__flows { display: flex; align-items: baseline; justify-content: space-between; }
-.en-hyb__flow { display: flex; align-items: baseline; gap: 10px; }
-.en-hyb__flow-l { font-size: var(--fs-body); font-weight: 500; color: var(--en-text-2); }
-.en-hyb__flow-v { font-size: var(--fs-value-l); font-weight: 700; }
-.en-hyb__flow-v small { font-size: var(--fs-body); font-weight: 500; }
-.en-c-regen  { color: var(--en-green); }
-.en-c-deploy { color: var(--en-red); }
-
-/* ═══ TÉLÉMÉTRIE HORS LIGNE ═════════════════════════════════════════════════ */
-.en-offline {
-  display: none;
-  position: absolute;
-  left: 50%;
-  top: 138px;
-  transform: translateX(-50%);
-  height: 78px;
-  padding: 0 33px;
-  border-radius: 999px;
-  background: var(--en-panel);
-  border: 1.5px solid rgba(255, 122, 107, 0.55);
-  color: var(--en-red);
-  align-items: center;
-  gap: 15px;
-  font-size: 24px;
-  font-weight: 700;
-  white-space: nowrap;
-  z-index: 5;
-}
-.en-offline::before { content: ''; width: 15px; height: 15px; border-radius: 50%; background: var(--en-red); }
-.en-root.is-offline .en-offline { display: flex; }
-
-/* Choix manuel du profil Fanatec */
-.en-fz-picker__box { width: 900px; max-height: 1000px; }
-.en-fz-picker__list { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; max-height: 620px; overflow-y: auto; }
-.en-fz-picker__item { min-height: 76px; flex-shrink: 0; padding: 0 24px; border: 1.5px solid var(--en-line); border-radius: 18px; background: transparent; color: var(--en-text); display: flex; align-items: center; justify-content: space-between; gap: 18px; font-size: 24px; font-weight: 600; text-align: left; }
-.en-fz-picker__item.is-current { border: 2px solid var(--en-blue); }
-.en-fz-picker__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.en-fz-picker__cars { flex-shrink: 0; font-size: 19px; font-weight: 500; color: var(--en-text-2); }
-.en-fz-picker__empty { font-size: 22px; color: var(--en-text-3); padding: 18px 0; }
-/* Confirmation « enregistrer / revenir au profil » : la liste des écarts. */
-.en-fz-diff { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; max-height: 520px; overflow-y: auto; }
-.en-fz-diff__row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 10px 18px; border: 1.5px solid var(--en-line); border-radius: 14px; font-size: 22px; font-weight: 600; }
-.en-fz-diff__abbr { letter-spacing: 0.06em; color: var(--en-text-2); }
-.en-fz-diff__vals { white-space: nowrap; }
-.en-fz-diff__vals b { color: var(--en-orange); font-weight: 700; }
-.en-fz-act:not([aria-disabled="true"]):active { background: rgba(255, 255, 255, 0.08); }
+/* R3b : carte du circuit */
+.en-map { position: relative; flex-shrink: 0; height: 236px; padding: 0; overflow: hidden; }
+.en-map__svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.en-map__path { fill: none; stroke: var(--en-line); stroke-width: 14; stroke-linejoin: round; stroke-linecap: round; }
+.en-map__path--c { stroke: var(--en-text-3); stroke-width: 3; }
+.en-map__msg { position: absolute; left: 0; right: 0; top: 50%; margin-top: -14px; text-align: center; font-family: var(--f-mono); font-size: 18px; color: var(--en-text-3); text-transform: uppercase; letter-spacing: .06em; }
+.en-map.has-map .en-map__msg { display: none; }
+/* carburant / VE : encore compacté (la carte prend la place) : la grosse valeur est déjà dans l'onglet */
+.en-cright .en-fv__big, .en-cright .en-fv__laps { display: none; }
+.en-cright .en-fv__body { padding: 0; }
+.en-cright .en-fv__gauge { width: 40px; border-radius: 20px; }
+.en-cright .en-fv__gfill { border-radius: 20px; }
+.en-cright .en-fv__bl { font-size: 17px; }
+.en-cright .en-fv__box { padding: 8px 14px 6px; justify-content: center; gap: 2px; }
+.en-cright .en-fv__bn b { font-size: 34px; }
+.en-cright .en-fv__tabs { height: 58px; }

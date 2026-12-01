@@ -3,3 +3,5 @@
 # (channel="msedge"), aucun « playwright install » n'est nécessaire.
 playwright
 websockets
+pytest    # enveloppe tests/audit/pytest_suites.py (lot J)
+ruff      # analyse statique, règles dans pyproject.toml (lot J)

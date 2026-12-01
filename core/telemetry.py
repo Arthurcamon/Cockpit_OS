@@ -32,6 +32,17 @@ class ElectronicsData(BaseModel):
     electricBoostPowerKw: Optional[float] = None
     electricBoostState: Optional[int] = None
     deploySetting: Optional[float] = None
+    # Maximums des réglages (cadran du combiné iPad) : à ajouter au plugin SimHub (étape séparée, docs/ipad/DONNEES-simhub.md)
+    tcMax: Optional[float] = None
+    tcSlipMax: Optional[float] = None
+    tcCutMax: Optional[float] = None
+    absMax: Optional[float] = None
+    brakeMigrationMax: Optional[float] = None
+    frontAntiSwayMax: Optional[float] = None
+    rearAntiSwayMax: Optional[float] = None
+    # Libellés du jeu pour les barres antiroulis (« P4 », « Detached ») — plugin SimHub, ajout du 2026-11-21
+    frontAntiSwayLabel: Optional[str] = None
+    rearAntiSwayLabel: Optional[str] = None
 
 
 class FuelData(BaseModel):
@@ -91,6 +102,48 @@ class SessionData(BaseModel):
     airTemp: Optional[float] = None
     trackTemp: Optional[float] = None
     timeOfDay: Optional[str] = None
+    # Déjà envoyés par le plugin SimHub (règles « fusion »), acceptés depuis la refonte Endurance R2 (2026-11-21)
+    flag: Optional[str] = None                 # drapeau agité : Yellow, Blue, White, Black, Orange, Green, Checkered ; vide = aucun
+    trackName: Optional[str] = None
+    totalCars: Optional[int] = None
+    totalInClass: Optional[int] = None
+    positionInClass: Optional[int] = None
+    pitStops: Optional[int] = None
+    positionsGained: Optional[int] = None
+    averageLapSeconds: Optional[float] = None
+    predictedLapSeconds: Optional[float] = None
+    # R3a (2026-11-25) : 10 derniers tours (0 = le plus récent) et « tour de la session en cours ? » (PersistantTrackerPlugin.PreviousLap_0x)
+    lapHist0: Optional[float] = None
+    lapHist1: Optional[float] = None
+    lapHist2: Optional[float] = None
+    lapHist3: Optional[float] = None
+    lapHist4: Optional[float] = None
+    lapHist5: Optional[float] = None
+    lapHist6: Optional[float] = None
+    lapHist7: Optional[float] = None
+    lapHist8: Optional[float] = None
+    lapHist9: Optional[float] = None
+    lapHistCur0: Optional[bool] = None
+    lapHistCur1: Optional[bool] = None
+    lapHistCur2: Optional[bool] = None
+    lapHistCur3: Optional[bool] = None
+    lapHistCur4: Optional[bool] = None
+    lapHistCur5: Optional[bool] = None
+    lapHistCur6: Optional[bool] = None
+    lapHistCur7: Optional[bool] = None
+    lapHistCur8: Optional[bool] = None
+    lapHistCur9: Optional[bool] = None
+
+
+class TrackMapData(BaseModel):
+    """R3b : position du joueur (0-1 sur la piste, X et Z dans le monde) et des autres voitures (tableaux JSON du plugin LovelyPlugin,
+    sous forme de texte : « [0.86, 0.12, …] »)."""
+    playerPct: Optional[float] = None
+    playerX: Optional[float] = None
+    playerZ: Optional[float] = None
+    oppPct: Optional[str] = None
+    oppClass: Optional[str] = None
+    oppName: Optional[str] = None
 
 
 class OpponentData(BaseModel):
@@ -111,6 +164,16 @@ class StandingEntry(BaseModel):
     tireCompound: Optional[str] = None
     lapsCompleted: Optional[int] = None
     inPits: Optional[bool] = None
+    # Champs « normalize » du plugin (lmuDataPlugin StandingsDataJson), acceptés depuis la refonte Endurance R2
+    gapLeader: Optional[float] = None          # écart au leader (s) ; voir lapsBehindLeader pour les tours
+    gapNext: Optional[float] = None            # écart à la voiture devant (s)
+    lapsBehindLeader: Optional[int] = None
+    lapsBehindNext: Optional[int] = None
+    pitstops: Optional[int] = None
+    pitState: Optional[str] = None
+    qualification: Optional[int] = None
+    virtualEnergy: Optional[float] = None
+    vehicle: Optional[str] = None
 
 
 class TelemetryIngestModel(BaseModel):
@@ -134,13 +197,43 @@ class TelemetryIngestModel(BaseModel):
     headlightsOn: Optional[bool] = None
     wipersMode: Optional[int] = None
     engineRunning: Optional[bool] = None
+    # États des boutons du combiné iPad — plugin SimHub, ajout du 2026-11-21
+    ignitionOn: Optional[bool] = None
+    starterActive: Optional[bool] = None
+    pitState: Optional[str] = None          # état des stands du joueur (« REQUEST », « EXITING »…)
     hypercarBatteryPercent: Optional[float] = None
+    # S7 : état du jeu vu par SimHub (DataCorePlugin.GameRunning / GamePaused), champs optionnels
+    gameRunning: Optional[bool] = None
+    gamePaused: Optional[bool] = None
     fuel: Optional[FuelData] = None
     tires: Optional[TiresData] = None
     brakes: Optional[BrakesData] = None
     session: Optional[SessionData] = None
     opponentAhead: Optional[OpponentData] = None
     opponentBehind: Optional[OpponentData] = None
+    trackMap: Optional[TrackMapData] = None          # R3b : carte du circuit
+
+
+# ── Flux allégé du combiné iPad (chantier docs/ipad/, phase 4) ────────────────
+# /ws/telemetry?profile=combine : l'iPad ne reçoit que ce qu'il affiche (pneus, électronique, états des boutons,
+# type de session, heure de piste). Le flux complet (sans paramètre) ne change pas.
+_COMBINE_TOP = ("timestamp", "game", "pitLimiterOn", "isInPit", "headlightsOn", "wipersMode", "engineRunning",
+                "ignitionOn", "starterActive", "pitState", "electronics")
+_COMBINE_TIRE = ("carcassTemp", "wear")
+_COMBINE_SESSION = ("type", "timeOfDay", "trackName")     # trackName : « dernier circuit » de l'écran d'attente (S3)
+
+
+def combine_view(data: Dict[str, Any]) -> Dict[str, Any]:
+    """Sous-ensemble de la télémétrie envoyé au combiné iPad."""
+    out = {k: data.get(k) for k in _COMBINE_TOP}
+    tires = data.get("tires") or {}
+    out["tires"] = {
+        corner: ({k: (tires.get(corner) or {}).get(k) for k in _COMBINE_TIRE} if tires.get(corner) else None)
+        for corner in ("fl", "fr", "rl", "rr")
+    }
+    session = data.get("session") or {}
+    out["session"] = {k: session.get(k) for k in _COMBINE_SESSION}
+    return out
 
 
 # ── Gestionnaire de Télémetrie en Mémoire & Broadcast WebSocket ──────────────
@@ -149,21 +242,28 @@ class TelemetryManager:
     def __init__(self):
         self.latest_telemetry: Optional[Dict[str, Any]] = None
         self.active_connections: Set[WebSocket] = set()
+        self.combine_connections: Set[WebSocket] = set()     # clients du flux allégé (profile=combine)
 
-    async def connect(self, websocket: WebSocket):
+    def _view(self, websocket: WebSocket, data: Dict[str, Any]) -> Dict[str, Any]:
+        return combine_view(data) if websocket in self.combine_connections else data
+
+    async def connect(self, websocket: WebSocket, profile: Optional[str] = None):
         await websocket.accept()
         self.active_connections.add(websocket)
+        if profile == "combine":
+            self.combine_connections.add(websocket)
         logger.info(f"Client WebSocket Télémétrie connecté. Clients actifs : {len(self.active_connections)}")
         
         # Envoyer immédiatement le dernier état s'il existe
         if self.latest_telemetry is not None:
             try:
-                await websocket.send_json(self.latest_telemetry)
+                await websocket.send_json(self._view(websocket, self.latest_telemetry))
             except Exception as e:
                 logger.warning(f"Erreur envoi état initial télémétrie : {e}")
 
     def disconnect(self, websocket: WebSocket):
         self.active_connections.discard(websocket)
+        self.combine_connections.discard(websocket)
         logger.info(f"Client WebSocket Télémétrie déconnecté. Clients actifs : {len(self.active_connections)}")
 
     async def update_and_broadcast(self, data: Dict[str, Any]):
@@ -172,10 +272,11 @@ class TelemetryManager:
             return
 
         dead_connections = set()
+        light = combine_view(data) if self.combine_connections else None   # calculé une fois pour tous les iPad
         for websocket in list(self.active_connections):
             try:
-                await websocket.send_json(data)
-            except Exception as e:
+                await websocket.send_json(light if websocket in self.combine_connections else data)
+            except Exception:
                 dead_connections.add(websocket)
 
         for ws in dead_connections:
@@ -195,6 +296,10 @@ async def ingest_telemetry(payload: TelemetryIngestModel):
     3. Broadcast à tous les clients WebSocket connectés
     """
     data_dict = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    from core.race_state import race_state          # état LIVE / ATTENTE (docs/ipad/TRANSITIONS.md)
+    await race_state.on_frame(data_dict)
+    from core.track_map import track_map            # enregistrement du tracé du circuit (R3b)
+    track_map.ingest(data_dict)
     await telemetry_manager.update_and_broadcast(data_dict)
     return {"status": "ok"}
 
@@ -210,7 +315,7 @@ async def websocket_telemetry_endpoint(websocket: WebSocket):
     """
     Point d'entrée WebSocket pour la diffusion en temps réel de la télémétrie.
     """
-    await telemetry_manager.connect(websocket)
+    await telemetry_manager.connect(websocket, websocket.query_params.get("profile"))
     try:
         while True:
             # Maintient la connexion ouverte et gère la fermeture propre

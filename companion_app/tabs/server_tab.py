@@ -30,7 +30,6 @@ from datetime import datetime
 import customtkinter as ctk
 import httpx
 import qrcode
-from PIL import Image
 
 from companion_app import config_profiles, net_utils, startup_shortcut, theme
 from companion_app.server_control import ServerController
@@ -291,6 +290,12 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
 
     # ── Lancer au démarrage de Windows ──────────────────────────────────────
     startup_var = ctk.BooleanVar(value=startup_shortcut.is_enabled())
+    # Raccourci créé avant « compagnon + serveur » : recréé avec l'argument --startup (même emplacement).
+    try:
+        if startup_shortcut.is_outdated():
+            startup_shortcut.enable()
+    except Exception as e:
+        append_log(f"--- Mise à jour du raccourci de démarrage impossible : {e} ---")
 
     def on_toggle_startup() -> None:
         try:
@@ -309,7 +314,10 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
     startup_card.grid(row=1, column=0, sticky="ew", pady=(0, 12))
     startup_row = ctk.CTkFrame(startup_card, fg_color="transparent")
     startup_row.pack(fill="x", padx=16, pady=14)
-    ctk.CTkLabel(startup_row, text="Lancer au démarrage de Windows", font=theme.font(13, "bold"), text_color=theme.TEXT_PRIMARY).pack(side="left")
+    startup_text = ctk.CTkFrame(startup_row, fg_color="transparent")
+    startup_text.pack(side="left")
+    ctk.CTkLabel(startup_text, text="Lancer avec Windows", font=theme.font(13, "bold"), text_color=theme.TEXT_PRIMARY, anchor="w").pack(anchor="w")
+    ctk.CTkLabel(startup_text, text="Compagnon et serveur démarrent ensemble, en arrière-plan", font=theme.font(11), text_color=theme.TEXT_TERTIARY, anchor="w").pack(anchor="w")
     ctk.CTkSwitch(
         startup_row, text="", variable=startup_var, command=on_toggle_startup, width=40,
         fg_color=theme.SURFACE_2, progress_color=theme.GRADIENT_MID,

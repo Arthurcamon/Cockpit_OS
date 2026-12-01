@@ -56,7 +56,7 @@ async def main():
         await ws.send(json.dumps({"type": "subscribe", "topics": 5}))
         msgs = await drain(ws, 1)
         err = [m for m in msgs if m["type"] == "error"]
-        check(err and "TypeError" not in err[0]["message"] and "iterable" not in err[0]["message"], f"erreur générique sans détail Python ({err[:1]})")
+        check(err and "TypeError" not in err[0]["message"] and "iterable" not in err[0]["message"] and "topics" in err[0]["message"], f"refus explicite sans détail Python ({err[:1]})")
 
         await ws.send(json.dumps({"type": "deezer.search", "query": "daft punk", "filter": "track"}))
         msgs = await drain(ws, 8)
@@ -66,6 +66,7 @@ async def main():
 
 asyncio.run(main())
 log = SERVER_LOG.read_text(encoding="utf-8", errors="replace")
-check("Traceback" in log and "subscribe" in log, "la trace complète reste dans les logs du serveur")
+# Lot F (ASY-07) : « topics: 5 » est refusé par la validation, sans erreur interne ni trace (avant : TypeError + trace).
+check("Traceback" not in log, "un message invalide est refusé sans erreur interne : aucune trace dans les logs du serveur")
 check("jeu en cours" in log, "lifespan : tâches démarrées (log de démarrage)")
 finish()

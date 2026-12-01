@@ -23,6 +23,8 @@ var UI = {
   // texte brut, pas d'élément) pour que `badge.lastChild.textContent` cible
   // bien le libellé.
   setStatus: function(status, label) {
+    // Audit FUN-09 : dernier état mémorisé pour les onglets chargés après la connexion (voir app.js).
+    UI._lastStatus = { status: status, label: label };
     var badges = document.querySelectorAll('[data-ws-status-mirror]');
     for (var i = 0; i < badges.length; i++) {
       var badge = badges[i];
@@ -106,11 +108,19 @@ var UI = {
       playIconId: 'dash-media-play-icon',
       progress: { fillId: 'dash-media-progress', posId: 'dash-media-pos', durId: 'dash-media-dur' },
     },
+    // Bandeau mini-lecteur au bas de l'onglet Deezer.
+    deezerMini: {
+      titleId: 'dzm-title', artistId: 'dzm-artist', emptyTitle: 'Aucune lecture en cours',
+      coverImgId: 'dzm-cover', coverPlaceholderId: 'dzm-cover-placeholder', playIconId: 'dzm-play-icon',
+    },
+    // Lecteur plein écran de l'onglet Deezer (vue #view-player).
     deezer: {
-      titleId: 'dz-media-title', artistId: 'dz-media-artist',
-      coverImgId: 'dz-media-cover', coverPlaceholderId: 'dz-media-cover-placeholder',
-      playIconId: 'dz-media-play-icon',
-      progress: { fillId: 'dz-media-progress', posId: 'dz-media-pos', durId: 'dz-media-dur' },
+      titleId: 'dzp-title', artistId: 'dzp-artist', albumId: 'dzp-album',
+      emptyTitle: 'Aucune lecture en cours',
+      coverImgId: 'dzp-cover', coverPlaceholderId: 'dzp-cover-placeholder',
+      playIconId: 'dzp-play-icon',
+      shuffleId: 'dzp-shuffle', repeatId: 'dzp-repeat', repeatIconId: 'dzp-repeat-icon',
+      progress: { fillId: 'dzp-progress-fill', thumbId: 'dzp-progress-thumb', posId: 'dzp-pos', durId: 'dzp-dur' },
     },
   },
 
@@ -128,7 +138,7 @@ var UI = {
     if (config.playerNameSelector) {
       document.querySelectorAll(config.playerNameSelector).forEach(function(playerEl) {
         if (state.player === 'deezer') {
-          playerEl.textContent = '🎵 Deezer Desktop';
+          playerEl.textContent = 'Deezer Desktop';
         } else if (state.player && state.player !== 'windows' && state.source !== 'simulation') {
           playerEl.textContent = state.player;
         } else {
@@ -255,6 +265,8 @@ var UI = {
     var s = this._notchState;
     notch.classList.toggle('notch--idle', s.music === 'idle' && s.game === 'idle');
     notch.classList.toggle('notch--playing', s.music === 'playing');
+    // pastilles séparées, mode « multi » quand musique ET jeu sont visibles.
+    if (window.CockpitSettings && CockpitSettings.applyNotch) CockpitSettings.applyNotch();
   },
 
   // ── Moitié musique de la notch — toujours visible, passe en style
@@ -363,6 +375,8 @@ var UI = {
   // ── Deezer Media Update ──────────────────────────────────────────────────
   updateDeezerMedia: function(state) {
     this._renderMediaWidget(this.MEDIA_WIDGET_CONFIGS.deezer, state);
+    this._renderMediaWidget(this.MEDIA_WIDGET_CONFIGS.deezerMini, state);
+    if (UI.renderPlayerQueue) UI.renderPlayerQueue();
 
     // Avertissement CDP : uniquement sur false EXPLICITE — deezer_cdp_available
     // vaut undefined tant qu'aucun cycle de vérification n'a encore tourné

@@ -25,8 +25,8 @@ import os
 import platform
 import re
 import subprocess
-import tempfile
 import time
+from core.elevated import exchange_dir
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -61,6 +61,19 @@ def _run_ps(command: str, timeout: float = 4.0):
     )
 
 
+def _clean_ssid(ssid) -> str | None:
+    """SSID acceptable pour `netsh wlan connect`, ou None. Un SSID fait 32 octets au plus ; les
+    guillemets doubles sont retirés (comportement historique) ; les caractères de contrôle sont refusés."""
+    if not isinstance(ssid, str):
+        return None
+    ssid = ssid.replace('"', "")
+    if not ssid.strip() or len(ssid.encode("utf-8")) > 32:
+        return None
+    if any(ord(c) < 32 or ord(c) == 127 for c in ssid):
+        return None
+    return ssid
+
+
 def _run_elevated_wifi_toggle(enable: bool):
     """Active/désactive l'adaptateur Wi-Fi via la tâche planifiée élevée.
     Même mécanisme que services/windows_audio.py::_run_elevated_pnp_action,
@@ -70,7 +83,7 @@ def _run_elevated_wifi_toggle(enable: bool):
     if not IS_WINDOWS:
         return False, "non disponible hors Windows"
     try:
-        tmp = tempfile.gettempdir()
+        tmp = exchange_dir()      # audit EXE-05 : dossier d'échange protégé après setup_admin_task, sinon %TEMP%
         action_file = os.path.join(tmp, "cockpit_os_wifi_action.json")
         result_file = os.path.join(tmp, "cockpit_os_wifi_result.json")
 
@@ -160,7 +173,7 @@ class WifiService:
     async def refresh_state(self) -> dict:
         if not IS_WINDOWS:
             return {"type": "wifi.state", "error": "non disponible hors Windows", "enabled": False, "networks": []}
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         state = await loop.run_in_executor(None, self._read_state_sync)
         self._cached_state = state
         return state
@@ -243,13 +256,13 @@ class WifiService:
     async def set_enabled(self, enabled: bool):
         if not IS_WINDOWS:
             return False, "non disponible hors Windows"
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         return await loop.run_in_executor(None, _run_elevated_wifi_toggle, enabled)
 
     async def connect(self, ssid: str):
         if not IS_WINDOWS:
             return False, "non disponible hors Windows"
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         return await loop.run_in_executor(None, self._connect_sync, ssid)
 
     def _connect_sync(self, ssid: str):
@@ -260,8 +273,15 @@ class WifiService:
         seulement que la demande a été acceptée, pas que la connexion a
         abouti : l'état réel se met à jour au prochain poll périodique."""
         try:
-            safe_ssid = ssid.replace('"', "")
-            res = _run_ps(f'netsh wlan connect name="{safe_ssid}" ssid="{safe_ssid}"')
+            safe_ssid = _clean_ssid(ssid)
+            if safe_ssid is None:
+                return False, "Nom de réseau invalide"
+            # Liste d'arguments, aucun interpréteur : `$(…)`, backtick ou `;` du SSID restent du texte.
+            res = subprocess.run(
+                ["netsh", "wlan", "connect", f"name={safe_ssid}", f"ssid={safe_ssid}"],
+                capture_output=True, encoding="utf-8", errors="replace", timeout=4.0,
+                creationflags=_CREATE_NO_WINDOW,
+            )
             output = ((res.stdout or "") + (res.stderr or "")).strip()
             return res.returncode == 0, output
         except Exception as e:

@@ -16,6 +16,10 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     launch_status = {"code": 200}
     # Les lancements sont simulés : aucun jeu n'est réellement démarré.
+    close_calls = []
+    # Phase 8 : la fermeture du jeu est simulée aussi (aucun jeu réel n'est fermé).
+    page.route("**/shortcuts/game/close", lambda route: (close_calls.append(route.request.method), route.fulfill(
+        status=200, content_type="application/json", body=json.dumps({"status": "ok", "message": "Fermeture simulée"}))))
     page.route("**/shortcuts/launch/**", lambda route: route.fulfill(
         status=launch_status["code"], content_type="application/json", body=json.dumps({"message": "lancement simulé"})))
 
@@ -60,7 +64,11 @@ with sync_playwright() as p:
     game_state(LMU)
     page.evaluate("document.getElementById('notchmenu-quit-btn').click()")
     page.wait_for_timeout(400)
-    check("Fermeture à distance pas encore disponible" in page.evaluate("document.body.innerText"), "« Fermer le jeu » affiche un message honnête")
+    check(page.evaluate("document.getElementById('ox-confirm-modal').classList.contains('is-open')"), "« Fermer le jeu » demande une confirmation")
+    check(close_calls == [], "rien n'est envoyé avant la confirmation")
+    page.click('#ox-confirm-btn')
+    page.wait_for_timeout(400)
+    check(close_calls == ["POST"], f"confirmation → POST /shortcuts/game/close ({close_calls})")
     check(notch()[0] == "running", "l'indicateur reste sur l'état réel")
     game_state(None)
 
@@ -99,6 +107,12 @@ with sync_playwright() as p:
     op = page.evaluate("getComputedStyle(document.getElementById('tab-shortcuts')).opacity")
     check(pe == "none" and float(op) < 0.5, f"contenu atténué et non cliquable (opacity {op}, pointer-events {pe})")
     check(page.evaluate("getComputedStyle(document.querySelector('.tab-nav')).pointerEvents") != "none", "rail de navigation toujours utilisable")
+    page.click('.tab-nav__btn[data-tab="deezer"]')
+    page.wait_for_timeout(500)
+    nav = page.evaluate("[document.querySelector('.tab-nav__btn[aria-current=page]').dataset.tab, document.getElementById('tab-deezer').classList.contains('tab-panel--active')]")
+    check(nav == ["deezer", True], f"hors ligne : changement d'onglet possible depuis le bandeau ({nav})")
+    page.click('.tab-nav__btn[data-tab="shortcuts"]')
+    page.wait_for_timeout(500)
     page.screenshot(path=str(OUT / "offline.png"))
 
     page.evaluate("State.reconnectCount = 50; scheduleReconnect()")

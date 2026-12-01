@@ -31,13 +31,69 @@ function buildSparklinePoints(history) {
   return pts.join(' ');
 }
 
+// le panneau Système affiche 3 anneaux (Processeur, Mémoire, GPU — à défaut les
+// premiers composants) ; la liste complète (disques, Wi-Fi…) est dans la feuille « Détails » (#sys-detail-list).
+// Un tap sur un anneau ou sur une ligne de la feuille ouvre le graphique détaillé, comme avant.
+function pickGaugeIds(components) {
+  var ids = [];
+  components.forEach(function(c) { if (c.id === 'cpu' || c.id === 'ram') ids.push(c.id); });
+  for (var g = 0; g < components.length; g++) {
+    if (/^gpu/.test(components[g].id)) { ids.push(components[g].id); break; }
+  }
+  components.forEach(function(c) { if (ids.length < 3 && ids.indexOf(c.id) === -1) ids.push(c.id); });
+  return ids;
+}
+
+function toggleComponentDetail(id) {
+  // Re-taper le composant déjà ouvert referme la vue détaillée (bascule).
+  if (UI._openDetailId === id) UI.closeComponentDetail();
+  else UI.openComponentDetail(id);
+}
+
+function buildGauge(comp) {
+  var row = document.createElement('div');
+  row.className = 'sys-row sys-gauge';
+  row.id = 'sys-row-' + comp.id;
+  row.setAttribute('data-sys-id', comp.id);
+  row.setAttribute('role', 'button');
+  row.addEventListener('click', function() { toggleComponentDetail(comp.id); });
+  row.innerHTML =
+    '<svg class="ring" viewBox="0 0 100 100" aria-hidden="true">' +
+      '<circle class="r-bg" cx="50" cy="50" r="42" pathLength="100"/>' +
+      '<circle class="r-val" cx="50" cy="50" r="42" pathLength="100"/>' +
+    '</svg>' +
+    '<b class="g-v"><span class="g-num"></span><small>%</small></b>' +
+    '<span class="g-n sys-name"></span>' +
+    // Rangée de points dessinée par nothing.css (niveau --p)
+    '<span class="dotbar" aria-hidden="true"><i></i></span>';
+  return row;
+}
+
+function buildDetailRow(comp) {
+  var row = document.createElement('div');
+  row.className = 'sys-drow';
+  row.setAttribute('data-sys-id', comp.id);
+  row.setAttribute('role', 'button');
+  row.addEventListener('click', function() {
+    UI.closeSystemDetails();
+    UI.openComponentDetail(comp.id);
+  });
+  row.innerHTML =
+    '<span class="d-t"><b class="sys-name"></b><em class="sys-sub"></em></span>' +
+    '<span class="bar"><i class="sys-bar-fill"></i></span>' +
+    '<span class="d-v"></span>';
+  return row;
+}
+
 UI.updateSystemPanel = function(state) {
   var container = el('sys-list');
   if (!container) return;
+  var detailList = el('sys-detail-list');
   initDetailBack();
+  initSystemDetailsBtn();
 
   if (!state || state.error) {
-    container.innerHTML = '<div class="rc-status-msg">' +
+    container.innerHTML = '<div class="rc-status-msg is-error">' +
       (state && state.error ? esc(state.error) : 'État système indisponible') +
       '</div>';
     UI._systemPanelInitialized = false;
@@ -46,75 +102,94 @@ UI.updateSystemPanel = function(state) {
 
   var components = state.components || [];
 
-  // Vide le contenu d'exemple de la maquette (ou un précédent message
-  // d'erreur) une seule fois, au tout premier état système réel reçu.
+  // Vide le contenu d'attente (ou un précédent message d'erreur) une seule fois,
+  // au tout premier état système réel reçu.
   if (!UI._systemPanelInitialized) {
     container.innerHTML = '';
+    if (detailList) detailList.innerHTML = '';
     UI._systemPanelInitialized = true;
   }
 
   if (!components.length) {
     container.innerHTML = '<div class="rc-status-msg">Aucun composant détecté</div>';
+    UI._systemPanelInitialized = false;
     return;
   }
 
+  var gaugeIds = pickGaugeIds(components);
   var seenIds = {};
   components.forEach(function(comp) {
     seenIds[comp.id] = true;
-    var row = document.getElementById('sys-row-' + comp.id);
-    if (!row) {
-      row = document.createElement('div');
-      row.className = 'sys-row';
-      row.id = 'sys-row-' + comp.id;
-      row.setAttribute('data-sys-id', comp.id);
-      row.addEventListener('click', function() {
-        // Re-taper la ligne déjà sélectionnée referme le sur-menu (bascule),
-        // plutôt que de forcer à passer par "‹ Retour".
-        if (UI._openDetailId === comp.id) {
-          UI.closeComponentDetail();
-        } else {
-          UI.openComponentDetail(comp.id);
-        }
-      });
-      row.innerHTML =
-        '<div class="sys-graph"><svg viewBox="0 0 100 58" preserveAspectRatio="none"><polyline fill="none" stroke-width="2.5"/></svg></div>' +
-        '<div class="sys-body">' +
-          '<div class="sys-name"></div>' +
-          '<div class="sys-sub"></div>' +
-          '<div class="sys-bar"><div class="sys-bar-fill"></div></div>' +
-        '</div>' +
-        '<div class="sys-chevron">›</div>';
-      container.appendChild(row);
+    var pct = Math.max(0, Math.min(100, comp.percent || 0));
+
+    // — anneau (3 composants) —
+    var gauge = document.getElementById('sys-row-' + comp.id);
+    if (gaugeIds.indexOf(comp.id) !== -1) {
+      if (!gauge) {
+        gauge = buildGauge(comp);
+        container.appendChild(gauge);
+      }
+      var nameEl = gauge.querySelector('.sys-name');
+      var numEl = gauge.querySelector('.g-num');
+      var ring = gauge.querySelector('.r-val');
+      if (nameEl.textContent !== comp.name) nameEl.textContent = comp.name;
+      var shown = String(Math.round(pct));
+      if (numEl.textContent !== shown) numEl.textContent = shown;
+      ring.setAttribute('stroke-dasharray', (pct * 0.75).toFixed(1) + ' 100');
+      gauge.style.setProperty('--p', pct.toFixed(1));   // barre de points (Nothing)
+      gauge.classList.toggle('is-hot', pct >= 80);
+      gauge.classList.toggle('is-mid', pct >= 50 && pct < 80);
+      gauge.setAttribute('aria-label', comp.name + ' ' + shown + ' %');
+    } else if (gauge && gauge.classList.contains('sys-gauge')) {
+      gauge.remove();   // n'est plus l'un des 3 composants affichés en anneau
     }
 
-    var nameEl = row.querySelector('.sys-name');
-    var subEl = row.querySelector('.sys-sub');
-    var fillEl = row.querySelector('.sys-bar-fill');
-    var polyEl = row.querySelector('polyline');
-
-    if (nameEl.textContent !== comp.name) nameEl.textContent = comp.name;
-    if (subEl.textContent !== comp.sub) subEl.textContent = comp.sub;
-    fillEl.style.width = Math.max(0, Math.min(100, comp.percent || 0)) + '%';
-    fillEl.style.background = comp.color;
-    polyEl.setAttribute('stroke', comp.color);
-    polyEl.setAttribute('points', buildSparklinePoints(comp.history));
+    // — ligne de la feuille « Détails » (tous les composants) —
+    if (detailList) {
+      var drow = detailList.querySelector('.sys-drow[data-sys-id="' + comp.id + '"]');
+      if (!drow) {
+        drow = buildDetailRow(comp);
+        detailList.appendChild(drow);
+      }
+      setTextIfChanged(drow.querySelector('.sys-name'), comp.name || '');
+      setTextIfChanged(drow.querySelector('.sys-sub'), comp.sub || '');
+      setTextIfChanged(drow.querySelector('.d-v'), Math.round(pct) + ' %');
+      drow.querySelector('.sys-bar-fill').style.width = Math.max(pct, 2) + '%';
+    }
   });
 
-  // Retire les lignes des composants disparus (disque démonté, GPU perdu...)
-  var existingRows = container.querySelectorAll('.sys-row[data-sys-id]');
-  for (var i = 0; i < existingRows.length; i++) {
-    var id = existingRows[i].getAttribute('data-sys-id');
-    if (!seenIds[id]) existingRows[i].remove();
+  // Retire les éléments des composants disparus (disque démonté, GPU perdu...)
+  var stale = document.querySelectorAll('#sys-list [data-sys-id], #sys-detail-list [data-sys-id]');
+  for (var i = 0; i < stale.length; i++) {
+    if (!seenIds[stale[i].getAttribute('data-sys-id')]) stale[i].remove();
   }
 
   updateSelectedRowHighlight();
 
   // Vue détaillée ouverte : la garder à jour en direct sur chaque nouvel
-  // état système (mêmes sparklines/valeurs que le reste de l'onglet).
+  // état système (mêmes valeurs que le reste de l'onglet).
   if (UI._openDetailId) {
     renderComponentDetail(UI._openDetailId, state);
   }
 };
+
+// Feuille « Détails du système » (liste de tous les composants).
+UI.openSystemDetails = function() {
+  var sheet = el('sys-details-sheet');
+  if (sheet) sheet.classList.add('is-open');
+};
+UI.closeSystemDetails = function() {
+  var sheet = el('sys-details-sheet');
+  if (sheet) sheet.classList.remove('is-open');
+};
+UI._sysDetailsBtnInited = false;
+function initSystemDetailsBtn() {
+  if (UI._sysDetailsBtnInited) return;
+  var btn = el('sys-details-btn');
+  if (!btn) return;
+  UI._sysDetailsBtnInited = true;
+  btn.addEventListener('click', UI.openSystemDetails);
+}
 
 // Surligne la ligne du panneau Système dont le composant est actuellement
 // affiché dans le sur-menu détaillé — retirée de toutes les autres.
@@ -351,7 +426,7 @@ function createAppCard() {
         '<div class="app-stat"><span class="lbl">Disque</span><span class="val" data-k="disk"></span></div>' +
         '<div class="app-stat"><span class="lbl">Réseau</span><span class="val" data-k="net"></span></div>' +
       '</div>' +
-      '<div class="close-badge">✕ Fermer l\'app</div>' +
+      '<div class="close-badge">Fermer</div>' +
     '</div>';
   return card;
 }
@@ -427,6 +502,7 @@ function renderAppsPage(direction) {
 var appsSwipeInited = false;
 var appsSwipe = { active: false, moved: false, startX: 0, startY: 0, pointerId: null };
 var appsSwipeConsumeNextClick = false;
+var appsSwipeConsumeTimer = null;
 var APPS_SWIPE_THRESHOLD = 40; // px de déplacement horizontal avant de compter comme un swipe
 
 function initAppsSwipe() {
@@ -469,6 +545,10 @@ function initAppsSwipe() {
     if (!wasMoved) return;
 
     appsSwipeConsumeNextClick = true;
+    // Après un balayage TACTILE le navigateur ne génère aucun clic : sans remise à zéro, le drapeau restait levé et
+    // avalait le tap suivant (« Fermer » ne répondait pas). Même correctif que shortcuts.js (FUN-06).
+    clearTimeout(appsSwipeConsumeTimer);
+    appsSwipeConsumeTimer = setTimeout(function() { appsSwipeConsumeNextClick = false; }, 350);
 
     var pageCount = appsPageCount();
     if (dx <= -APPS_SWIPE_THRESHOLD && UI._appsPage < pageCount - 1) {
@@ -508,7 +588,7 @@ UI.updateAppsGrid = function(state) {
   if (!container) return;
 
   if (!state || state.error) {
-    container.innerHTML = '<div class="rc-status-msg">' + (state && state.error ? esc(state.error) : 'Applications indisponibles') + '</div>';
+    container.innerHTML = '<div class="rc-status-msg is-error">' + (state && state.error ? esc(state.error) : 'Applications indisponibles') + '</div>';
     renderAppDots(0, 0);
     UI._appsGridInitialized = false;
     return;
@@ -542,8 +622,16 @@ UI.confirmCloseApp = function(pid, appName) {
       // setup.html) — la carte disparaît de la grille au prochain tick une
       // fois l'app réellement fermée, ce qui sert de confirmation visuelle.
       setupAuthFetch('/setup/apps/close/' + pid, { method: 'POST' })
+        .then(function(res) {
+          if (res.ok) return null;
+          // Audit FUN-10 : un refus du serveur (processus protégé, déjà fermé…) était silencieux.
+          return res.json().then(function(body) { return body; }, function() { return {}; }).then(function(body) {
+            UI.showToast((body && body.detail) || ('Impossible de fermer ' + appName), 'error', 4000);
+          });
+        })
         .catch(function(err) {
           console.warn('[Setup] Échec de la fermeture de ' + appName + ' :', err);
+          UI.showToast('Impossible de fermer ' + appName, 'error', 4000);
         });
     };
   }

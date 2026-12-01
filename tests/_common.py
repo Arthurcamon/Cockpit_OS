@@ -45,7 +45,15 @@ def finish():
 def start_server():
     """Lance le serveur de test en arrière-plan (sortie dans .output/server.log)."""
     log = open(SERVER_LOG, "a", encoding="utf-8")
-    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    # COCKPIT_KEYS_DRY_RUN : la button box du combiné iPad ne tape AUCUNE touche réelle pendant les tests.
+    # COCKPIT_RACE_SETTINGS : réglage « bascules automatiques » écrit dans un fichier de test, jamais dans data/.
+    # COCKPIT_TRACKS_DIR : les tracés enregistrés par les tests vont dans tests/.output/tracks, jamais dans data/tracks.
+    # COCKPIT_BUTTONBOX_CONFIG : les tests ne modifient JAMAIS le vrai buttonbox_config.json.
+    # COCKPIT_QUEUE_DRY_RUN : la file d'attente musicale n'envoie AUCUNE commande à Deezer pendant les tests (elle note les lancements).
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", COCKPIT_KEYS_DRY_RUN="1", COCKPIT_QUEUE_DRY_RUN="1", COCKPIT_RACE_SETTINGS=str(OUT / "race_settings.json"),
+               COCKPIT_TRACKS_DIR=str(OUT / "tracks"),
+               COCKPIT_BUTTONBOX_CONFIG=str(OUT / "buttonbox_config.json"))
+    (OUT / "buttonbox_config.json").unlink(missing_ok=True)      # touches par défaut à chaque démarrage
     code = (
         "import uvicorn; from core.app import create_app; "
         f"uvicorn.run(create_app(), host='127.0.0.1', port={PORT}, log_level='warning')"

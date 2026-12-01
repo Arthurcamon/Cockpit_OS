@@ -113,6 +113,8 @@ class ServerController:
             # jamais être confondu avec lui.
             if not any(target in str(arg) for arg in cmdline):
                 continue
+            if proc.pid == self.pid:
+                continue   # l'instance démarrée par ce contrôleur (démarrage Windows) n'est pas orpheline
             self.log_queue.put(f"--- Instance existante du serveur détectée (PID {proc.pid}, non suivie par cette session du compagnon) — fermeture avant reprise en main ---")
             try:
                 proc.terminate()

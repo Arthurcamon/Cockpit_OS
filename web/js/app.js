@@ -7,30 +7,17 @@
 'use strict';
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Chargement des onglets HTML (sans fetch, sans async/await pour Safari 9)
+// Chargement des onglets HTML
 // ═══════════════════════════════════════════════════════════════════════════
 
 function ajaxGet(url) {
-  return new Promise(function(resolve, reject) {
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', url, true);
-    xhr.onreadystatechange = function() {
-      if (xhr.readyState === 4) {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve(xhr.responseText);
-        } else {
-          reject(new Error(xhr.statusText || 'Status: ' + xhr.status));
-        }
-      }
-    };
-    xhr.onerror = function() {
-      reject(new Error('Network error'));
-    };
-    xhr.send();
+  return fetch(url).then(function(resp) {
+    if (!resp.ok) throw new Error(resp.statusText || 'Status: ' + resp.status);
+    return resp.text();
   });
 }
 
-var TAB_FRAGMENTS = ['shortcuts', 'setup', 'deezer', 'dashboard', 'endurance', 'automobile', 'remote', 'fanatec'];
+var TAB_FRAGMENTS = ['shortcuts', 'setup', 'deezer', 'dashboard', 'endurance', 'automobile', 'remote', 'fanatec', 'settings'];
 
 // Chargés dès le démarrage : l'onglet par défaut, et Cockpit/Endurance dont
 // les scripts doivent tourner en continu (télémétrie /ws/telemetry, historique
@@ -61,6 +48,11 @@ function injectTabHtml(container, html) {
 // Ré-applique le dernier état reçu du serveur à un onglet chargé après coup
 // (les messages arrivés avant son chargement n'avaient aucun DOM à mettre à jour).
 function replayStateIntoTab(name) {
+  // Badge(s) [data-ws-status-mirror] du fragment qui vient d'être injecté (ex. onglet Fanatec) : ils
+  // naissent à « Connexion… » et ne seraient mis à jour qu'au prochain changement d'état.
+  if (UI._lastStatus) UI.setStatus(UI._lastStatus.status, UI._lastStatus.label);
+  // branche l'interface de l'onglet Réglages dès que son fragment est injecté.
+  if (name === 'settings' && window.CockpitSettings) window.CockpitSettings.bind();
   if (name === 'setup') {
     if (State.audioState) {
       UI.updateAudioApps(State.audioState);
@@ -71,6 +63,7 @@ function replayStateIntoTab(name) {
     if (State.wifiState) UI.updateSetupWifi(State.wifiState);
   } else if (name === 'deezer') {
     if (State.allPlaylists) UI.renderPlaylists(State.allPlaylists);
+    if (State.pendingPlayerView) { State.pendingPlayerView = false; openPlayerView(); }
     if (State.mediaState && State.mediaState.type) {
       UI.updateDeezerMedia(State.mediaState);
       UI.renderSessionPicker(State.mediaState.sessions || []);
@@ -94,13 +87,43 @@ function loadTab(name) {
         // Oublié pour qu'une prochaine ouverture de l'onglet retente le chargement.
         delete _tabLoads[name];
         console.error('Impossible de charger l\'onglet ' + url + ' :', err);
+        showTabLoadError(name);
       });
   }
   return _tabLoads[name];
 }
 
+// A3 (Nothing) : un onglet dont le fragment n'a pas pu être chargé affichait un écran vide. On y pose un état
+// d'erreur avec « Réessayer » (relance activateTab → loadTab, dont la promesse ratée a été oubliée ci-dessus).
+// Jamais sur les écrans de course (Cockpit / Endurance / Automobile : règle « ne pas modifier »).
+function showTabLoadError(name) {
+  if (name === 'dashboard' || name === 'endurance' || name === 'automobile') return;
+  var container = el('tab-' + name);
+  if (!container || container.children.length) return;
+  container.innerHTML = '<div class="empty-state is-error tab-load-error" role="alert">' +
+    '<div class="t">Onglet indisponible</div>' +
+    '<div class="s">Le chargement a échoué. Vérifiez la connexion au PC.</div>' +
+    '<button type="button" class="pill-btn tab-load-error__retry">Réessayer</button></div>';
+  container.querySelector('.tab-load-error__retry').addEventListener('click', function() {
+    container.innerHTML = '';
+    if (typeof activateTab === 'function') activateTab(name);
+  });
+}
+
 function loadTabs() {
   return Promise.all(EAGER_TABS.map(loadTab));
+}
+
+// Phase 8 : les autres onglets sont chargés au repos, un à un, quelques secondes après le démarrage — leur premier
+// affichage ne paie plus le téléchargement ni l'injection (et le changement d'onglet reste instantané).
+function preloadIdleTabs() {
+  var queue = ['setup', 'deezer', 'remote', 'fanatec', 'settings'];   // pas Automobile (règle permanente : rien ne change pour ce lanceur)
+  (function next() {
+    var name = queue.shift();
+    if (!name) return;
+    var run = function() { loadTab(name).then(function() { setTimeout(next, 600); }, function() { setTimeout(next, 600); }); };
+    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 4000 }); else setTimeout(run, 200);
+  })();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -119,7 +142,8 @@ var TAB_CRUMB_LABELS = {
   dashboard: 'Cockpit',
   endurance: 'Endurance',
   remote: 'Remote',
-  fanatec: 'Fanatec'
+  fanatec: 'Fanatec',
+  settings: 'Réglages'
 };
 
 // Retourne une promesse résolue une fois l'onglet affiché (chargement de son
@@ -161,7 +185,26 @@ function moveRailIndicator(activeBtn) {
   rail.classList.toggle('has-active', !!activeBtn);
   if (!activeBtn || !rail.offsetParent) return;
   var first = rail.querySelector('.tab-nav__btn');
-  rail.style.setProperty('--rail-y', (activeBtn.offsetTop - first.offsetTop) + 'px');
+  var y = activeBtn.offsetTop - first.offsetTop;
+  // la pastille s'étire d'abord sur l'ancien ET le nouvel
+  // onglet, puis se resserre (70 ms) — seulement si nothing.css est
+  // chargé (drapeau --ox-rail-stretch: 1) et hors « animations réduites ».
+  var prev = rail._oxY;
+  rail._oxY = y;
+  clearTimeout(rail._oxT);
+  var stretch = getComputedStyle(rail).getPropertyValue('--ox-rail-stretch').trim() === '1'
+    && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (stretch && prev != null && prev !== y) {
+    rail.style.setProperty('--rail-y', Math.min(prev, y) + 'px');
+    rail.style.setProperty('--rail-extra', Math.abs(y - prev) + 'px');
+    rail._oxT = setTimeout(function() {
+      rail.style.setProperty('--rail-y', y + 'px');
+      rail.style.setProperty('--rail-extra', '0px');
+    }, 70);
+  } else {
+    rail.style.setProperty('--rail-y', y + 'px');
+    rail.style.setProperty('--rail-extra', '0px');
+  }
 }
 
 function showTab(tabName) {
@@ -198,6 +241,8 @@ function showTab(tabName) {
   }
 
   setText('header-crumb', TAB_CRUMB_LABELS[tabName] || tabName);
+  State.currentTab = tabName;
+  if (typeof updateDeezerHeader === 'function') updateDeezerHeader(tabName);
 
   // Rafraîchir les widgets de l'onglet Setup (mixeur/réseau) à l'entrée,
   // avec le dernier état déjà connu plutôt que d'attendre le prochain
@@ -229,6 +274,12 @@ function showTab(tabName) {
     if (window.Remote && typeof window.Remote.onDeactivate === 'function') {
       window.Remote.onDeactivate();
     }
+  }
+
+  // Onglet Fanatec : sa WebSocket /ws/fanatec n'est ouverte que pendant qu'il est affiché.
+  if (window.FanatecPage) {
+    if (tabName === 'fanatec') window.FanatecPage.onActivate();
+    else window.FanatecPage.onDeactivate();
   }
 
   // Onglet Endurance : son bandeau a son propre bouton retour, le bouton ✕
@@ -290,11 +341,7 @@ function initEvents() {
     // 1. Boutons de contrôle média des lecteurs Dashboard (#dash-media-*)
     // et Deezer (#dz-media-*).
     if (e.target.closest('#dash-media-prev') || e.target.closest('#dz-media-prev')) {
-      if (State.customQueueActive) {
-        playPreviousQueueTrack();
-      } else {
-        Media.command('previous');
-      }
+      Media.command('previous');          // le serveur passe par la file d'attente quand elle est active (S4)
       return;
     }
     if (e.target.closest('#dash-media-play') || e.target.closest('#dz-media-play')) {
@@ -302,11 +349,7 @@ function initEvents() {
       return;
     }
     if (e.target.closest('#dash-media-next') || e.target.closest('#dz-media-next')) {
-      if (State.customQueueActive) {
-        playNextQueueTrack();
-      } else {
-        Media.command('next');
-      }
+      Media.command('next');
       return;
     }
     if (e.target.closest('#audio-refresh')) { send({ type: 'audio.state.request' }); return; }
@@ -315,6 +358,7 @@ function initEvents() {
     // 2. Boutons Retour de navigation (général, sheets et overlay)
     if (
       e.target.closest('#dz-back-btn') ||
+      e.target.closest('#header-back') ||
       e.target.closest('#dz-back-btn-tracks') ||
       e.target.closest('#dz-back-btn-albums') ||
       e.target.closest('#dz-sheet-overlay')
@@ -481,7 +525,28 @@ function init() {
     // constaté le 2026-09-03 (sidebar sans aucun onglet actif visible tant
     // qu'on n'avait pas cliqué). activateTab() couvre les deux.
     activateTab('shortcuts');
+    setTimeout(preloadIdleTabs, 3000);
   });
 }
 
+// Combiné iPad (docs/ipad/) : l'app complète ouverte sur un iPad en vertical est presque toujours une erreur
+// d'adresse dans Kiosk Browser (l'iPad compte alors comme un 2e écran maître). On propose d'aller sur /combine.
+function suggestCombineOnIpad() {
+  var ua = navigator.userAgent || '';
+  var ipad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 0);
+  if (!ipad || window.innerHeight <= window.innerWidth) return;
+  var bar = document.createElement('div');
+  bar.id = 'combine-suggest';
+  bar.setAttribute('role', 'alert');
+  bar.style.cssText = 'position:fixed;left:16px;right:16px;top:16px;z-index:9999;padding:18px 22px;border-radius:24px;' +
+    'background:#f2f2f0;color:#0f0f0f;font:500 20px Outfit,system-ui,sans-serif;display:flex;align-items:center;gap:14px;';
+  bar.innerHTML = '<span style="flex:1">Cet iPad affiche l’app complète. Pour le combiné, l’adresse est <b>/combine</b>.</span>' +
+    '<a id="combine-suggest-go" style="padding:14px 22px;border-radius:99px;background:#0f0f0f;color:#f2f2f0;text-decoration:none">Ouvrir le combiné</a>' +
+    '<button id="combine-suggest-no" style="padding:14px 22px;border-radius:99px;border:1.5px solid #0f0f0f;background:none;font:inherit">Rester</button>';
+  document.body.appendChild(bar);
+  document.getElementById('combine-suggest-go').href = '/combine?token=' + encodeURIComponent(window.AUTH_TOKEN || '');
+  document.getElementById('combine-suggest-no').addEventListener('click', function() { bar.parentNode.removeChild(bar); });
+}
+
 document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', suggestCombineOnIpad);

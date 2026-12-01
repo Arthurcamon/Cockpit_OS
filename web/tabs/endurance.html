@@ -3,6 +3,20 @@
      Styles : web/css/endurance.css · logique : web/js/endurance.js.
      Ancienne version : archive/endurance-v1/.
 
+     REFONTE S2 (2026-11-25, docs/ipad/TRANSITIONS.md) : Endurance = PAGE UNIQUE (l'ancienne page Course). Plus
+     d'onglets, de page Média, de page Fanatec ni de bas d'écran (Média : onglet Média de l'iPad ; Fanatec : panneau
+     partagé, étape S6). LIVE / ATTENTE vient du serveur (race.state) : en ATTENTE, un écran d'attente animé remplace
+     la page ; « Quitter » reste toujours possible.
+
+     REFONTE R2 (2026-11-21) : page Course = bandeau de session (position, temps restant, tour, heure, piste/air +
+     drapeau, batterie) + classement (1er + vous ±4, filtre HY / P2 / GT3) ; bande jaune en haut sous drapeau jaune ;
+     onglet Classement provisoire retiré ; chronos et carburant gardés à droite jusqu'à R3 (carte, chronos, relais).
+
+     REFONTE R1 (2026-11-21, chantier combiné iPad, docs/ipad/) : design « Nothing sombre », barre du haut de la
+     maquette v8 (docs/ipad/maquette/Combine-T-maquette.html) : onglets Course · Média · Fanatec (+ Classement
+     provisoire jusqu'à R2), « Touches » (lettres sur les boutons de l'iPad), « Quitter » ; page Button box retirée
+     (elle est sur l'iPad) ; écran « En attente du jeu ». Onglets synchronisés avec l'iPad (scene.set / scene.goto).
+
      ÉTAPES 1.1-1.6 — structure (bandeau du haut, changement de page, bandeau
      course compact, bas d'écran commun) et les 5 pages : Course, Médias & son,
      Button box, Classement, Fanatec (interface seule, valeurs fictives).
@@ -11,197 +25,58 @@
      n'est rempli que par la télémétrie (Endurance.render, endurance.js).
      ═══════════════════════════════════════════════════════════════════════════ -->
 <div class="en-root is-offline" id="en-root" data-page="course">
+  <div class="en-flagband" aria-hidden="true"></div>
 
-  <!-- ═══ BANDEAU DU HAUT ═══ -->
-  <div class="en-panel en-top">
-    <div class="en-top__nav">
-      <div class="en-top__pad">
-        <button type="button" class="en-back" id="en-back" aria-label="Quitter le plein écran (retour Automobile)">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
-        </button>
-      </div>
-      <span class="en-sep" aria-hidden="true"></span>
-      <div class="en-tabs" role="tablist" aria-label="Pages du tableau de bord">
-        <button type="button" class="en-tab is-selected" role="tab" aria-selected="true"  data-page="course">Course</button>
-        <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="medias">Médias</button>
-        <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="boutons">Button box</button>
-        <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="classement">Classement</button>
-        <button type="button" class="en-tab" role="tab" aria-selected="false" data-page="fanatec">Fanatec</button>
-      </div>
-    </div>
-    <span class="en-sep" aria-hidden="true"></span>
-    <div class="en-top__info en-data">
-      <div class="en-top__stat en-top__stat--wide"><span class="en-top__v" id="en-remaining">--:--:--</span><span class="en-top__l">RACE</span></div>
-      <span class="en-sep" aria-hidden="true"></span>
-      <div class="en-top__stat"><span class="en-top__v" id="en-position">--</span><span class="en-top__l">POS</span></div>
-      <span class="en-sep" aria-hidden="true"></span>
-      <div class="en-top__stat"><span class="en-top__v" id="en-lap">--</span><span class="en-top__l">LAP</span></div>
-      <span class="en-sep" aria-hidden="true"></span>
-      <div class="en-top__stat"><span class="en-top__v en-top__v--dim" id="en-game-time">--:--</span><span class="en-top__l">TIME</span></div>
-      <span class="en-sep" aria-hidden="true"></span>
-      <div class="en-top__pad">
-        <div class="en-flag" id="en-flag" role="status" aria-label="Aucun drapeau">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"></path><path d="M5 4h12l-2.5 4.5L17 13H5"></path></svg>
-          <span class="en-flag__label" id="en-flag-label"></span>
-        </div>
-      </div>
-    </div>
+  <!-- ═══ BARRE DU HAUT (maquette v8) ═══ -->
+  <div class="en-top">
+    <span class="en-chip" id="en-stype">--</span>
+    <span class="en-top__grow"></span>
+    <button type="button" class="en-pill" id="en-keys" aria-pressed="false" title="Afficher les touches sur les boutons de l'iPad">Touches</button>
+    <button type="button" class="en-pill" id="en-back" aria-label="Quitter le plein écran (retour Automobile)">Quitter</button>
   </div>
-
-  <!-- ═══ BANDEAU COURSE COMPACT (pages secondaires) ═══ -->
-  <div class="en-panel en-band en-data">
-    <span class="en-band__gear" id="en-band-gear">–</span>
-    <div class="en-band__cell"><span class="en-band__l">VITESSE</span><span class="en-band__v" id="en-band-speed">--</span></div>
-    <div class="en-band__cell"><span class="en-band__l">DELTA</span><span class="en-band__v" id="en-band-delta">--</span></div>
-    <div class="en-band__cell"><span class="en-band__l">DERNIER</span><span class="en-band__v" id="en-band-last">--:--.---</span></div>
-    <div class="en-band__cell"><span class="en-band__l">MEILLEUR</span><span class="en-band__v en-c-best" id="en-band-best">--:--.---</span></div>
-    <div class="en-band__cell"><span class="en-band__l">CARBURANT</span><span class="en-band__v"><span id="en-band-fuel-laps">--</span> <span class="en-band__u">tours</span></span></div>
-  </div>
-
-  <!-- Bandeau orange qui remplace le bandeau compact quand le stand est imposé ce tour -->
-  <div class="en-stand" id="en-stand" role="alert">STAND CE TOUR</div>
 
   <!-- ═══ PAGES (construites une par une) ═══ -->
   <div class="en-page en-page--course en-data">
-
-    <!-- Colonne gauche : voyants + pneus -->
-    <div class="en-col">
-      <!-- Voyants : reflet de l'état de la voiture. Aucune commande n'existe côté
-           serveur pour ces 5 fonctions : les boutons sont inactifs pour l'instant. -->
-      <div class="en-panel en-leds">
-        <button type="button" class="en-led en-led--lights" id="en-led-lights" aria-label="Phares" aria-pressed="false">
-          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5c4.4 0 8 3.1 8 7s-3.6 7-8 7c-1.1 0-2-.9-2-2V7c0-1.1.9-2 2-2z"></path><path d="M3 8h5M3 12h5M3 16h5"></path></svg>
-        </button>
-        <button type="button" class="en-led en-led--wipers" id="en-led-wipers" aria-label="Essuie-glaces">
-          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15a12 12 0 0 1 18 0l-2 4H5z"></path><path d="M12 19l-4-9"></path></svg>
-          <span class="en-led__badge" id="en-led-wipers-badge"></span>
-        </button>
-        <button type="button" class="en-led en-led--pit en-led--txt" id="en-led-pit" aria-label="Limiteur des stands" aria-pressed="false">PIT</button>
-        <button type="button" class="en-led en-led--engine" id="en-led-engine" aria-label="Moteur" aria-pressed="false">
-          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h2l2-3h6l2 3h2v6h-2l-2 2H8l-2-2H4z"></path><path d="M11 10l-1 3h3l-1 3"></path></svg>
-        </button>
-        <button type="button" class="en-led en-led--txt" id="en-led-drs" aria-label="DRS">DRS</button>
-      </div>
-
-      <!-- Pneus & freins : 4 quadrants séparés par des filets, pastille de gomme en en-tête -->
-      <div class="en-panel en-tires">
-        <div class="en-tires__head">
-          <span class="en-cap">PNEUS &amp; FREINS</span>
-          <span class="en-tires__cmp" id="en-tires-cmp" hidden></span>
-        </div>
-        <div class="en-tires__grid">
-        <div class="en-tire">
-          <div class="en-tire__head">
-            <span class="en-tire__pos">AVG</span>
-            <span class="en-tire__chip" id="en-tire-chip-fl" aria-hidden="true"></span>
-          </div>
-          <span class="en-tire__temp"><span id="en-tire-temp-fl">--</span><small>°C</small></span>
-          <div class="en-tire__wear">
-            <span class="en-tire__wl">USURE</span>
-            <span class="en-tire__wv"><b id="en-tire-wear-fl">--</b><small>%</small></span>
-          </div>
-          <div class="en-tire__row">
-            <span><b id="en-tire-psi-fl">--</b><small>psi</small></span>
-            <span><b id="en-tire-brake-fl">--</b><small>°C</small></span>
-          </div>
-        </div>
-        <div class="en-tire">
-          <div class="en-tire__head">
-            <span class="en-tire__pos">AVD</span>
-            <span class="en-tire__chip" id="en-tire-chip-fr" aria-hidden="true"></span>
-          </div>
-          <span class="en-tire__temp"><span id="en-tire-temp-fr">--</span><small>°C</small></span>
-          <div class="en-tire__wear">
-            <span class="en-tire__wl">USURE</span>
-            <span class="en-tire__wv"><b id="en-tire-wear-fr">--</b><small>%</small></span>
-          </div>
-          <div class="en-tire__row">
-            <span><b id="en-tire-psi-fr">--</b><small>psi</small></span>
-            <span><b id="en-tire-brake-fr">--</b><small>°C</small></span>
-          </div>
-        </div>
-        <div class="en-tire">
-          <div class="en-tire__head">
-            <span class="en-tire__pos">ARG</span>
-            <span class="en-tire__chip" id="en-tire-chip-rl" aria-hidden="true"></span>
-          </div>
-          <span class="en-tire__temp"><span id="en-tire-temp-rl">--</span><small>°C</small></span>
-          <div class="en-tire__wear">
-            <span class="en-tire__wl">USURE</span>
-            <span class="en-tire__wv"><b id="en-tire-wear-rl">--</b><small>%</small></span>
-          </div>
-          <div class="en-tire__row">
-            <span><b id="en-tire-psi-rl">--</b><small>psi</small></span>
-            <span><b id="en-tire-brake-rl">--</b><small>°C</small></span>
-          </div>
-        </div>
-        <div class="en-tire">
-          <div class="en-tire__head">
-            <span class="en-tire__pos">ARD</span>
-            <span class="en-tire__chip" id="en-tire-chip-rr" aria-hidden="true"></span>
-          </div>
-          <span class="en-tire__temp"><span id="en-tire-temp-rr">--</span><small>°C</small></span>
-          <div class="en-tire__wear">
-            <span class="en-tire__wl">USURE</span>
-            <span class="en-tire__wv"><b id="en-tire-wear-rr">--</b><small>%</small></span>
-          </div>
-          <div class="en-tire__row">
-            <span><b id="en-tire-psi-rr">--</b><small>psi</small></span>
-            <span><b id="en-tire-brake-rr">--</b><small>°C</small></span>
-          </div>
-        </div>
-        </div>
-      </div>
+    <!-- Bandeau de session (maquette v8) -->
+    <div class="en-panel en-sess">
+      <div><span class="en-cap2">Position <span class="en-s-class" id="en-s-class"></span></span><span class="en-num en-num--big"><span id="en-s-pos">--</span><small id="en-s-total"></small></span></div>
+      <div><span class="en-cap2" id="en-s-tl-cap">Temps restant</span><span class="en-num en-num--big" id="en-s-tl">--:--</span></div>
+      <div><span class="en-cap2">Tour</span><span class="en-num en-num--sm"><span id="en-s-lap">--</span><small id="en-s-laps"></small></span></div>
+      <div><span class="en-cap2">Heure</span><span class="en-num en-num--sm" id="en-s-clock">--:--</span></div>
+      <div><span class="en-cap2">Piste · air</span><span class="en-num en-num--sm"><span id="en-s-track">--</span><small id="en-s-air"></small></span><span class="en-chip en-chip--flag" id="en-s-flag">--</span></div>
+      <div><span class="en-cap2">Batterie</span><span class="en-batt" id="en-s-batt"><span class="en-num en-num--sm" id="en-s-batt-v">--</span><span class="en-batt__cells" id="en-s-batt-c"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></div>
     </div>
-
-    <!-- Widget central : normal, ou « prise de contrôle » (PIT LIMITER / IGN OFF / ENG OFF) -->
-    <div class="en-center" id="en-center" data-take="">
-      <div class="en-ctr-normal">
-        <div class="en-delta" id="en-delta-box"><span id="en-delta" aria-label="Delta">--</span></div>
-        <div class="en-sectors">
-          <div class="en-sector" id="en-sector-1">S1</div>
-          <div class="en-sector" id="en-sector-2">S2</div>
-          <div class="en-sector" id="en-sector-3">S3</div>
+    <div class="en-cbody">
+      <!-- Classement : le 1er, puis vous et les 4 voitures devant / derrière ; lignes créées une fois (endurance.js) -->
+      <div class="en-panel en-std">
+        <div class="en-std__h"><span class="en-std__t">Classement</span>
+          <button type="button" class="en-filt is-on" data-f="all">Tous</button><button type="button" class="en-filt" data-f="HY">HY</button><button type="button" class="en-filt" data-f="P2">P2</button><button type="button" class="en-filt" data-f="GT3">GT3</button>
         </div>
-        <div class="en-gearbox">
-          <span class="en-gear" id="en-gear" aria-label="Rapport engagé">–</span>
-          <span class="en-rpm" id="en-rpm" aria-label="Régime moteur">--</span>
-        </div>
-        <div class="en-pedals" aria-hidden="true">
-          <span class="en-pedal"><span class="en-pedal__fill en-pedal__fill--thr" id="en-throttle"></span></span>
-          <span class="en-pedal"><span class="en-pedal__fill en-pedal__fill--brk" id="en-brake"></span></span>
-        </div>
-        <span class="en-speed" id="en-speed" aria-label="Vitesse en km/h">--</span>
-        <div class="en-temps" id="en-temps">
-          <span class="en-temp"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#A7B3CC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"></path><path d="M12 9v7"></path></svg><span class="en-temp__l">AIR</span><span class="en-temp__v"><span id="en-air">--</span>°C</span></span>
-          <span class="en-temp"><span class="en-temp__v"><span id="en-track">--</span>°C</span><span class="en-temp__l">PISTE</span><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#A7B3CC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"></path><path d="M12 9v7"></path></svg></span>
-        </div>
-        <div class="en-stand-pill" id="en-stand-pill" role="alert">STAND CE TOUR</div>
+        <div class="en-sr en-sr--hd"><span></span><span>P</span><span>N°</span><span>Équipe</span><span>Écart</span><span>Int.</span><span></span></div>
+        <div class="en-std__rows" id="en-std-rows"></div>
       </div>
-      <div class="en-ctr-take">
-        <div class="en-take en-take--pit">
-          <span class="en-take__title">PIT LIMITER</span>
-          <span class="en-take__speed" id="en-take-speed" aria-label="Vitesse">--</span>
-          <span class="en-take__unit">KM/H</span>
-          <span class="en-take__gear" id="en-take-gear" aria-label="Rapport engagé">–</span>
-        </div>
-        <div class="en-take en-take--off">
-          <div class="en-take__word"><span id="en-take-word">ENG</span><span>OFF</span></div>
-          <span class="en-take__row">
-            <span class="en-take__sp"><span id="en-take-speed2" aria-label="Vitesse">--</span><small>KM/H</small></span>
-            <span id="en-take-gear2" aria-label="Rapport engagé">–</span>
-          </span>
-        </div>
-        <span class="en-take__tag" id="en-take-tag">PIT LIMITER</span>
+      <!-- Colonne droite (R3a) : chronos + courbe des 10 derniers tours, relais (verdict + frise), carburant / VE.
+           La carte du circuit (R3b) est au-dessus. -->
+      <div class="en-col en-cright">
+      <!-- Carte du circuit (R3b) : tracé enregistré une fois par circuit (serveur), voitures placées par leur position sur la piste -->
+      <div class="en-panel en-map" id="en-map">
+        <svg class="en-map__svg" id="en-map-svg" viewBox="0 0 640 230" aria-hidden="true"></svg>
+        <span class="en-map__msg" id="en-map-msg">pas de circuit</span>
       </div>
-    </div>
-
-    <!-- Colonne droite : temps au tour + widget carburant / énergie virtuelle (la batterie est dans le bas d'écran commun) -->
-    <div class="en-col">
       <div class="en-panel en-laps" id="en-laps">
-        <div class="en-laps__cell"><span class="en-laps__l">Prédit</span><span class="en-laps__v en-laps__v--pred" id="en-predicted">--:--.---</span></div>
-        <div class="en-laps__cell en-laps__cell--last" id="en-laps-last"><span class="en-laps__l">Dernier</span><span class="en-laps__v en-laps__v--last" id="en-last-lap">--:--.---</span></div>
-        <div class="en-laps__cell"><span class="en-laps__l">Meilleur</span><span class="en-laps__v en-laps__v--best" id="en-best-lap">--:--.---</span></div>
+        <div class="en-laps__row">
+          <div class="en-laps__cell"><span class="en-laps__l">Prédit</span><span class="en-laps__v en-laps__v--pred" id="en-predicted">--:--.---</span></div>
+          <div class="en-laps__cell en-laps__cell--last" id="en-laps-last"><span class="en-laps__l">Dernier</span><span class="en-laps__v en-laps__v--last" id="en-last-lap">--:--.---</span></div>
+          <div class="en-laps__cell"><span class="en-laps__l">Meilleur</span><span class="en-laps__v en-laps__v--best" id="en-best-lap">--:--.---</span></div>
+        </div>
+        <div class="en-spark" id="en-spark"><span class="en-spark__l">10 derniers tours</span><svg class="en-spark__svg" id="en-spark-svg" viewBox="0 0 640 90" preserveAspectRatio="none" aria-hidden="true"></svg><span class="en-spark__e" id="en-spark-empty">pas encore de tour bouclé</span></div>
+      </div>
+
+      <!-- Relais : tient-on jusqu'à l'arrivée ? Frise tour actuel → arrêt prévu → arrivée (calcul sur les données du jeu) -->
+      <div class="en-panel en-rel" id="en-rel">
+        <div class="en-rel__top"><b class="en-rel__v" id="en-rel-v">--</b><span class="en-rel__sub" id="en-rel-sub"></span></div>
+        <div class="en-rel__bar"><i class="en-rel__fill" id="en-rel-fill"></i><i class="en-rel__stop" id="en-rel-stop"></i></div>
+        <div class="en-rel__lab"><span id="en-rel-l">Tour --</span><span id="en-rel-m"></span><span id="en-rel-r">Arrivée --</span></div>
       </div>
 
       <!-- Fuel / VE : un seul affichage à la fois ; toucher le widget pour changer -->
@@ -225,356 +100,22 @@
           </div>
         </div>
       </div>
-    </div>
-  </div>
-  <!-- Page Médias & son : lecteur (état média partagé avec Deezer/la notch) +
-       mixeur de course (volumes pilotés par le serveur). Voir endurance.js. -->
-  <div class="en-page en-page--medias">
-    <div class="en-panel en-player">
-      <div class="en-player__top">
-        <span class="en-player__cover">
-          <img id="en-media-cover" alt="" hidden>
-          <svg id="en-media-cover-ph" width="96" height="96" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
-        </span>
-        <div class="en-player__meta">
-          <span class="en-player__source" id="en-media-source">AUCUNE LECTURE</span>
-          <span class="en-player__title" id="en-media-title">--</span>
-          <span class="en-player__artist" id="en-media-artist">--</span>
-        </div>
-      </div>
-      <div class="en-player__progress">
-        <button type="button" class="en-seek" id="en-media-seek" aria-label="Position dans le titre">
-          <span class="en-seek__track"><span class="en-seek__fill" id="en-media-progress"></span></span>
-        </button>
-        <div class="en-player__times"><span id="en-media-pos">0:00</span><span id="en-media-dur">0:00</span></div>
-      </div>
-      <div class="en-transport">
-        <button type="button" class="en-tr en-tr--side" id="en-media-shuffle" aria-label="Aléatoire" aria-pressed="false">
-          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>
-        </button>
-        <button type="button" class="en-tr en-tr--skip" id="en-media-prev" aria-label="Précédent">
-          <svg width="56" height="56" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 5.5v13L9 12z"></path><rect x="5" y="5.5" width="2.6" height="13" rx="1"></rect></svg>
-        </button>
-        <button type="button" class="en-tr en-tr--play" id="en-media-play" aria-label="Lecture">
-          <svg class="en-tr__pause" width="51" height="51" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>
-          <svg class="en-tr__play" width="51" height="51" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z"></path></svg>
-        </button>
-        <button type="button" class="en-tr en-tr--skip" id="en-media-next" aria-label="Suivant">
-          <svg width="56" height="56" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 5.5v13L15 12z"></path><rect x="16.4" y="5.5" width="2.6" height="13" rx="1"></rect></svg>
-        </button>
-        <button type="button" class="en-tr en-tr--side" id="en-media-repeat" aria-label="Répétition désactivée">
-          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"></path><path d="M3 11V9a3 3 0 0 1 3-3h15"></path><path d="M7 22l-4-4 4-4"></path><path d="M21 13v2a3 3 0 0 1-3 3H3"></path></svg>
-          <span class="en-tr__one">1</span>
-        </button>
-      </div>
-    </div>
-
-    <div class="en-panel en-mixer">
-      <div class="en-mixer__grid">
-          <div class="en-ch" data-ch="master">
-            <div class="en-ch__head"><span class="en-ch__name">Général</span>
-            <span class="en-ch__val" id="en-mix-val-master">--</span></div>
-            <button type="button" class="en-ch__slider" id="en-mix-slider-master" role="slider" aria-label="Volume Général" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-master"></span><span class="en-ch__thumb" id="en-mix-thumb-master"></span></span>
-            </button>
-            <div class="en-ch__steps">
-              <button type="button" class="en-ch__step" data-step="-5" aria-label="Baisser Général">−</button>
-              <button type="button" class="en-ch__step" data-step="5" aria-label="Monter Général">+</button>
-            </div>
-            <button type="button" class="en-ch__mute" id="en-mix-mute-master" aria-pressed="false" aria-label="Couper Général">
-              <svg class="en-ch__ico-on" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
-              <svg class="en-ch__ico-off" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M22 9l-6 6M16 9l6 6"></path></svg>
-            </button>
-          </div>
-          <div class="en-ch" data-ch="jeu">
-            <div class="en-ch__head"><span class="en-ch__name">Jeu</span>
-            <span class="en-ch__val" id="en-mix-val-jeu">--</span></div>
-            <button type="button" class="en-ch__slider" id="en-mix-slider-jeu" role="slider" aria-label="Volume Jeu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-jeu"></span><span class="en-ch__thumb" id="en-mix-thumb-jeu"></span></span>
-            </button>
-            <div class="en-ch__steps">
-              <button type="button" class="en-ch__step" data-step="-5" aria-label="Baisser Jeu">−</button>
-              <button type="button" class="en-ch__step" data-step="5" aria-label="Monter Jeu">+</button>
-            </div>
-            <button type="button" class="en-ch__mute" id="en-mix-mute-jeu" aria-pressed="false" aria-label="Couper Jeu">
-              <svg class="en-ch__ico-on" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
-              <svg class="en-ch__ico-off" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M22 9l-6 6M16 9l6 6"></path></svg>
-            </button>
-          </div>
-          <div class="en-ch" data-ch="musique">
-            <div class="en-ch__head"><span class="en-ch__name">Musique</span>
-            <span class="en-ch__val" id="en-mix-val-musique">--</span></div>
-            <button type="button" class="en-ch__slider" id="en-mix-slider-musique" role="slider" aria-label="Volume Musique" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-musique"></span><span class="en-ch__thumb" id="en-mix-thumb-musique"></span></span>
-            </button>
-            <div class="en-ch__steps">
-              <button type="button" class="en-ch__step" data-step="-5" aria-label="Baisser Musique">−</button>
-              <button type="button" class="en-ch__step" data-step="5" aria-label="Monter Musique">+</button>
-            </div>
-            <button type="button" class="en-ch__mute" id="en-mix-mute-musique" aria-pressed="false" aria-label="Couper Musique">
-              <svg class="en-ch__ico-on" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
-              <svg class="en-ch__ico-off" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M22 9l-6 6M16 9l6 6"></path></svg>
-            </button>
-          </div>
-          <div class="en-ch" data-ch="vocal">
-            <div class="en-ch__head"><span class="en-ch__name">Discord</span>
-            <span class="en-ch__val" id="en-mix-val-vocal">--</span></div>
-            <button type="button" class="en-ch__slider" id="en-mix-slider-vocal" role="slider" aria-label="Volume Discord" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-              <span class="en-ch__track"><span class="en-ch__fill" id="en-mix-fill-vocal"></span><span class="en-ch__thumb" id="en-mix-thumb-vocal"></span></span>
-            </button>
-            <div class="en-ch__steps">
-              <button type="button" class="en-ch__step" data-step="-5" aria-label="Baisser Discord">−</button>
-              <button type="button" class="en-ch__step" data-step="5" aria-label="Monter Discord">+</button>
-            </div>
-            <button type="button" class="en-ch__mute" id="en-mix-mute-vocal" aria-pressed="false" aria-label="Couper Discord">
-              <svg class="en-ch__ico-on" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"></path></svg>
-              <svg class="en-ch__ico-off" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"></path><path d="M22 9l-6 6M16 9l6 6"></path></svg>
-            </button>
-          </div>
       </div>
     </div>
   </div>
-  <!-- Page Button box. Seuls Échap et Quitter ont une commande côté serveur
-       (game.action). Les 7 autres boutons sont visibles mais INACTIFS
-       (aria-disabled) : aucune commande n'existe encore pour eux. Phares,
-       Essuie-glaces et Limiteur reflètent quand même l'état reçu de la voiture. -->
-  <div class="en-page en-page--boutons en-data">
-      <button type="button" class="en-bb en-bb--blue" id="en-bb-lights" aria-disabled="true">
-        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5c4.4 0 8 3.1 8 7s-3.6 7-8 7c-1.1 0-2-.9-2-2V7c0-1.1.9-2 2-2z"></path><path d="M3 8h5M3 12h5M3 16h5"></path></svg>
-        <span class="en-bb__txt"><span class="en-bb__title">Phares</span><span class="en-bb__state" id="en-bb-lights-state">--</span></span>
-      </button>
-      <button type="button" class="en-bb en-bb--white" id="en-bb-flash" aria-disabled="true">
-        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5c4.4 0 8 3.1 8 7s-3.6 7-8 7c-1.1 0-2-.9-2-2V7c0-1.1.9-2 2-2z"></path><path d="M2 6l5 2M2 12h6M2 18l5-2"></path></svg>
-        <span class="en-bb__txt"><span class="en-bb__title">Appel de phares</span><span class="en-bb__state" id="en-bb-flash-state">Maintenir</span></span>
-      </button>
-      <button type="button" class="en-bb en-bb--green" id="en-bb-ignition" aria-disabled="true">
-        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M11 12l9-9M17 6l3 3M15 8l2 2"></path></svg>
-        <span class="en-bb__txt"><span class="en-bb__title">Contact</span><span class="en-bb__state" id="en-bb-ignition-state">--</span></span>
-      </button>
-      <button type="button" class="en-bb en-bb--orange" id="en-bb-starter" aria-disabled="true">
-        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5"></path><path d="M8.5 9.5a5 5 0 1 0 7 0"></path></svg>
-        <span class="en-bb__txt"><span class="en-bb__title">Démarreur</span><span class="en-bb__state" id="en-bb-starter-state">Maintenir</span></span>
-      </button>
-      <button type="button" class="en-bb en-bb--cyan" id="en-bb-wipers" aria-disabled="true">
-        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15a12 12 0 0 1 18 0l-2 4H5z"></path><path d="M12 19l-4-9"></path></svg>
-        <span class="en-bb__txt"><span class="en-bb__title">Essuie-glaces</span><span class="en-bb__state" id="en-bb-wipers-state">Mode : --</span></span>
-      </button>
-      <button type="button" class="en-bb en-bb--orange" id="en-bb-limiter" aria-disabled="true">
-        <span class="en-bb__pit">PIT</span>
-        <span class="en-bb__txt"><span class="en-bb__title">Limiteur stand</span><span class="en-bb__state" id="en-bb-limiter-state">--</span></span>
-      </button>
-      <button type="button" class="en-bb " id="en-bb-view" aria-disabled="true">
-        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h3l2-2h4l2 2h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-        <span class="en-bb__txt"><span class="en-bb__title">Vue caméra</span><span class="en-bb__state" id="en-bb-view-state">Actuelle : --</span></span>
-      </button>
-      <button type="button" class="en-bb " id="en-bb-esc">
-        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M14 9l-4 3 4 3"></path></svg>
-        <span class="en-bb__txt"><span class="en-bb__title">Échap</span><span class="en-bb__state" id="en-bb-esc-state">Menu / pause du jeu</span></span>
-      </button>
-      <button type="button" class="en-bb en-bb--danger" id="en-bb-quit">
-        <svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 16l-4-4 4-4M6 12h10"></path></svg>
-        <span class="en-bb__txt"><span class="en-bb__title">Quitter</span><span class="en-bb__state" id="en-bb-quit-state">Confirmation demandée</span></span>
-      </button>
-  </div>
-  <!-- Page Classement. Les 10 lignes existent une fois pour toutes : la
-       télémétrie ne fait que changer leur texte (aucune reconstruction). -->
-  <div class="en-page en-page--classement en-data">
-    <div class="en-panel en-st">
-      <div class="en-st__head">
-        <span class="en-cap">CLASSEMENT</span>
-        <span class="en-st__me">P<span id="en-st-mypos">--</span><span class="en-st__total"> / <span id="en-st-total">--</span></span><span class="en-st__dot"> · </span><span id="en-st-myclass">--</span> P<span id="en-st-myclasspos">--</span></span>
-      </div>
-      <div class="en-st__cols"><span>POS</span><span>N°</span><span>CAT</span><span>PILOTE</span><span class="en-st__r">GAP</span><span class="en-st__r">INT</span></div>
-        <div class="en-st__row" id="en-st-row-0" hidden>
-          <span class="en-st__pos" id="en-st-pos-0"></span>
-          <span class="en-st__num" id="en-st-num-0"></span>
-          <span class="en-st__cat" id="en-st-cat-0"></span>
-          <span class="en-st__name" id="en-st-name-0"></span>
-          <span class="en-st__gap" id="en-st-gap-0"></span>
-          <span class="en-st__int" id="en-st-int-0"></span>
-        </div>
-        <div class="en-st__row" id="en-st-row-1" hidden>
-          <span class="en-st__pos" id="en-st-pos-1"></span>
-          <span class="en-st__num" id="en-st-num-1"></span>
-          <span class="en-st__cat" id="en-st-cat-1"></span>
-          <span class="en-st__name" id="en-st-name-1"></span>
-          <span class="en-st__gap" id="en-st-gap-1"></span>
-          <span class="en-st__int" id="en-st-int-1"></span>
-        </div>
-        <div class="en-st__row" id="en-st-row-2" hidden>
-          <span class="en-st__pos" id="en-st-pos-2"></span>
-          <span class="en-st__num" id="en-st-num-2"></span>
-          <span class="en-st__cat" id="en-st-cat-2"></span>
-          <span class="en-st__name" id="en-st-name-2"></span>
-          <span class="en-st__gap" id="en-st-gap-2"></span>
-          <span class="en-st__int" id="en-st-int-2"></span>
-        </div>
-        <div class="en-st__row" id="en-st-row-3" hidden>
-          <span class="en-st__pos" id="en-st-pos-3"></span>
-          <span class="en-st__num" id="en-st-num-3"></span>
-          <span class="en-st__cat" id="en-st-cat-3"></span>
-          <span class="en-st__name" id="en-st-name-3"></span>
-          <span class="en-st__gap" id="en-st-gap-3"></span>
-          <span class="en-st__int" id="en-st-int-3"></span>
-        </div>
-        <div class="en-st__row" id="en-st-row-4" hidden>
-          <span class="en-st__pos" id="en-st-pos-4"></span>
-          <span class="en-st__num" id="en-st-num-4"></span>
-          <span class="en-st__cat" id="en-st-cat-4"></span>
-          <span class="en-st__name" id="en-st-name-4"></span>
-          <span class="en-st__gap" id="en-st-gap-4"></span>
-          <span class="en-st__int" id="en-st-int-4"></span>
-        </div>
-        <div class="en-st__row" id="en-st-row-5" hidden>
-          <span class="en-st__pos" id="en-st-pos-5"></span>
-          <span class="en-st__num" id="en-st-num-5"></span>
-          <span class="en-st__cat" id="en-st-cat-5"></span>
-          <span class="en-st__name" id="en-st-name-5"></span>
-          <span class="en-st__gap" id="en-st-gap-5"></span>
-          <span class="en-st__int" id="en-st-int-5"></span>
-        </div>
-        <div class="en-st__row" id="en-st-row-6" hidden>
-          <span class="en-st__pos" id="en-st-pos-6"></span>
-          <span class="en-st__num" id="en-st-num-6"></span>
-          <span class="en-st__cat" id="en-st-cat-6"></span>
-          <span class="en-st__name" id="en-st-name-6"></span>
-          <span class="en-st__gap" id="en-st-gap-6"></span>
-          <span class="en-st__int" id="en-st-int-6"></span>
-        </div>
-        <div class="en-st__row" id="en-st-row-7" hidden>
-          <span class="en-st__pos" id="en-st-pos-7"></span>
-          <span class="en-st__num" id="en-st-num-7"></span>
-          <span class="en-st__cat" id="en-st-cat-7"></span>
-          <span class="en-st__name" id="en-st-name-7"></span>
-          <span class="en-st__gap" id="en-st-gap-7"></span>
-          <span class="en-st__int" id="en-st-int-7"></span>
-        </div>
-        <div class="en-st__row" id="en-st-row-8" hidden>
-          <span class="en-st__pos" id="en-st-pos-8"></span>
-          <span class="en-st__num" id="en-st-num-8"></span>
-          <span class="en-st__cat" id="en-st-cat-8"></span>
-          <span class="en-st__name" id="en-st-name-8"></span>
-          <span class="en-st__gap" id="en-st-gap-8"></span>
-          <span class="en-st__int" id="en-st-int-8"></span>
-        </div>
-        <div class="en-st__row" id="en-st-row-9" hidden>
-          <span class="en-st__pos" id="en-st-pos-9"></span>
-          <span class="en-st__num" id="en-st-num-9"></span>
-          <span class="en-st__cat" id="en-st-cat-9"></span>
-          <span class="en-st__name" id="en-st-name-9"></span>
-          <span class="en-st__gap" id="en-st-gap-9"></span>
-          <span class="en-st__int" id="en-st-int-9"></span>
-        </div>
-        <div class="en-st__empty" id="en-st-empty">Aucun classement reçu</div>
-    </div>
-    <div class="en-panel en-sum">
-      <span class="en-cap">RÉSUMÉ DES TOURS</span>
-      <div class="en-sum__row"><span class="en-sum__l">Prédit</span><span class="en-sum__v en-sum__v--pred" id="en-sum-predicted">--:--.---</span></div>
-      <div class="en-sum__row"><span class="en-sum__l">Dernier</span><span class="en-sum__v en-sum__v--last" id="en-sum-last">--:--.---</span></div>
-      <div class="en-sum__row"><span class="en-sum__l">Meilleur</span><span class="en-sum__v en-sum__v--best" id="en-sum-best">--:--.---</span></div>
-      <div class="en-sum__line"></div>
-      <div class="en-sum__row"><span class="en-sum__l">Tour moyen</span><span class="en-sum__v2" id="en-sum-avg">--:--.---</span></div>
-      <div class="en-sum__row"><span class="en-sum__l">Arrêts effectués</span><span class="en-sum__v2" id="en-sum-stops">--</span></div>
-      <div class="en-sum__row en-sum__row--center"><span class="en-sum__l">Positions depuis le départ</span>
-        <span class="en-sum__v2 en-sum__gain" id="en-sum-gain">
-          <svg class="en-sum__up" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="gagnées"><path d="M12 19V5M5 12l7-7 7 7"></path></svg>
-          <svg class="en-sum__down" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="perdues"><path d="M12 5v14M5 12l7 7 7-7"></path></svg>
-          <span id="en-sum-gain-v">--</span>
-        </span>
-      </div>
-    </div>
-  </div>
-  <!-- Page Fanatec (Podium DD1). L'état vient du serveur (/ws/fanatec) ; les
-       panneaux de réglages sont construits par endurance.js à partir de la table
-       envoyée par le serveur. + / − règlent la base (un pas par appui) ;
-       « Enregistrer dans le profil » et « Revenir au profil » demandent une
-       confirmation qui liste les écarts (voir #en-fz-confirm). -->
-  <div class="en-page en-page--fanatec">
-    <div class="en-panel en-fz-status">
-      <div class="en-fz-status__car">
-        <span class="en-fz-status__name" id="en-fz-car">--</span>
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#626C85" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="utilise le profil"><path d="M4 12h15M13 6l6 6-6 6"></path></svg>
-        <span class="en-fz-status__name" id="en-fz-profile">--</span>
-        <span class="en-fz-status__shared" id="en-fz-shared"></span>
-        <button type="button" class="en-fz-pick" id="en-fz-pick" hidden>Choisir</button>
-      </div>
-      <div class="en-fz-status__msg" id="en-fz-msg-box"><span class="en-fz-status__dot"></span><span id="en-fz-msg"></span></div>
-      <div class="en-fz-status__actions">
-        <button type="button" class="en-fz-act en-fz-act--unlock" id="en-fz-unlock" hidden>Réactiver</button>
-        <button type="button" class="en-fz-act" id="en-fz-revert" aria-disabled="true">Revenir au profil</button>
-        <button type="button" class="en-fz-act en-fz-act--save" id="en-fz-save" aria-disabled="true">Enregistrer dans le profil</button>
-      </div>
-    </div>
-    <div class="en-fz-rows" id="en-fz-rows"></div>
+  <!-- Écran d'ATTENTE animé (S2) : remplace la page Course tant que le serveur est en ATTENTE (race.state).
+       Seules la rotation et l'opacité sont animées (pas de flou ni d'ombre : tablettes modestes). -->
+  <div class="en-wait" role="status" aria-live="polite">
+    <div class="en-wait__ring"><span class="en-wait__core"><i></i><i></i><i></i></span></div>
+    <b>En attente de SimHub</b>
+    <p>La page Course s'affiche dès que la télémétrie du jeu arrive.</p>
+    <dl class="en-wait__info">
+      <div><dt>Jeu</dt><dd id="en-wait-game">--</dd></div>
+      <div><dt>En attente depuis</dt><dd id="en-wait-since">--</dd></div>
+      <div><dt>Dernier circuit</dt><dd id="en-wait-track">--</dd></div>
+    </dl>
   </div>
 
-  <!-- ═══ BAS D'ÉCRAN COMMUN (toutes les pages sauf Fanatec) ═══ -->
-  <div class="en-bottom en-data">
-    <div class="en-panel en-settings">
-      <div class="en-settings__grid">
-        <div class="en-set en-set--tc"><span class="en-set__l">TC</span><span class="en-set__v" id="en-set-tc">--</span></div>
-        <div class="en-set en-set--tc"><span class="en-set__l">TC CUT</span><span class="en-set__v" id="en-set-tcCut">--</span></div>
-        <div class="en-set en-set--tc"><span class="en-set__l">TC SLIP</span><span class="en-set__v" id="en-set-tcSlip">--</span></div>
-        <div class="en-set en-set--arb"><span class="en-set__l">ARB AV</span><span class="en-set__v" id="en-set-arbF">--</span></div>
-        <div class="en-set en-set--arb"><span class="en-set__l">ARB AR</span><span class="en-set__v" id="en-set-arbR">--</span></div>
-        <div class="en-set en-set--abs"><span class="en-set__l">ABS</span><span class="en-set__v" id="en-set-abs">--</span></div>
-        <div class="en-set en-set--bb"><span class="en-set__l">BB BIAS</span><span class="en-set__v" id="en-set-bb">--</span></div>
-        <div class="en-set en-set--bb"><span class="en-set__l">BB MIGR</span><span class="en-set__v" id="en-set-mig">--</span></div>
-      </div>
-    </div>
-    <div class="en-panel en-hyb" id="en-hyb">
-      <div class="en-hyb__row">
-        <span class="en-hyb__pct"><span id="en-hyb-pct">--</span><small>%</small></span>
-        <span class="en-bar"><span class="en-bar__fill" id="en-hyb-bar"></span></span>
-        <span class="en-hyb__alert" id="en-hyb-alert"></span>
-      </div>
-      <div class="en-hyb__flows">
-        <span class="en-hyb__flow"><span class="en-hyb__flow-l">Régén.</span><span class="en-hyb__flow-v en-c-regen"><span id="en-hyb-regen">--</span><small> kW</small></span></span>
-        <span class="en-hyb__flow"><span class="en-hyb__flow-l">Déploi.</span><span class="en-hyb__flow-v en-c-deploy"><span id="en-hyb-deploy">--</span><small> kW</small></span></span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Télémétrie hors ligne -->
-  <div class="en-offline" role="alert">Télémétrie hors ligne — aucune donnée reçue de SimHub</div>
-
-  <!-- Confirmation « Quitter » -->
-  <div class="en-confirm" id="en-confirm" hidden>
-    <div class="en-confirm__box" role="alertdialog" aria-label="Quitter la course ?">
-      <span class="en-confirm__title">Quitter la course ?</span>
-      <span class="en-confirm__text">Le jeu reçoit la commande « Quitter ». La session en cours peut être perdue.</span>
-      <div class="en-confirm__actions">
-        <button type="button" class="en-confirm__btn" id="en-confirm-cancel">Annuler</button>
-        <button type="button" class="en-confirm__btn en-confirm__btn--danger" id="en-confirm-ok">Quitter</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Choix manuel du profil Fanatec (niveau 4 de l'identification) -->
-  <div class="en-confirm" id="en-fz-picker" hidden>
-    <div class="en-confirm__box en-fz-picker__box" role="dialog" aria-label="Choisir le profil Fanatec">
-      <span class="en-confirm__title">Quel profil est chargé dans la base ?</span>
-      <span class="en-confirm__text">Ce choix sert seulement à comparer les réglages. Il ne modifie ni la base ni les profils.</span>
-      <div class="en-fz-picker__list" id="en-fz-picker-list"></div>
-      <button type="button" class="en-confirm__btn" id="en-fz-picker-close">Fermer</button>
-    </div>
-  </div>
-
-  <!-- Confirmation Fanatec : enregistrer dans le profil / revenir au profil (sous-étape C) -->
-  <div class="en-confirm" id="en-fz-confirm" hidden>
-    <div class="en-confirm__box en-fz-picker__box" role="alertdialog" aria-label="Confirmation Fanatec">
-      <span class="en-confirm__title" id="en-fz-confirm-title"></span>
-      <span class="en-confirm__text" id="en-fz-confirm-text"></span>
-      <div class="en-fz-diff" id="en-fz-confirm-list"></div>
-      <div class="en-confirm__actions">
-        <button type="button" class="en-confirm__btn" id="en-fz-confirm-cancel">Annuler</button>
-        <button type="button" class="en-confirm__btn en-confirm__btn--danger" id="en-fz-confirm-ok">Confirmer</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Notification -->
-  <div class="en-toast" id="en-toast" role="status" hidden></div>
 </div>
 
 <script>

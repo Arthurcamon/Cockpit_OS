@@ -1,4 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════════════════
+   TOKENS — Endurance. Refonte R1 (2026-11-21, docs/ipad/) : palette « Nothing sombre » (mêmes valeurs que le
+   combiné iPad, web/css/combine.css) ; polices Outfit (interface) et Doto (gros chiffres), Space Mono (libellés).
+   Anciennes valeurs (design v48, bleu nuit / Saira) : archive/avant_endurance_R1_2026-11-21/.
    TOKENS DESIGN v48 — Endurance (HANDOFF-Endurance-v48.md, section 0)
    Source de vérité : la maquette Endurance (Main.dc.html v48). Chargé avant
    endurance.css : toute valeur qui a un token doit l'utiliser.
@@ -20,28 +23,32 @@
   --fs-hero-gear-band: 81px;
 
   /* Rayons */
-  --radius-panel: 27px;
-  --radius-control: 18px;
+  --radius-panel: 24px;
+  --radius-control: 16px;
 
   /* Couleurs */
-  --c-bg: #000000;
-  --c-panel: #0A0D18;
-  --c-text: #FFFFFF;
-  --c-text-2: #A7B3CC;
-  --c-text-3: #626C85;
-  --c-blue: #6F97FF;
-  --c-violet: #A66FFF;
-  --c-green: #4ADE95;
-  --c-orange: #FFAB5C;
-  --c-red: #FF7A6B;
-  --c-cyan: #22D3EE;
-  --c-yellow: #FACC15;
-  --c-track: #232A44;          /* rails de jauges, filets discrets */
-  --c-on-accent: #12172A;      /* texte sur fond de couleur pleine */
+  --c-bg: #0f0f0f;
+  --c-panel: #1c1c1c;
+  --c-text: #f2f2f0;
+  --c-text-2: #c8c8c4;
+  --c-text-3: #8f8f8b;
+  --c-blue: #3d8bff;
+  --c-violet: #b061ff;
+  --c-green: #2fd27a;
+  --c-orange: #ffb020;         /* alerte (ambre du combiné) */
+  --c-red: #ed2630;
+  --c-cyan: #2fc7d2;
+  --c-yellow: #ffe14a;
+  --c-track: #262626;          /* rails de jauges, filets discrets */
+  --c-on-accent: #0f0f0f;      /* texte sur fond de couleur pleine */
+  --c-ink: #f2f2f0;            /* fond des éléments actifs (onglet choisi…) */
+  --f-ui: 'Outfit', system-ui, sans-serif;
+  --f-dot: 'Doto', monospace;
+  --f-mono: 'Space Mono', monospace;
 
   /* Bordures */
-  --border-w: 2px;
-  --border-c: #3A4363;
+  --border-w: 1.5px;
+  --border-c: #333331;
   --border: var(--border-w) solid var(--border-c);
   --border-sep: 1.5px solid var(--border-c);   /* séparateurs du bandeau haut */
 

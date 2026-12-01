@@ -21,21 +21,38 @@
  *
  * Design v48 : tokens dans web/css/endurance-tokens.css ; capture + contrôles de mise en
  * page : python tests/endurance_shot.py.
+ *
+ * REFONTE R1 (2026-11-21, chantier combiné iPad, docs/ipad/) : palette « Nothing sombre » ; pages Course · Média ·
+ * Classement (provisoire, entre dans Course en R2) · Fanatec ; page Button box retirée (sur l'iPad) ; onglets
+ * synchronisés avec l'iPad (State.enduranceTab + sendScene / window.onEnduranceTabRequest, app-ws.js) ; bouton
+ * « Touches » (message buttonbox.keys, relayé par le serveur au combiné iPad).
+ *
+ * REFONTE S2 (2026-11-25, docs/ipad/TRANSITIONS.md) : Endurance = PAGE UNIQUE. Retirés : onglets, pages Média / Fanatec /
+ * Classement / Button box, synchronisation d'onglets avec l'iPad. LIVE / ATTENTE n'est plus déduit ici d'un délai sans
+ * trame : il vient du SERVEUR (message `race.state`, core/race_state.py) et les deux tablettes restent d'accord ; en
+ * ATTENTE, un écran d'attente animé remplace la page. Le code du panneau Fanatec (anciennes lignes « PAGE FANATEC ») est
+ * dans archive/avant_S2_2026-11-25/web/js/endurance.js : il sert de base à l'étape S6. Le mixeur (curseurs de volume de
+ * la notch) reste ici : la notch en dépend (window.setAppVolume…).
+ *
+ * REFONTE R2 (2026-11-21) : page Course = bandeau de session (renderSession) + classement 1er + vous ±4 avec filtre
+ * de catégorie (renderStd) ; drapeau lu dans session.flag (plugin, dérivation firstActiveFlag) : case du drapeau,
+ * puce du bandeau et bande jaune en haut ; puce de session dans la barre du haut ; onglet Classement retiré.
+ *
+ * REFONTE R3a (2026-11-25) : colonne droite = chronos (prédit / dernier / meilleur) + courbe des 10 derniers tours
+ * (renderChrono), relais (verdict + frise, renderRelay), carburant / VE. Code mort de R2 retiré (pneus, voyants, secteurs,
+ * widget central, case drapeau, bandeaux).
+ *
+ * R3b (2026-11-25) : carte du circuit (renderMap) : tracé enregistré par le serveur (core/track_map.py), voitures placées par
+ * leur position sur la piste, vous en blanc cerclé ; sans tracé, un message.
  */
 
 'use strict';
 
 window.Endurance = (function () {
 
-  var C = { blue: '#6F97FF', violet: '#A66FFF', green: '#4ADE95', orange: '#FFAB5C',
-            red: '#FF7A6B', cyan: '#22D3EE', white: '#FFFFFF', text2: '#A7B3CC', text3: '#626C85' };
-
-  // Une trame toutes les ~80 ms en roulant : au-delà de ce délai sans trame,
-  // la télémétrie est considérée hors ligne (jeu fermé, SimHub arrêté...).
-  var OFFLINE_AFTER_MS = 3000;
-  // Rapport en orange à partir de cette fraction du régime maxi (seuil de
-  // passage). rpmShiftLight1/2 du plugin ne sont pas exploitables (1.0 / 0.88).
-  var SHIFT_RPM_RATIO = 0.98;
+  // Palette « Nothing sombre » (mêmes valeurs que web/css/endurance-tokens.css et le combiné iPad)
+  var C = { blue: '#3d8bff', violet: '#b061ff', green: '#2fd27a', orange: '#ffb020',
+            red: '#ed2630', cyan: '#2fc7d2', white: '#f2f2f0', text2: '#c8c8c4', text3: '#8f8f8b' };
 
   var root = null;
   var initialized = false;
@@ -76,95 +93,44 @@ window.Endurance = (function () {
   // AUCUNE donnée de drapeau dans la télémétrie pour l'instant : la case reste
   // sur « aucun ». setFlag() est le point d'entrée à appeler quand le champ
   // existera (clés = celles de la maquette).
-  var FLAGS = {
-    aucun:  { bg: 'transparent', border: '#232A44', fg: '#626C85', label: '', labelBg: 'transparent', aria: 'Aucun drapeau' },
-    jaune:  { bg: '#FACC15', border: '#FACC15', fg: '#12172A', label: 'JAUNE' },
-    bleu:   { bg: '#6F97FF', border: '#6F97FF', fg: '#12172A', label: 'BLEU' },
-    blanc:  { bg: '#FFFFFF', border: '#FFFFFF', fg: '#12172A', label: 'BLANC' },
-    vert:   { bg: '#4ADE95', border: '#4ADE95', fg: '#12172A', label: 'VERT' },
-    orange: { bg: '#FFAB5C', border: '#FFAB5C', fg: '#12172A', label: 'ORANGE' },
-    noir:   { bg: '#000000', border: '#FFFFFF', fg: '#FFFFFF', label: 'NOIR' },
-    damier: { bg: 'repeating-conic-gradient(#FFFFFF 0% 25%, #000000 0% 50%) 0 0 / 18px 18px', border: '#FFFFFF', fg: '#FFFFFF', label: 'ARRIVÉE', labelBg: '#000000' }
-  };
-  var currentFlag = null, flagPulseUntil = 0;
+  var FLAGS = { aucun: 1, jaune: 1, bleu: 1, blanc: 1, vert: 1, orange: 1, noir: 1, damier: 1 };   // clés valides
+  var currentFlag = null;
+  // session.flag du plugin (nom anglais du drapeau agité, vide si aucun) → clé de FLAGS
+  var FLAG_KEY = { yellow: 'jaune', blue: 'bleu', white: 'blanc', green: 'vert', orange: 'orange', black: 'noir', checkered: 'damier' };
+  var FLAG_TEXT = { aucun: '--', jaune: 'Jaune', bleu: 'Bleu', blanc: 'Blanc', vert: 'Vert', orange: 'Orange', noir: 'Noir', damier: 'Arrivée' };
+  var FLAG_CLS = { jaune: 'is-yellow', bleu: 'is-blue', blanc: 'is-white', vert: 'is-green', orange: 'is-orange', noir: 'is-black', damier: 'is-checkered' };
+  function flagKeyOf(v) { return FLAG_KEY[String(v || '').toLowerCase()] || 'aucun'; }
   function setFlag(name) {
     var key = FLAGS[name] ? name : 'aucun';
     if (key === currentFlag) return;
     currentFlag = key;
-    // Drapeau jaune / bleu : contour du widget central coloré, qui pulse 10 s après le changement.
-    var ctr = en-center;
-    setClass(ctr, 'is-flag-yellow', key === 'jaune');
-    setClass(ctr, 'is-flag-blue', key === 'bleu');
-    flagPulseUntil = (key === 'jaune' || key === 'bleu') ? Date.now() + 10000 : 0;
-    var f = FLAGS[key], box = $('en-flag');
-    if (!box) return;
-    box.style.setProperty('--en-flag-bg', f.bg);
-    box.style.setProperty('--en-flag-border', f.border);
-    box.style.setProperty('--en-flag-fg', f.fg);
-    box.style.setProperty('--en-flag-label-bg', f.labelBg || 'transparent');
-    box.classList.toggle('is-waved', key !== 'aucun');
-    box.setAttribute('aria-label', f.aria || ('Drapeau ' + f.label.toLowerCase()));
-    setText('en-flag-label', f.label);
-  }
-
-  // ── Changement de page ───────────────────────────────────────────────────
-  var PAGES = ['course', 'medias', 'boutons', 'classement', 'fanatec'];
-  function setPage(id) {
-    if (!root || PAGES.indexOf(id) === -1) return;
-    root.setAttribute('data-page', id);
-    var tabs = root.querySelectorAll('.en-tab');
-    for (var i = 0; i < tabs.length; i++) {
-      var on = tabs[i].getAttribute('data-page') === id;
-      tabs[i].classList.toggle('is-selected', on);
-      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+    setClass(root, 'is-flag-yellow', key === 'jaune');     // bande jaune en haut de l'écran (R2)
+    var chip = $('en-s-flag');
+    if (chip) {
+      chip.textContent = FLAG_TEXT[key];
+      chip.className = 'en-chip en-chip--flag' + (FLAG_CLS[key] ? ' ' + FLAG_CLS[key] : '');
     }
   }
 
-  /* Changement de page avec fondu (150 ms) ; dans le fondu, un nouvel appel remplace le précédent. */
-  var FADE_MS = 150, fadeT = null;
-  function goPage(id) {
-    if (!root || PAGES.indexOf(id) === -1 || id === root.getAttribute('data-page')) return;
-    clearTimeout(fadeT);
-    root.classList.add('is-fading');
-    fadeT = setTimeout(function () { setPage(id); root.classList.remove('is-fading'); }, FADE_MS);
+  // « Touches » : affiche / masque les lettres des touches sur les boutons de l'iPad (message buttonbox.keys).
+  function paintKeysButton(show) {
+    var b = $('en-keys');
+    if (!b) return;
+    b.classList.toggle('is-on', !!show);
+    b.setAttribute('aria-pressed', show ? 'true' : 'false');
   }
-
-  /* Swipe horizontal (boucle course → médias → boutons → classement → fanatec → course).
-     Zones : widget central (Course) et bandeaux compact / STAND (autres pages), en
-     touch-action: pan-y. Geste valide : |dx| ≥ 80 px, |dx| ≥ 1.8 × |dy|, ≤ 700 ms. */
-  var SWIPE_MIN_DX = 80, SWIPE_RATIO = 1.8, SWIPE_MAX_MS = 700;
-  function bindSwipe(el) {
-    if (!el) return;
-    var start = null;
-    el.addEventListener('pointerdown', function (e) { start = { x: e.clientX, y: e.clientY, t: Date.now() }; });
-    el.addEventListener('pointercancel', function () { start = null; });
-    el.addEventListener('pointerup', function (e) {
-      var a = start; start = null;
-      if (!a) return;
-      var dx = e.clientX - a.x, dy = e.clientY - a.y;
-      if (Math.abs(dx) < SWIPE_MIN_DX || Math.abs(dx) < SWIPE_RATIO * Math.abs(dy) || Date.now() - a.t > SWIPE_MAX_MS) return;
-      var i = PAGES.indexOf(root.getAttribute('data-page'));
-      goPage(PAGES[(i + (dx < 0 ? 1 : PAGES.length - 1)) % PAGES.length]);
+  function initKeysButton() {
+    var b = $('en-keys');
+    if (!b) return;
+    b.addEventListener('click', function () {
+      var show = !b.classList.contains('is-on');
+      paintKeysButton(show);
+      if (typeof send === 'function') send({ type: 'buttonbox.keys', show: show });
     });
   }
 
   // ═══ RENDU ══════════════════════════════════════════════════════════════
 
-  /* Couleur du rapport : orange limiteur actif, bleu au régime de passage. */
-  function gearColor(d) {
-    if (d.pitLimiterOn) return C.orange;
-    if (isNum(d.rpm) && isNum(d.maxRpm) && d.maxRpm > 0 && d.rpm >= d.maxRpm * SHIFT_RPM_RATIO) return C.blue;
-    return C.white;
-  }
-  function gearText(d) {
-    var g = d.gear;
-    return (g === null || g === undefined || g === '') ? '–' : String(g).toUpperCase();
-  }
-  /* Delta : « −0.123 » (vert, en avance) ou « +0.123 » (rouge). */
-  function deltaParts(v) {
-    if (!isNum(v)) return { text: '--', color: C.text2 };
-    return { text: (v < 0 ? '−' : '+') + Math.abs(v).toFixed(3), color: v < 0 ? C.green : C.red };
-  }
   function fuelLaps(f) {
     if (isNum(f.estimatedLaps) && f.estimatedLaps > 0) return f.estimatedLaps;
     if (isNum(f.liters) && isNum(f.avgConsumptionPerLap) && f.avgConsumptionPerLap > 0) return f.liters / f.avgConsumptionPerLap;
@@ -173,201 +139,10 @@ window.Endurance = (function () {
 
   function renderTop(d) {
     var s = d.session || {};
-    setText('en-remaining', hms(s.timeLeftSeconds));
-    setText('en-position', isNum(s.position) ? String(s.position) : '--');
-    setText('en-lap', isNum(s.lap) ? String(s.lap) : '--');
-    setText('en-game-time', s.timeOfDay ? String(s.timeOfDay) : '--:--');
-    setFlag('aucun');                                    // MANQUANT : drapeau
-  }
-
-  function renderBand(d) {
-    var s = d.session || {}, dl = deltaParts(s.deltaToSessionBest), laps = fuelLaps(d.fuel || {});
-    setText('en-band-gear', gearText(d));
-    setColor('en-band-gear', gearColor(d));
-    setText('en-band-speed', isNum(d.speedKmh) ? String(Math.round(d.speedKmh)) : '--');
-    setText('en-band-delta', dl.text);
-    setColor('en-band-delta', dl.color);
-    setText('en-band-last', lapTime(s.lastLapTimeSeconds));
-    setText('en-band-best', lapTime(s.bestLapTimeSeconds));
-    setText('en-band-fuel-laps', laps !== null ? String(Math.floor(laps)) : '--');
-    // Stand imposé ce tour : moins d'un tour de carburant. MANQUANT : tours d'énergie
-    // virtuelle (la condition de la maquette est min(carburant, VE) < 1 tour).
-    setClass(root, 'is-stand', laps !== null && laps < 1);
-  }
-
-  function renderBottom(d) {
-    var e = d.electronics || {};
-    setText('en-set-tc', trimmed(e.tc, 1));
-    setText('en-set-tcCut', trimmed(e.tcCut, 1));
-    setText('en-set-tcSlip', trimmed(e.tcSlip, 1));
-    setText('en-set-arbF', trimmed(e.frontAntiSway, 1));
-    setText('en-set-arbR', trimmed(e.rearAntiSway, 1));
-    setText('en-set-abs', trimmed(e.abs, 1));
-    setText('en-set-bb', isNum(e.brakeBias) ? e.brakeBias.toFixed(1) : '--');
-    setText('en-set-mig', trimmed(e.brakeMigration, 2));
-
-    // Batterie : critique < 10 % (panneau rouge), pleine > 95 %.
-    var b = d.hypercarBatteryPercent, has = isNum(b);
-    setText('en-hyb-pct', has ? String(Math.round(b)) : '--');
-    setWidth('en-hyb-bar', clampPct(b));
-    setBg('en-hyb-bar', levelColor(has ? b : 100));
-    setClass($('en-hyb'), 'is-critical', has && b < 10);
-    setText('en-hyb-alert', has && b < 10 ? 'CRITIQUE' : (has && b > 95 ? 'PLEINE' : ''));
-
-    // Une seule mesure signée : > 0 déploiement, < 0 régénération.
-    var kw = e.electricBoostPowerKw;
-    setText('en-hyb-regen', isNum(kw) ? String(Math.round(kw < 0 ? -kw : 0)) : '--');
-    setText('en-hyb-deploy', isNum(kw) ? String(Math.round(kw > 0 ? kw : 0)) : '--');
-  }
-
-  // ── Page Course ──────────────────────────────────────────────────────────
-
-  /* Voyants. DRS : vert = ouvert, bleu = disponible, éteint sinon.
-     Essuie-glaces : pastille 1 / 2 / A pour wipersMode 1 / 2 / 3. */
-  var WIPER_BADGE = ['', '1', '2', 'A'];
-  function setLed(id, on) {
-    var e = $(id);
-    if (!e) return;
-    setClass(e, 'is-on', on);
-    if (e.hasAttribute('aria-pressed')) e.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-  function renderLeds(d) {
-    setLed('en-led-lights', d.headlightsOn);
-    var wm = isNum(d.wipersMode) ? d.wipersMode : 0;
-    setLed('en-led-wipers', wm > 0);
-    setText('en-led-wipers-badge', WIPER_BADGE[wm] || '');
-    setLed('en-led-pit', d.pitLimiterOn);
-    setLed('en-led-engine', d.engineRunning);
-    var drs = $('en-led-drs'), active = !!d.drsEnabled, avail = !active && !!d.drsAvailable;
-    setClass(drs, 'is-on', active || avail);
-    setClass(drs, 'is-drs-active', active);
-    setClass(drs, 'is-drs-available', avail);
-  }
-
-  /* Pneus. Température affichée ET colorée = couche INTERNE (innerTemp) :
-     vert de 75 à 95 °C, orange en dehors, rouge au-dessus de 100 °C.
-     Freins : orange au-dessus de 650 °C, rouge au-dessus de 750 °C. */
-  var TIRE_POS = ['fl', 'fr', 'rl', 'rr'];
-  var COMPOUND = { H: C.red, M: C.orange, S: C.white, W: C.blue, I: C.green };
-  function tireColor(v) { return v > 100 ? C.red : (v < 75 || v > 95 ? C.orange : C.green); }
-  function brakeColor(v) { return v > 750 ? C.red : (v > 650 ? C.orange : C.green); }
-  function wearColor(w) { return w < 40 ? C.red : (w < 70 ? C.orange : C.white); }
-  var CMPNAME = { H: 'Hard', M: 'Medium', S: 'Soft', W: 'Wet', I: 'Inter' };
-  var tireAlert = false;
-  function renderTires(d) {
-    var tires = d.tires || {}, brakes = d.brakes || {}, letter0 = '';
-    tireAlert = false;
-    for (var i = 0; i < TIRE_POS.length; i++) {
-      var p = TIRE_POS[i], t = tires[p] || {}, b = brakes[p];
-      var hasT = isNum(t.innerTemp), alert = (hasT && t.innerTemp > 100) || (isNum(b) && b > 750);
-      if (alert) tireAlert = true;
-      setText('en-tire-temp-' + p, hasT ? String(Math.round(t.innerTemp)) : '--');
-      setBg('en-tire-chip-' + p, hasT ? tireColor(t.innerTemp) : '#232A44');
-      setClass($('en-tire-chip-' + p), 'is-alert', alert);
-      setText('en-tire-psi-' + p, isNum(t.psi) ? t.psi.toFixed(1) : '--');
-      setText('en-tire-brake-' + p, isNum(b) ? String(Math.round(b)) : '--');
-      setColor('en-tire-brake-' + p, isNum(b) ? brakeColor(b) : C.white);
-      setText('en-tire-wear-' + p, isNum(t.wear) ? String(Math.round(t.wear)) : '--');
-      setColor('en-tire-wear-' + p, isNum(t.wear) ? wearColor(t.wear) : C.text2);
-      if (!letter0 && t.compound) letter0 = String(t.compound).charAt(0).toUpperCase();
-    }
-    // Pastille de gomme (en-tête du panneau) : « M · Medium », couleur de la gomme.
-    var cmp = $('en-tires-cmp');
-    if (cmp) {
-      cmp.hidden = !letter0;
-      if (letter0) {
-        setText('en-tires-cmp', letter0 + ' · ' + (CMPNAME[letter0] || letter0));
-        cmp.style.color = COMPOUND[letter0] || C.orange;
-      }
-    }
-  }
-  /* Secteurs. Secteur bouclé ce tour : son temps, violet (record piste), vert
-     (record de la session) ou orange (plus lent). Secteur en cours : « en
-     cours », gris. Secteur pas encore atteint : « -- ». À la ligne d'arrivée,
-     les 3 temps du tour bouclé restent affichés SECTOR_HOLD_MS avant de
-     repartir sur le nouveau tour. */
-  var SECTOR_HOLD_MS = 5000;
-  var secKnown = [null, null, null], secLap = null, secHeld = null, secHoldUntil = 0;
-  function sectorTime(t) { return t >= 60 ? lapTime(t) : t.toFixed(3); }
-  function sectorState(s, n, t) {
-    if (!isNum(t)) return { text: '--', color: C.text3 };
-    var trackBest = s['sector' + n + 'BestSeconds'], sessBest = s['sector' + n + 'SessionBestSeconds'];
-    var color = (isNum(trackBest) && t <= trackBest) ? C.violet : ((isNum(sessBest) && t <= sessBest) ? C.green : C.orange);
-    return { text: sectorTime(t), color: color };
-  }
-  function showSector(n, st) {
-    setColor('en-sector-' + n, st.color);          // pastille S1 / S2 / S3 : couleur seule, sans temps
-  }
-  function renderSectors(d) {
-    var s = d.session || {}, cur = s.currentSectorIndex, now = Date.now(), n;
-    for (n = 1; n <= 3; n++) if (isNum(s['sector' + n + 'Seconds'])) secKnown[n - 1] = s['sector' + n + 'Seconds'];
-
-    if (isNum(s.lap)) {
-      if (secLap !== null && s.lap !== secLap) {          // ligne franchie : on fige le tour bouclé
-        secHeld = [sectorState(s, 1, secKnown[0]), sectorState(s, 2, secKnown[1]), sectorState(s, 3, secKnown[2])];
-        secHoldUntil = now + SECTOR_HOLD_MS;
-      }
-      secLap = s.lap;
-    } else { secLap = null; secHeld = null; secKnown = [null, null, null]; }
-
-    if (secHeld && now < secHoldUntil) {
-      for (n = 1; n <= 3; n++) showSector(n, secHeld[n - 1]);
-      return;
-    }
-    secHeld = null;
-    for (n = 1; n <= 3; n++) {
-      if (!isNum(cur)) showSector(n, { text: '--', color: C.text3 });
-      else if (n < cur) showSector(n, sectorState(s, n, s['sector' + n + 'Seconds']));
-      else if (n === cur) showSector(n, { text: 'en cours', color: C.text3 });
-      else showSector(n, { text: '--', color: C.text3 });
-    }
-  }
-
-  /* « Prise de contrôle » du widget central : IGN OFF (rouge), ENG OFF (jaune),
-     PIT LIMITER (bleu). MANQUANT : l'état du contact (ignitionOn n'existe pas dans
-     la télémétrie) ; IGN OFF reste donc inactif tant que le champ n'existe pas. */
-  function takeoverOf(d) {
-    if (d.ignitionOn === false) return 'ign';
-    if (d.engineRunning === false) return 'eng';
-    if (d.pitLimiterOn) return 'pit';
-    return '';
-  }
-  var TAKE_WORD = { ign: 'IGN', eng: 'ENG' };
-  function renderCenter(d) {
-    var s = d.session || {}, dl = deltaParts(s.deltaToSessionBest);
-    var spd = isNum(d.speedKmh) ? String(Math.round(d.speedKmh)) : '--', gear = gearText(d);
-    setText('en-delta', dl.text);
-    setColor('en-delta-box', dl.color);
-    setText('en-gear', gear);
-    setColor('en-gear', gearColor(d));
-    setText('en-rpm', isNum(d.rpm) ? Math.round(d.rpm).toLocaleString('fr-FR') : '--');
-    setWidth('en-throttle', clampPct(d.throttle));
-    setWidth('en-brake', clampPct(d.brake));
-    setText('en-speed', spd);
-    setText('en-air', isNum(s.airTemp) ? String(Math.round(s.airTemp)) : '--');
-    setText('en-track', isNum(s.trackTemp) ? String(Math.round(s.trackTemp)) : '--');
-
-    var tk = takeoverOf(d), ctr = $('en-center');
-    if (ctr && ctr.getAttribute('data-take') !== tk) ctr.setAttribute('data-take', tk);
-    setClass(ctr, 'has-limiter', !!d.pitLimiterOn);
-    if (tk) {
-      setText('en-take-speed', spd); setText('en-take-gear', gear);
-      setText('en-take-speed2', spd); setText('en-take-gear2', gear);
-      setText('en-take-word', TAKE_WORD[tk] || 'ENG');
-    }
-  }
-
-  /* Une seule animation à la fois (pulsation < 1 Hz). Priorité :
-     prise de contrôle > stand > drapeau > alerte carburant > alerte pneu. */
-  var fuelAlert = false;
-  function renderPulse(d) {
-    var tk = takeoverOf(d), owner = '';
-    if (tk === 'ign' || tk === 'eng') owner = 'tk';
-    else if (root.classList.contains('is-stand')) owner = 'stand';
-    else if (Date.now() < flagPulseUntil) owner = 'flag';
-    else if (fuelAlert) owner = 'fuel';
-    else if (tireAlert) owner = 'tire';
-    if (root.getAttribute('data-pulse') !== owner) root.setAttribute('data-pulse', owner);
+    setFlag(flagKeyOf(s.flag));                          // session.flag (plugin) ; vide = aucun
+    var TYPE = { race: 'Course', qualify: 'Qualification', qualifying: 'Qualification', practice: 'Essais', warmup: 'Warm-up', 'warm up': 'Warm-up' };
+    var t = s.type ? (TYPE[String(s.type).toLowerCase()] || String(s.type)) : '';
+    setText('en-stype', t || s.trackName ? [t, s.trackName].filter(Boolean).join(' · ') : '--');
   }
 
   /* 1:12:40 — durée tenable avec le carburant à bord. */
@@ -393,7 +168,7 @@ window.Endurance = (function () {
 
   function renderLapsFuel(d) {
     var s = d.session || {}, f = d.fuel || {};
-    setText('en-predicted', '--:--.---');                // MANQUANT : tour prédit
+    setText('en-predicted', lapTime(s.predictedLapSeconds));      // tour prédit (PersistantTrackerPlugin)
     setText('en-last-lap', lapTime(s.lastLapTimeSeconds));
     setText('en-best-lap', lapTime(s.bestLapTimeSeconds));
 
@@ -411,7 +186,6 @@ window.Endurance = (function () {
             : (isNum(f.liters) && isNum(f.maxCapacity) && f.maxCapacity > 0 ? f.liters / f.maxCapacity * 100 : null);
     var ve = f.ersPercent;                                // énergie virtuelle (LMU)
     var fuelCol = levelColor(isNum(pct) ? pct : 100), veCol = levelColor(isNum(ve) ? ve : 100);
-    fuelAlert = (isNum(pct) && fuelCol !== C.white) || (isNum(ve) && veCol !== C.white);
 
     var laps = fuelLaps(f), lapT = s.lastLapTimeSeconds, hasLap = isNum(lapT) && lapT > 0;
     var avg = (isNum(f.avgConsumptionPerLap) && f.avgConsumptionPerLap > 0) ? f.avgConsumptionPerLap : null;
@@ -457,73 +231,13 @@ window.Endurance = (function () {
     for (var i = 0; i < units.length; i++) if (units[i].textContent !== (isFuel ? 'L' : '%')) units[i].textContent = isFuel ? 'L' : '%';
   }
 
-  // ═══ PAGE MÉDIAS & SON ═══════════════════════════════════════════════════
-  // Aucune nouvelle API : le lecteur lit l'état média déjà diffusé par le
-  // serveur (message `media.state`, le même que Deezer et la notch) et envoie
-  // les mêmes commandes (objet Media, app-commands.js). Le mixeur lit
-  // `audio.state` / `audio.*.updated` et envoie les `audio.command` existants.
-  // Point d'entrée : onServerMessage(), appelé par handleMessage (app-ws.js).
-
+  // ═══ MIXEUR GLOBAL ═══════════════════════════════════════════════════════
+  // (S2) Le lecteur et les colonnes de volume de la page Média d'Endurance sont retirés (l'iPad a son onglet Média,
+  // l'onglet Deezer de la Samsung son lecteur). Ce qui reste ci-dessous est ce dont la NOTCH a besoin : état audio,
+  // volume général, muet (fonctions globales window.setAppVolume…, plus bas).
   function clock(sec) {
     var s = Math.max(0, Math.floor(sec || 0));
     return Math.floor(s / 60) + ':' + pad(s % 60);
-  }
-  var media = { duration: 0 };
-  function renderMedia(st) {
-    st = st || {};
-    var has = !!st.title, playing = st.status === 'playing';
-    media.duration = st.duration || 0;
-    var player = st.player && st.player !== 'windows' ? String(st.player).toUpperCase() : '';
-    setText('en-media-source', !has ? 'AUCUNE LECTURE' : (playing ? 'EN LECTURE' : 'EN PAUSE') + (player ? ' · ' + player : ''));
-    setText('en-media-title', has ? String(st.title) : '--');
-    setText('en-media-artist', has ? (st.artist ? String(st.artist) : '') : '--');
-
-    var cover = st.cover_b64 || st.cover_url || '', img = $('en-media-cover'), ph = $('en-media-cover-ph');
-    if (img && img._enSrc !== cover) {
-      img._enSrc = cover;
-      if (cover) { img.src = cover; img.hidden = false; } else { img.hidden = true; img.removeAttribute('src'); }
-      if (ph) ph.style.display = cover ? 'none' : '';
-    }
-
-    var pos = st.position || 0, dur = st.duration || 0;
-    setWidth('en-media-progress', dur > 0 ? Math.min(100, pos / dur * 100).toFixed(1) : 0);
-    setText('en-media-pos', clock(pos));
-    setText('en-media-dur', clock(dur));
-
-    var play = $('en-media-play');
-    setClass(play, 'is-playing', playing);
-    if (play) play.setAttribute('aria-label', playing ? 'Pause' : 'Lecture');
-    var sh = $('en-media-shuffle');
-    setClass(sh, 'is-on', st.shuffle);
-    if (sh) sh.setAttribute('aria-pressed', st.shuffle ? 'true' : 'false');
-    var rp = $('en-media-repeat'), rep = st.repeat || 'none', one = rep === 'track' || rep === 'one';
-    setClass(rp, 'is-on', rep !== 'none');
-    setClass(rp, 'is-one', one);
-    if (rp) rp.setAttribute('aria-label', rep === 'none' ? 'Répétition désactivée' : (one ? 'Répéter ce titre' : 'Répéter la liste'));
-  }
-
-  function initMedia() {
-    function cmd(id, fn) { var e = $(id); if (e) e.addEventListener('click', fn); }
-    function media_(c) { if (typeof Media !== 'undefined') Media.command(c); }
-    cmd('en-media-play', function () { media_('toggle'); });
-    cmd('en-media-shuffle', function () { media_('shuffle.toggle'); });
-    cmd('en-media-repeat', function () { media_('repeat.cycle'); });
-    // Même règle que le mini-lecteur : la file Deezer personnalisée a priorité.
-    cmd('en-media-prev', function () {
-      if (typeof State !== 'undefined' && State.customQueueActive && typeof playPreviousQueueTrack === 'function') playPreviousQueueTrack();
-      else media_('previous');
-    });
-    cmd('en-media-next', function () {
-      if (typeof State !== 'undefined' && State.customQueueActive && typeof playNextQueueTrack === 'function') playNextQueueTrack();
-      else media_('next');
-    });
-    cmd('en-media-seek', function (e) {
-      if (!(media.duration > 0) || typeof Media === 'undefined') return;
-      var r = e.currentTarget.getBoundingClientRect();
-      var p = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-      setWidth('en-media-progress', (p * 100).toFixed(1));
-      Media.seek(p * media.duration);
-    });
   }
 
   // ── Mixeur : 4 canaux fixes. `master` = volume général de Windows ; les 3
@@ -619,7 +333,10 @@ window.Endurance = (function () {
     if (!initialized || !data) return;
     var k;
     switch (data.type) {
-      case 'media.state': renderMedia(data); break;
+      case 'race.state': setLive(data.state === 'live', data.age); break;
+      case 'game.state': paintWait(); break;
+      case 'buttonbox.keys': paintKeysButton(data.show); break;
+      case 'device.welcome': if (data.keys_shown !== undefined) paintKeysButton(data.keys_shown); break;
       case 'audio.state': onAudioState(data); break;
       case 'audio.volume.updated':
         if (data.value !== undefined && !held('master')) { mix.master.vol = Math.round(data.value * 100); paintChannel('master'); }
@@ -638,57 +355,6 @@ window.Endurance = (function () {
     }
   }
 
-  /* Maintien = répétition (380 ms puis toutes les 90 ms), comme la maquette. */
-  var repT = null, repI = null;
-  function stopRepeat() { clearTimeout(repT); clearInterval(repI); repT = repI = null; }
-  function startRepeat(fn) {
-    stopRepeat();
-    fn();
-    repT = setTimeout(function () { repI = setInterval(fn, 90); }, 380);
-  }
-
-  function initMixer() {
-    MIX_KEYS.forEach(function (k) {
-      var col = root.querySelector('.en-ch[data-ch="' + k + '"]');
-      if (!col) return;
-      var m = mix[k], slider = $('en-mix-slider-' + k);
-
-      function fromPointer(e, commit) {
-        var r = slider.getBoundingClientRect();
-        setVolume(k, Math.max(0, Math.min(1, (r.bottom - e.clientY) / r.height)) * 100, commit);
-      }
-      slider.addEventListener('pointerdown', function (e) {
-        if (m.vol === null) return;
-        e.preventDefault();
-        m.dragging = true;
-        try { slider.setPointerCapture(e.pointerId); } catch (err) { /* facultatif */ }
-        fromPointer(e, false);
-      });
-      slider.addEventListener('pointermove', function (e) { if (m.dragging) fromPointer(e, false); });
-      function endDrag() { if (!m.dragging) return; m.dragging = false; setVolume(k, m.vol, true); }
-      slider.addEventListener('pointerup', endDrag);
-      slider.addEventListener('pointercancel', endDrag);
-      slider.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-
-      [].forEach.call(col.querySelectorAll('.en-ch__step'), function (btn) {
-        var delta = parseInt(btn.getAttribute('data-step'), 10) || 0;
-        btn.addEventListener('pointerdown', function (e) {
-          if (m.vol === null) return;
-          e.preventDefault();
-          startRepeat(function () { setVolume(k, m.vol + delta, false); });
-        });
-        ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
-          btn.addEventListener(ev, function () { if (repT || repI) { stopRepeat(); setVolume(k, m.vol, true); } });
-        });
-        btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-      });
-
-      var mute = $('en-mix-mute-' + k);
-      if (mute) mute.addEventListener('click', function () { if (m.vol !== null) toggleMute(k); });
-      paintChannel(k);
-    });
-  }
-
   // Le sur-menu de la notch (index.html) appelle ces 3 fonctions globales pour
   // son curseur de volume général et son bouton muet ; elles n'étaient plus
   // définies nulle part depuis l'ancienne refonte de cet onglet.
@@ -699,67 +365,311 @@ window.Endurance = (function () {
      les autres scripts (app-ui-audio.js) ne doivent alors pas replacer le curseur. */
   window.isMasterVolumeHeld = function () { return held('master'); };
 
-  // ═══ PAGE BUTTON BOX ═════════════════════════════════════════════════════
-  // Commandes existantes côté serveur (core/websocket.py, `game.action`) :
-  // « escape » (touche Échap) et « exit » (Alt+F4). RIEN d'autre : Phares,
-  // Appel de phares, Contact, Démarreur, Essuie-glaces, Limiteur et Vue caméra
-  // sont affichés mais inactifs. Phares / Essuie-glaces / Limiteur reflètent
-  // l'état reçu ; Contact et Vue caméra n'ont aucun état dans la télémétrie.
-  var WIPER_LABEL = ['Arrêt', '1', '2', 'Auto'];
-  function renderButtons(d) {
-    var has = d.headlightsOn !== undefined && d.headlightsOn !== null;
-    setClass($('en-bb-lights'), 'is-lit', d.headlightsOn);
-    setText('en-bb-lights-state', !has ? '--' : (d.headlightsOn ? 'Allumés' : 'Éteints'));
-
-    var wm = d.wipersMode, hasW = isNum(wm);
-    setClass($('en-bb-wipers'), 'is-lit', hasW && wm > 0);
-    setText('en-bb-wipers-state', 'Mode : ' + (hasW ? (WIPER_LABEL[wm] || String(wm)) : '--'));
-
-    var hasL = d.pitLimiterOn !== undefined && d.pitLimiterOn !== null;
-    setClass($('en-bb-limiter'), 'is-lit', d.pitLimiterOn);
-    setText('en-bb-limiter-state', !hasL ? '--' : (d.pitLimiterOn ? 'Activé' : 'Désactivé'));
+  // ═══ COURBE DES 10 DERNIERS TOURS (R3a) ═════════════════════════════════════
+  // Source : session.lapHist0…9 (0 = le plus récent) + lapHistCur0…9 (tour de la session en cours ?), envoyés par le plugin
+  // (PersistantTrackerPlugin.PreviousLap_0x). Plugin plus ancien (champs absents) : on retient les « dernier tour » vus
+  // passer depuis l'ouverture de la page. Violet = meilleur tour de la série, orange = le plus lent ; le plus récent à droite.
+  var SPARK_W = 640, SPARK_H = 90, SPARK_PAD = 10, SPARK_N = 10, SVGNS = 'http://www.w3.org/2000/svg';
+  var seenLaps = [], seenLast = null, sparkEls = null;
+  function lapSeries(s) {
+    var out = [], i, any = false;
+    for (i = 0; i < SPARK_N; i++) {
+      var v = s['lapHist' + i];
+      if (v !== undefined && v !== null) any = true;
+      if (isNum(v) && v > 0 && s['lapHistCur' + i] !== false) out.push(v);       // hors tours d'une session précédente
+    }
+    if (any) return out.reverse();                         // du plus ancien au plus récent
+    var last = s.lastLapTimeSeconds;
+    if (isNum(last) && last > 0) {
+      if (seenLast !== null && last !== seenLast) { seenLaps.push(last); if (seenLaps.length > SPARK_N) seenLaps.shift(); }
+      else if (seenLast === null && !seenLaps.length) seenLaps.push(last);
+      seenLast = last;
+    } else { seenLast = null; }
+    return seenLaps.slice();
+  }
+  function sparkBuild() {
+    var svg = $('en-spark-svg');
+    if (!svg) return null;
+    var line = document.createElementNS(SVGNS, 'polyline'), dots = [];
+    line.setAttribute('class', 'en-spark__line');
+    svg.appendChild(line);
+    for (var i = 0; i < SPARK_N; i++) {
+      var c = document.createElementNS(SVGNS, 'circle');
+      c.setAttribute('r', '7'); c.setAttribute('visibility', 'hidden');
+      svg.appendChild(c); dots.push(c);
+    }
+    return { line: line, dots: dots };
+  }
+  function renderChrono(d) {
+    var s = d.session || {}, series = lapSeries(s), n = series.length, box = $('en-spark');
+    if (!sparkEls) sparkEls = sparkBuild();
+    if (!sparkEls) return;
+    setClass(box, 'has-data', n > 0);
+    var lo = Infinity, hi = -Infinity, i;
+    for (i = 0; i < n; i++) { lo = Math.min(lo, series[i]); hi = Math.max(hi, series[i]); }
+    var span = Math.max(hi - lo, 0.3), pts = [];            // plage minimale 0,3 s : une série régulière reste plate
+    for (i = 0; i < SPARK_N; i++) {
+      var dot = sparkEls.dots[i];
+      if (i >= n) { dot.setAttribute('visibility', 'hidden'); continue; }
+      var x = SPARK_PAD + (SPARK_W - 2 * SPARK_PAD) * (n === 1 ? 0.5 : i / (n - 1));
+      var y = SPARK_PAD + (SPARK_H - 2 * SPARK_PAD) * ((series[i] - lo) / span);      // plus rapide = plus haut
+      pts.push(x.toFixed(1) + ',' + y.toFixed(1));
+      var col = series[i] <= lo + 0.0005 ? C.violet : (series[i] >= hi - 0.0005 && n > 2 ? C.orange : C.white);
+      dot.setAttribute('cx', x.toFixed(1)); dot.setAttribute('cy', y.toFixed(1));
+      dot.setAttribute('fill', col); dot.setAttribute('visibility', 'visible');
+    }
+    var str = pts.join(' ');
+    if (sparkEls.line._pts !== str) { sparkEls.line._pts = str; sparkEls.line.setAttribute('points', str); }
   }
 
-  var toastT = null;
-  function toast(text) {
-    var t = $('en-toast');
-    if (!t) return;
-    t.textContent = text;
-    t.hidden = false;
-    clearTimeout(toastT);
-    toastT = setTimeout(function () { t.hidden = true; }, 2200);
+  // ═══ RELAIS (R3a) : tient-on jusqu'à l'arrivée ? ═════════════════════════════
+  // Autonomie = fuel.estimatedLaps (ressource limitante, calculée par le plugin) ou litres / conso moyenne. Tours restants =
+  // totalLaps − tour en cours, sinon temps restant / durée d'un tour. « Arrêt prévu » est CALCULÉ (tour actuel + autonomie) :
+  // le jeu ne donne pas de fenêtre d'arrêt. Rien d'inventé : une donnée absente laisse « -- ».
+  function remainingLaps(s) {
+    if (isNum(s.totalLaps) && s.totalLaps > 0 && isNum(s.lap) && s.lap > 0) return Math.max(0, s.totalLaps - s.lap + 1);
+    var lapT = isNum(s.averageLapSeconds) && s.averageLapSeconds > 0 ? s.averageLapSeconds
+             : (isNum(s.lastLapTimeSeconds) && s.lastLapTimeSeconds > 0 ? s.lastLapTimeSeconds : null);
+    if (lapT !== null && isNum(s.timeLeftSeconds) && s.timeLeftSeconds >= 0) return Math.ceil(s.timeLeftSeconds / lapT);
+    return null;
   }
-  function gameAction(msg) {
-    if (typeof send !== 'function') return false;
-    send(msg);
-    return true;
-  }
-  function initButtons() {
-    var esc = $('en-bb-esc'), quit = $('en-bb-quit'), box = $('en-confirm');
-    if (esc) esc.addEventListener('click', function () {
-      if (gameAction({ type: 'game.action', action: 'escape', key: 'Escape' })) toast('Échap envoyé au jeu');
-    });
-    if (quit) quit.addEventListener('click', function () { if (box) box.hidden = false; });
-    var cancel = $('en-confirm-cancel'), ok = $('en-confirm-ok');
-    if (cancel) cancel.addEventListener('click', function () { box.hidden = true; });
-    if (ok) ok.addEventListener('click', function () {
-      box.hidden = true;
-      if (gameAction({ type: 'game.action', action: 'exit' })) toast('Commande « Quitter » envoyée');
-    });
+  function renderRelay(d) {
+    var s = d.session || {}, f = d.fuel || {}, box = $('en-rel');
+    var A = fuelLaps(f), R = remainingLaps(s), lap = isNum(s.lap) ? s.lap : null;
+    var verdict = '--', sub = '', col = C.text2, fill = 0, stopAt = -1, mid = '', right = 'Arrivée --';
+    if (A !== null && R !== null) {
+      if (R <= 0) { verdict = 'Dernier tour passé'; }
+      else if (A >= R) { verdict = "Tient jusqu'à l'arrivée"; col = C.green; fill = 100; }
+      else {
+        var n = Math.floor(A);
+        verdict = n < 1 ? 'Arrêt maintenant' : 'Arrêt dans ' + n + (n > 1 ? ' tours' : ' tour');
+        col = n < 1 ? C.red : (n < 3 ? C.orange : C.white);
+        fill = clampPct(A / R * 100); stopAt = fill;
+        if (lap !== null) mid = 'Arrêt ~T' + (lap + n);
+        if (isNum(f.refuelLiters) && f.refuelLiters > 0) sub = 'à ajouter ' + f.refuelLiters.toFixed(1) + ' L';
+      }
+      right = 'Arrivée' + (lap !== null ? ' ~T' + (lap + R - 1) : ' · ' + R + ' t');
+    }
+    setText('en-rel-v', verdict); setColor('en-rel-v', col);
+    setText('en-rel-sub', sub);
+    setWidth('en-rel-fill', fill); setBg('en-rel-fill', fill >= 100 ? C.green : col);
+    var stop = $('en-rel-stop');
+    if (stop && stop._at !== stopAt) { stop._at = stopAt; if (stopAt >= 0) stop.style.left = stopAt + '%'; }
+    setClass(box, 'has-stop', stopAt >= 0);
+    setText('en-rel-l', lap !== null ? 'Tour ' + lap : 'Tour --');
+    setText('en-rel-m', mid); setText('en-rel-r', right);
   }
 
-  // ═══ PAGE CLASSEMENT ═════════════════════════════════════════════════════
-  // d.standings[] (grille complète, voir StandingEntry dans core/telemetry.py).
-  // Fenêtre de 10 lignes autour du joueur (4 devant, lui, 5 derrière, comme la
-  // maquette), glissante aux extrémités du peloton.
-  //   GAP : `gap` du plugin = écart au LEADER DE LA CATÉGORIE (pas au leader
-  //         général) ; vide pour le leader de catégorie.
-  //   INT : calculé ici = gap − gap de la voiture précédente de la MÊME
-  //         catégorie. Sans catégorie ou sans gap : « -- ».
-  //   Position dans la catégorie : calculée ici (voitures de la même catégorie
-  //         classées devant + 1).
-  var ST_ROWS = 10, ST_AHEAD = 4;
-  var CAT_STYLE = { HY: C.red, P2: C.blue, P3: C.violet, GT3: C.orange, GTE: C.green };
+  // ═══ CARTE DU CIRCUIT (R3b) ═══════════════════════════════════════════════
+  // Tracé : GET /api/track-map?track=<circuit> (enregistré par le serveur au premier tour roulé, core/track_map.py) ;
+  // l'indice d'un point = position sur la piste (0-1 × nombre de points). Voitures : trackMap.oppPct / oppClass / oppName
+  // (tableaux JSON du plugin, sous forme de texte) ; vous : trackMap.playerPct (point blanc cerclé). Sans tracé : un message,
+  // jamais un dessin approximatif.
+  var MAP_W = 640, MAP_H = 230, MAP_PAD = 22, MAP_MAX_CARS = 64, MAP_POLL_MS = 5000;
+  var mapTrack = '', mapPts = null, mapProj = null, mapEls = null, mapFetchAt = 0, mapBusy = false, mapStatus = '', mapProgress = 0;
+  function mapBuild() {
+    var svg = $('en-map-svg');
+    if (!svg) return null;
+    function el(tag, cls) { var e = document.createElementNS(SVGNS, tag); if (cls) e.setAttribute('class', cls); svg.appendChild(e); return e; }
+    var els = { road: el('polyline', 'en-map__path'), line: el('polyline', 'en-map__path en-map__path--c'), cars: [], me: null, ring: null };
+    els.road.setAttribute('visibility', 'hidden'); els.line.setAttribute('visibility', 'hidden');
+    for (var i = 0; i < MAP_MAX_CARS; i++) { var c = el('circle'); c.setAttribute('r', '6'); c.setAttribute('visibility', 'hidden'); els.cars.push(c); }
+    els.ring = el('circle'); els.ring.setAttribute('r', '13'); els.ring.setAttribute('fill', 'none'); els.ring.setAttribute('stroke', C.white); els.ring.setAttribute('stroke-width', '3'); els.ring.setAttribute('visibility', 'hidden');
+    els.me = el('circle'); els.me.setAttribute('r', '8'); els.me.setAttribute('fill', C.white); els.me.setAttribute('visibility', 'hidden');
+    return els;
+  }
+  function mapProject(pts) {
+    var minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, i;
+    for (i = 0; i < pts.length; i++) { minX = Math.min(minX, pts[i][0]); maxX = Math.max(maxX, pts[i][0]); minZ = Math.min(minZ, pts[i][1]); maxZ = Math.max(maxZ, pts[i][1]); }
+    var k = Math.min((MAP_W - 2 * MAP_PAD) / Math.max(maxX - minX, 1), (MAP_H - 2 * MAP_PAD) / Math.max(maxZ - minZ, 1));
+    var ox = (MAP_W - (maxX - minX) * k) / 2, oy = (MAP_H - (maxZ - minZ) * k) / 2, xy = [], str = [];
+    for (i = 0; i < pts.length; i++) {
+      var x = ox + (pts[i][0] - minX) * k, y = oy + (maxZ - pts[i][1]) * k;          // Z vers le haut de la carte
+      xy.push([x, y]); str.push(x.toFixed(1) + ',' + y.toFixed(1));
+    }
+    if (pts.length) str.push(str[0]);                                                // circuit bouclé
+    return { xy: xy, path: str.join(' ') };
+  }
+  function mapPoint(pct) {
+    var n = mapProj.xy.length, f = (((pct % 1) + 1) % 1) * n, i = Math.floor(f) % n, j = (i + 1) % n, t = f - Math.floor(f);
+    var a = mapProj.xy[i], b = mapProj.xy[j];
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  }
+  function mapFetch(track) {
+    if (mapBusy || !window.fetch) return;
+    mapBusy = true; mapFetchAt = Date.now();
+    var url = '/api/track-map?track=' + encodeURIComponent(track) + '&token=' + encodeURIComponent(window.AUTH_TOKEN || '');
+    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      mapBusy = false;
+      if (track !== mapTrack) return;                          // le circuit a changé entre-temps
+      mapStatus = d.status; mapProgress = d.progress || 0;
+      if (d.status === 'ready' && d.points && d.points.length > 20) {
+        mapPts = d.points; mapProj = mapProject(mapPts);
+        mapEls.road.setAttribute('points', mapProj.path); mapEls.line.setAttribute('points', mapProj.path);
+        mapEls.road.setAttribute('visibility', 'visible'); mapEls.line.setAttribute('visibility', 'visible');
+        setClass($('en-map'), 'has-map', true);
+        renderMap(lastData);                                   // dessine tout de suite les voitures de la dernière trame
+      }
+      mapMessage();
+    }).catch(function () { mapBusy = false; });
+  }
+  function mapMessage() {
+    var msg = !mapTrack ? 'pas de circuit'
+            : (mapStatus === 'recording' ? "tracé en cours d'enregistrement · " + Math.round(mapProgress * 100) + ' %' : 'chargement du tracé…');
+    setText('en-map-msg', msg);
+  }
+  function jsonList(v) { try { var a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function renderMap(d) {
+    var s = d.session || {}, m = d.trackMap || {}, track = s.trackName ? String(s.trackName) : '';
+    if (!mapEls) mapEls = mapBuild();
+    if (!mapEls) return;
+    if (track !== mapTrack) {                                  // nouveau circuit (ou plus de données) : on repart de zéro
+      mapTrack = track; mapPts = null; mapProj = null; mapStatus = ''; mapProgress = 0;
+      mapEls.road.setAttribute('visibility', 'hidden'); mapEls.line.setAttribute('visibility', 'hidden');
+      setClass($('en-map'), 'has-map', false);
+      mapMessage();
+    }
+    if (track && !mapProj && Date.now() - mapFetchAt > (mapStatus ? MAP_POLL_MS : 0)) mapFetch(track);
+    var show = !!mapProj, i;
+    if (!show) {
+      for (i = 0; i < MAP_MAX_CARS; i++) mapEls.cars[i].setAttribute('visibility', 'hidden');
+      mapEls.me.setAttribute('visibility', 'hidden'); mapEls.ring.setAttribute('visibility', 'hidden');
+      return;
+    }
+    var pct = jsonList(m.oppPct), cls = jsonList(m.oppClass), names = jsonList(m.oppName), me = null, list = d.standings || [], k = 0;
+    for (i = 0; i < list.length; i++) if (list[i] && list[i].isPlayer) { me = list[i].name; break; }
+    for (i = 0; i < pct.length && k < MAP_MAX_CARS; i++) {
+      if (!isNum(pct[i]) || (me && names[i] === me)) continue;                       // le joueur est dessiné à part
+      var pt = mapPoint(pct[i]), c = mapEls.cars[k++], cat = catOf(cls[i]);
+      c.setAttribute('cx', pt[0].toFixed(1)); c.setAttribute('cy', pt[1].toFixed(1));
+      c.setAttribute('fill', cat === 'HY' ? C.red : (cat === 'P2' ? C.blue : (cat === 'GT3' ? C.white : C.text3)));
+      c.setAttribute('visibility', 'visible');
+    }
+    for (; k < MAP_MAX_CARS; k++) mapEls.cars[k].setAttribute('visibility', 'hidden');
+    if (isNum(m.playerPct)) {
+      var pp = mapPoint(m.playerPct);
+      mapEls.me.setAttribute('cx', pp[0].toFixed(1)); mapEls.me.setAttribute('cy', pp[1].toFixed(1));
+      mapEls.ring.setAttribute('cx', pp[0].toFixed(1)); mapEls.ring.setAttribute('cy', pp[1].toFixed(1));
+      mapEls.me.setAttribute('visibility', 'visible'); mapEls.ring.setAttribute('visibility', 'visible');
+    } else { mapEls.me.setAttribute('visibility', 'hidden'); mapEls.ring.setAttribute('visibility', 'hidden'); }
+  }
+
+  // ═══ BANDEAU DE SESSION (R2) ═════════════════════════════════════════════
+  function renderSession(d) {
+    var s = d.session || {}, list = d.standings || [], me = null, i;
+    for (i = 0; i < list.length; i++) if (list[i] && list[i].isPlayer) { me = list[i]; break; }
+    var pos = isNum(s.position) ? s.position : (me && isNum(me.position) ? me.position : null);
+    var total = isNum(s.totalCars) ? s.totalCars : (list.length || (isNum(s.totalOpponents) ? s.totalOpponents + 1 : null));
+    setText('en-s-pos', pos !== null ? 'P' + pos : '--');
+    setText('en-s-total', total ? '/' + total : '');
+    var cat = me ? catOf(me.vehicleClass) : '';
+    setText('en-s-class', cat ? (CAT_NAME[cat] || cat) + (isNum(s.positionInClass) ? ' · P' + s.positionInClass : '') : '');
+    setText('en-s-tl', isNum(s.timeLeftSeconds) && s.timeLeftSeconds >= 0 ? hmsShort(s.timeLeftSeconds) : '--:--');   // 3:41:12 (sans zéro devant les heures)
+    setText('en-s-lap', isNum(s.lap) ? String(s.lap) : '--');
+    setText('en-s-laps', isNum(s.totalLaps) && s.totalLaps > 0 ? '/' + s.totalLaps : '');
+    setText('en-s-clock', s.timeOfDay ? String(s.timeOfDay) : '--:--');
+    setText('en-s-track', isNum(s.trackTemp) ? Math.round(s.trackTemp) + '°' : '--');
+    setText('en-s-air', isNum(s.airTemp) ? Math.round(s.airTemp) + '°' : '');
+    var b = d.hypercarBatteryPercent, box = $('en-s-batt');
+    setText('en-s-batt-v', isNum(b) ? String(Math.round(b)) : '--');
+    setClass(box, 'is-low', isNum(b) && b < 20);
+    var cells = $('en-s-batt-c'), on = isNum(b) ? Math.round(clampPct(b) / 10) : 0;
+    if (cells && cells._on !== on) {
+      cells._on = on;
+      for (i = 0; i < cells.children.length; i++) cells.children[i].classList.toggle('is-on', i < on);
+    }
+  }
+
+  // ═══ CLASSEMENT DE LA PAGE COURSE (R2) ═══════════════════════════════════
+  // Le 1er (de la sélection), « ··· », puis vous et les 4 voitures devant / derrière (9 lignes). Filtre de catégorie
+  // (Tous / HY / P2 / GT3) : vous restez toujours affiché. Les 10 lignes et le séparateur sont créés une seule fois ;
+  // chaque trame ne change que leur texte. Écart = `gap` du plugin (gapLeader) ; Int. = gapNext, sinon calculé.
+  var STD_SLOTS = 10, stdFilter = 'all', stdEls = null, lastStd = null;
+  var STD_COLOR = { HY: 'var(--en-red)', P2: 'var(--en-blue)', GT3: 'var(--en-text)', P3: 'var(--en-violet)', GTE: 'var(--en-green)' };
+  function stdBuild() {
+    var host = $('en-std-rows');
+    if (!host) return null;
+    var rows = [], sep = document.createElement('div');
+    sep.className = 'en-sr en-sr--sep'; sep.textContent = '···';
+    for (var i = 0; i < STD_SLOTS; i++) {
+      var r = document.createElement('div');
+      r.className = 'en-sr is-empty';
+      r.innerHTML = '<span class="en-sr__bar"></span><span class="en-sr__p"></span><span class="en-sr__n"></span><span class="en-sr__nm"></span><span></span><span></span><span class="en-sr__pit"></span>';
+      host.appendChild(r);
+      if (i === 0) host.appendChild(sep);
+      rows.push(r);
+    }
+    return { rows: rows, sep: sep };
+  }
+  function lapsTxt(n) { return '+' + n + ' T'; }
+  function stdGap(e, first) {
+    if (first) return 'Tête';
+    if (isNum(e.lapsBehindLeader) && e.lapsBehindLeader > 0) return lapsTxt(e.lapsBehindLeader);
+    return isNum(e.gap) ? '+' + e.gap.toFixed(1) : '--';
+  }
+  function stdInt(list, i, e, first) {
+    if (first) return '—';
+    if (isNum(e.lapsBehindNext) && e.lapsBehindNext > 0) return lapsTxt(e.lapsBehindNext);
+    if (isNum(e.gapNext)) return '+' + e.gapNext.toFixed(1);
+    var v = intervalOf(list, i);
+    return v === null ? '--' : '+' + v.toFixed(1);
+  }
+  function renderStd(d) {
+    if (d) lastStd = d.standings || [];
+    if (!stdEls) stdEls = stdBuild();
+    if (!stdEls) return;
+    var all = (lastStd || []).slice().sort(byPosition), i, me = -1;
+    for (i = 0; i < all.length; i++) if (all[i].isPlayer) { me = i; break; }
+    var myCat = me >= 0 ? catOf(all[me].vehicleClass) : '';
+    var shown = [], sepAt = -1;          // indices dans « all » ; sepAt = ligne après laquelle s'affiche « ··· »
+    if (stdFilter === 'all' || stdFilter === myCat || me < 0) {
+      // Sélection (tous, ou ma catégorie) : le 1er, puis moi ±4
+      var list = [];
+      for (i = 0; i < all.length; i++) if (stdFilter === 'all' || catOf(all[i].vehicleClass) === stdFilter) list.push(i);
+      var mi = list.indexOf(me);
+      var a = Math.max(1, (mi < 0 ? 0 : mi) - 4), b = Math.min(list.length, a + STD_SLOTS - 1);
+      a = Math.max(1, b - (STD_SLOTS - 1));
+      if (list.length) shown.push(list[0]);
+      if (a > 1) sepAt = 0;
+      for (i = a; i < b; i++) shown.push(list[i]);
+    } else {
+      // Autre catégorie : ses 9 premières voitures, puis « ··· » et ma ligne (je reste toujours affiché)
+      for (i = 0; i < all.length && shown.length < STD_SLOTS - 1; i++) if (catOf(all[i].vehicleClass) === stdFilter) shown.push(i);
+      sepAt = shown.length - 1;
+      shown.push(me);
+    }
+    // « ··· » placé par l'ordre d'affichage (flex) : lignes en positions paires, séparateur entre deux
+    stdEls.sep.style.display = sepAt >= 0 && shown.length > 1 ? '' : 'none';
+    stdEls.sep.style.order = String(sepAt * 2 + 1);
+    for (var k = 0; k < STD_SLOTS; k++) {
+      var r = stdEls.rows[k], idx = shown[k];
+      r.style.order = String(k * 2);
+      if (idx === undefined) { if (!r.classList.contains('is-empty')) r.classList.add('is-empty'); continue; }
+      var e = all[idx], c = r.children;
+      r.classList.remove('is-empty');
+      r.classList.toggle('is-me', !!e.isPlayer);
+      var col = STD_COLOR[catOf(e.vehicleClass)] || 'transparent';
+      if (c[0]._bg !== col) { c[0]._bg = col; c[0].style.background = col; }
+      var lead = k === 0;                // 1re ligne = tête de la sélection
+      var vals = [isNum(e.position) ? String(e.position) : '--', e.vehicleNumber ? '#' + e.vehicleNumber : '',
+        e.teamName || e.name || '--', stdGap(e, lead && idx === 0), stdInt(all, idx, e, lead && idx === 0), e.inPits ? 'STAND' : ''];
+      for (var j = 0; j < vals.length; j++) if (c[j + 1].textContent !== vals[j]) c[j + 1].textContent = vals[j];
+    }
+  }
+  function initStdFilters() {
+    var bs = root.querySelectorAll('.en-filt');
+    for (var i = 0; i < bs.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          stdFilter = btn.getAttribute('data-f');
+          for (var j = 0; j < bs.length; j++) bs[j].classList.toggle('is-on', bs[j] === btn);
+          renderStd(null);
+        });
+      })(bs[i]);
+    }
+  }
+
+  // ═══ OUTILS DE CLASSEMENT (catégorie, tri, intervalle) ═══════════════════════
   var CAT_NAME = { HY: 'Hypercar', P2: 'LMP2', P3: 'LMP3', GT3: 'LMGT3', GTE: 'GTE' };
   function catOf(vehicleClass) {
     if (!vehicleClass) return '';
@@ -771,7 +681,6 @@ window.Endurance = (function () {
     if (c.indexOf('gte') !== -1) return 'GTE';
     return String(vehicleClass).toUpperCase().slice(0, 4);
   }
-  function plus(v, d) { return (v < 0 ? '−' : '+') + Math.abs(v).toFixed(d); }
   function byPosition(a, b) {
     return (isNum(a.position) ? a.position : 1e9) - (isNum(b.position) ? b.position : 1e9);
   }
@@ -787,457 +696,9 @@ window.Endurance = (function () {
     }
     return null;
   }
-  function setRowColor(id, color) { var e = $(id); if (e && e._enColor !== color) { e._enColor = color; e.style.color = color; } }
 
-  function renderStandings(d) {
-    var src = d.standings, s = d.session || {};
-    var list = (src && src.length) ? src.slice().sort(byPosition) : [];
-    var n = list.length, me = -1, i;
-    for (i = 0; i < n; i++) if (list[i].isPlayer) { me = i; break; }
-
-    // En-tête : P14 / 24 · Hypercar P5
-    var myPos = me >= 0 && isNum(list[me].position) ? list[me].position : (isNum(s.position) ? s.position : null);
-    setText('en-st-mypos', myPos !== null ? String(myPos) : '--');
-    setText('en-st-total', n ? String(n) : '--');
-    var myCat = me >= 0 ? catOf(list[me].vehicleClass) : '', classPos = 0;
-    if (me >= 0 && list[me].vehicleClass) {
-      for (i = 0; i <= me; i++) if (list[i].vehicleClass === list[me].vehicleClass) classPos++;
-    }
-    setText('en-st-myclass', myCat ? (CAT_NAME[myCat] || myCat) : '--');
-    setRowColor('en-st-myclass', CAT_STYLE[myCat] || C.text2);
-    setText('en-st-myclasspos', classPos ? String(classPos) : '--');
-
-    // Fenêtre de 10 lignes
-    var size = Math.min(ST_ROWS, n);
-    var start = me < 0 ? 0 : Math.max(0, Math.min(me - ST_AHEAD, n - size));
-    for (var r = 0; r < ST_ROWS; r++) {
-      var row = $('en-st-row-' + r);
-      if (!row) continue;
-      if (r >= size) { if (!row.hidden) row.hidden = true; continue; }
-      var idx = start + r, e = list[idx], cat = catOf(e.vehicleClass), iv = intervalOf(list, idx);
-      if (row.hidden) row.hidden = false;
-      setClass(row, 'is-me', e.isPlayer);
-      setText('en-st-pos-' + r, isNum(e.position) ? 'P' + e.position : '--');
-      setText('en-st-num-' + r, e.vehicleNumber ? '#' + e.vehicleNumber : '--');
-      setText('en-st-cat-' + r, cat);
-      setRowColor('en-st-cat-' + r, CAT_STYLE[cat] || C.text2);
-      setText('en-st-name-' + r, e.isPlayer ? 'Vous' : (e.name ? String(e.name) : '--'));
-      setText('en-st-gap-' + r, isNum(e.gap) ? plus(e.gap, 3) : '--');
-      setText('en-st-int-' + r, isNum(iv) ? plus(iv, 3) : '--');
-    }
-    var empty = $('en-st-empty');
-    if (empty && empty.hidden !== (size > 0)) empty.hidden = size > 0;
-
-    // Résumé des tours
-    setText('en-sum-predicted', '--:--.---');            // MANQUANT : tour prédit
-    setText('en-sum-last', lapTime(s.lastLapTimeSeconds));
-    setText('en-sum-best', lapTime(s.bestLapTimeSeconds));
-    setText('en-sum-avg', '--:--.---');                  // MANQUANT : tour moyen
-    setText('en-sum-stops', '--');                       // MANQUANT : arrêts effectués
-    setPositionsGained(null);                            // MANQUANT : positions depuis le départ
-  }
-  /* Point d'entrée pour le jour où la donnée existera : +4 (vert, flèche haut),
-     −2 (rouge, flèche bas), 0, ou null = « -- ». */
-  function setPositionsGained(v) {
-    var box = $('en-sum-gain');
-    setClass(box, 'is-up', isNum(v) && v > 0);
-    setClass(box, 'is-down', isNum(v) && v < 0);
-    setText('en-sum-gain-v', !isNum(v) ? '--' : (v > 0 ? '+' + v : (v < 0 ? '−' + (-v) : '0')));
-  }
-
-  // ═══ PAGE FANATEC (Podium DD1) — SOUS-ÉTAPES A et B ═════════════════════
-  // L'état vient du serveur Fanatec (module fanatec/, WebSocket /ws/fanatec,
-  // même jeton que le reste de l'app) : état de la base, les 13 valeurs lues,
-  // le profil identifié et ses valeurs, les écarts, la voiture. La TABLE des
-  // réglages (sigles, unités, plages) vient elle aussi du serveur : la page
-  // n'en garde aucune copie.
-  //
-  // Sous-étape B : un appui sur + / − (ou sur Linear / Peak) = UN pas = une
-  // commande fanatec.set {key, value, id} ; le serveur valide, met en file,
-  // écrit et vérifie par relecture, puis répond fanatec.result. La page ne fait
-  // que demander : la valeur réelle est toujours celle de l'état poussé. Une
-  // valeur visée mais pas encore confirmée s'affiche « en cours » ; le résultat
-  // la passe en « confirmé » ou « refusé » (puis retour à la valeur réelle).
-  // Maintien enfoncé : 4 pas par seconde, sauf SEN (aucune répétition).
-  //
-  // Sous-étape C : « Enregistrer dans le profil » (écrit les écarts dans le .pws)
-  // et « Revenir au profil » (ramène la base aux valeurs du .pws, un pas à la
-  // fois) demandent d'abord une confirmation qui LISTE les écarts. Actifs
-  // seulement s'il y a un profil identifié et au moins un écart ; le serveur
-  // refuse si l'état a changé depuis l'affichage.
-  //
-  // Non fournis par le serveur (affichés « -- ») : température moteur, firmware.
-  var FZ_ROW1_GROUPS = 2;                    // 1re rangée : 2 panneaux + BASE ; le reste en 2e rangée
-  var FZ_METHOD = { voiture: 'identifié par la voiture', equipe: 'identifié par l\'équipe',
-                    etat: 'identifié par l\'état de la base', manuel: 'choisi à la main' };
-  var FZ_HOLD_DELAY_MS = 400, FZ_HOLD_PERIOD_MS = 250;   // maintien : 4 pas par seconde
-  var FZ_TARGET_MAX_AGE_MS = 4000;           // une valeur visée jamais confirmée est abandonnée
-  var fz = null, fzTableKey = '', fzKeys = [], fzWs = null, fzRetry = null;
-  var fzTarget = {}, fzSeq = 0, fzTemp = null, fzEventSeq = null, fzHold = null, fzAsk = null;
-
-  function fzFmt(d, v) {
-    if (v === null || v === undefined) return '--';
-    if (d.key === 'sen') return v > d.max ? 'AUTO' : String(v);
-    if (d.key === 'bli') return v >= d.max ? 'OFF' : String(v);
-    return String(v);
-  }
-  function fzUnit(d, v) {
-    if (v === null || v === undefined) return '';
-    if (d.key === 'sen') return v > d.max ? '' : d.unit;
-    return d.unit || '';
-  }
-
-  /* Construit les panneaux à partir de la table reçue (une fois, puis seulement si elle change). */
-  function fzBuild(table) {
-    var host = $('en-fz-rows');
-    if (!host) return;
-    var groups = [], byTitle = {};
-    table.forEach(function (d) {
-      if (!byTitle[d.group]) { byTitle[d.group] = { title: d.group, items: [] }; groups.push(byTitle[d.group]); }
-      byTitle[d.group].items.push(d);
-    });
-    function itemHtml(d) {
-      var btns = d.kind === 'toggle'
-        ? '<div class="en-fz-item__btns" role="radiogroup" aria-label="' + d.name + '">' + d.options.map(function (o) {
-            return '<button type="button" class="en-fz-btn en-fz-btn--opt" role="radio" aria-checked="false" aria-disabled="true" data-key="' + d.key + '" data-opt="' + o + '">' + o + '</button>';
-          }).join('') + '</div>'
-        : '<div class="en-fz-item__btns">' +
-            '<button type="button" class="en-fz-btn" aria-disabled="true" data-key="' + d.key + '" data-dir="1" aria-label="Augmenter ' + d.abbr + '">+</button>' +
-            '<button type="button" class="en-fz-btn" aria-disabled="true" data-key="' + d.key + '" data-dir="-1" aria-label="Diminuer ' + d.abbr + '">−</button>' +
-          '</div>';
-      return '<div class="en-fz-item" id="en-fz-item-' + d.key + '">' +
-        '<div class="en-fz-item__head"><span class="en-fz-item__abbr">' + d.abbr + '</span><span class="en-fz-item__name">' + d.name + '</span></div>' +
-        '<div class="en-fz-item__body"><div class="en-fz-item__val">' +
-          '<span class="en-fz-item__num"><b id="en-fz-v-' + d.key + '">--</b><small id="en-fz-u-' + d.key + '"></small></span>' +
-          '<span class="en-fz-item__prof" id="en-fz-p-' + d.key + '"></span>' +
-        '</div>' + btns + '</div></div>';
-    }
-    function panelHtml(g) {
-      var n = g.items.length;
-      return '<div class="en-fz-panel" style="grid-column: span ' + n + '"><span class="en-cap">' + g.title + '</span>' +
-        '<div class="en-fz-items" style="grid-template-columns: repeat(' + n + ', minmax(0, 1fr))">' + g.items.map(itemHtml).join('') + '</div></div>';
-    }
-    var base = '<div class="en-fz-panel en-fz-panel--base"><span class="en-cap">BASE</span><div class="en-fz-base">' +
-      '<div class="en-fz-base__id"><span class="en-fz-base__name" id="en-fz-base-name">--</span><span class="en-fz-base__sub" id="en-fz-base-info"></span></div>' +
-      '<span class="en-fz-base__state is-off" id="en-fz-base-state">--</span>' +
-      '<div class="en-fz-base__motor"><span class="en-fz-base__motor-l">MOTEUR</span><span class="en-fz-base__motor-v"><b id="en-fz-motor">--</b><small>°C</small></span></div>' +
-      '<span class="en-fz-base__sub" id="en-fz-fw">Firmware --</span></div></div>';
-    host.innerHTML =
-      '<div class="en-fz-row">' + groups.slice(0, FZ_ROW1_GROUPS).map(panelHtml).join('') + base + '</div>' +
-      '<div class="en-fz-row">' + groups.slice(FZ_ROW1_GROUPS).map(panelHtml).join('') + '</div>';
-    cache = {};                               // les éléments viennent d'être recréés
-    fzKeys = table;
-  }
-
-  function paintFanatec() {
-    if (!fz) return;
-    var status = fz.base ? fz.base.status : 'absent';
-    var noBase = status !== 'connected' && status !== 'readonly';
-    var prof = fz.profile, vals = fz.values || {}, diffs = fz.diffs || [];
-
-    setText('en-fz-car', (fz.car && fz.car.name) || 'Voiture inconnue');
-    setClass($('en-fz-car'), 'is-dim', !(fz.car && fz.car.name));
-    setText('en-fz-profile', prof ? prof.name : (noBase ? '--' : 'Aucun profil pour cette voiture'));
-    setClass($('en-fz-profile'), 'is-warn', !prof && !noBase);
-    var shared = '';
-    if (prof) {
-      shared = prof.sharedCount > 1 ? prof.sharedCount + ' voitures utilisent ce profil'
-             : (prof.sharedCount === 1 ? '1 voiture utilise ce profil' : 'lié à aucune voiture');
-      if (FZ_METHOD[prof.method]) shared += ' · ' + FZ_METHOD[prof.method];
-    }
-    setText('en-fz-shared', shared);
-    var pick = $('en-fz-pick');
-    if (pick) pick.hidden = noBase || !(fz.candidates && fz.candidates.length);
-
-    var lock = fz.lock && fz.lock.active ? fz.lock.reason : '';
-    var msg = '', error = false, n = diffs.length;
-    if (fzTemp && Date.now() < fzTemp.until) { msg = fzTemp.text; error = fzTemp.error; }
-    else if (!fzWs || fzWs.readyState !== 1) { msg = 'Serveur Fanatec injoignable'; error = true; }
-    else if (noBase) { msg = 'Base Fanatec non détectée'; error = true; }
-    else if (status === 'readonly') { msg = 'Lecture seule : base non reconnue comme un Podium DD1'; error = true; }
-    else if (lock) { msg = 'Écritures bloquées : ' + lock; error = true; }
-    else if (n) msg = n + (n > 1 ? ' modifications non enregistrées' : ' modification non enregistrée');
-    setText('en-fz-msg', msg);
-    setClass($('en-fz-msg-box'), 'is-error', error);
-    setClass($('en-fz-msg-box'), 'is-empty', !msg);
-    var unlockBtn = $('en-fz-unlock');
-    if (unlockBtn) unlockBtn.hidden = !lock;
-    // Enregistrer / Revenir : un profil identifié, au moins un écart, rien en attente, base réglable.
-    var canProfile = !!prof && n > 0 && !!fz.writable && !!fzWs && fzWs.readyState === 1 && !Object.keys(fzTarget).length;
-    var revertBtn = $('en-fz-revert'), saveBtn = $('en-fz-save');
-    if (revertBtn) revertBtn.setAttribute('aria-disabled', canProfile ? 'false' : 'true');
-    if (saveBtn) saveBtn.setAttribute('aria-disabled', canProfile ? 'false' : 'true');
-
-    var writable = !!fz.writable && !!fzWs && fzWs.readyState === 1;
-    setClass($('en-fz-rows'), 'is-nobase', noBase);
-    setClass($('en-fz-rows'), 'is-readonly', !writable);
-    for (var i = 0; i < fzKeys.length; i++) {
-      var d = fzKeys[i], k = d.key, v = noBase ? null : vals[k], item = $('en-fz-item-' + k);
-      var tg = fzTarget[k];
-      if (tg && (noBase || v === tg.value || Date.now() - tg.at > FZ_TARGET_MAX_AGE_MS)) { delete fzTarget[k]; tg = null; }
-      var shown = tg ? tg.value : v;                    // valeur visée tant qu'elle n'est pas confirmée
-      setText('en-fz-v-' + k, fzFmt(d, shown));
-      setText('en-fz-u-' + k, fzUnit(d, shown));
-      var modified = !noBase && (tg ? !!prof && shown !== prof.values[k] : diffs.indexOf(k) !== -1);
-      setClass(item, 'is-modified', modified);
-      setClass(item, 'is-pending', !!tg);
-      setText('en-fz-p-' + k, prof ? 'profil ' + fzFmt(d, prof.values[k]) : '');
-      if (item) {
-        var btns = item.querySelectorAll('.en-fz-btn');
-        for (var b = 0; b < btns.length; b++) btns[b].setAttribute('aria-disabled', writable ? 'false' : 'true');
-      }
-      if (d.kind === 'toggle' && item) {
-        var opts = item.querySelectorAll('.en-fz-btn--opt');
-        for (var j = 0; j < opts.length; j++) {
-          var sel = !noBase && opts[j].getAttribute('data-opt') === shown;
-          opts[j].classList.toggle('is-selected', sel);
-          opts[j].setAttribute('aria-checked', sel ? 'true' : 'false');
-        }
-      }
-    }
-    setText('en-fz-base-name', (fz.base && fz.base.name) || '--');
-    setText('en-fz-base-state', noBase ? 'Non détectée' : (status === 'readonly' ? 'Lecture seule' : 'Connectée'));
-    setClass($('en-fz-base-state'), 'is-off', noBase || status === 'readonly');
-    setText('en-fz-motor', '--');                        // MANQUANT : température moteur
-    setText('en-fz-fw', 'Firmware --');                  // MANQUANT : version du firmware
-  }
-
-  /* POINT D'ENTRÉE : reçoit l'état complet poussé par le serveur Fanatec. */
-  function setFanatecState(state) {
-    fz = state || {};
-    var table = fz.table || [], key = JSON.stringify(table);
-    if (key !== fzTableKey) { fzTableKey = key; fzBuild(table); }
-    // L'app Fanatec a rechargé un profil : on repart de zéro (valeurs visées oubliées) et on le dit.
-    if (fz.eventSeq !== undefined && fz.eventSeq !== fzEventSeq) {
-      if (fzEventSeq !== null && fz.event === 'profile-loaded') {
-        fzTarget = {};
-        if (fz.lost > 0) fzSay('L\'app Fanatec a rechargé un profil : ' + fz.lost +
-          (fz.lost > 1 ? ' modifications non enregistrées perdues' : ' modification non enregistrée perdue'), true, 8000);
-      }
-      fzEventSeq = fz.eventSeq;
-    }
-    paintFanatec();
-    fzPaintPicker();
-  }
-
-  // ── Réglage : un appui = un pas = une commande ────────────────────────────
-  function fzByKey(key) {
-    for (var i = 0; i < fzKeys.length; i++) if (fzKeys[i].key === key) return fzKeys[i];
-    return null;
-  }
-
-  /* Message temporaire dans la ligne d'état (résultat d'un pas, rechargement de profil...). */
-  function fzSay(text, error, ms) {
-    fzTemp = { text: text, error: !!error, until: Date.now() + (ms || 4000) };
-    paintFanatec();
-    setTimeout(paintFanatec, (ms || 4000) + 60);
-  }
-
-  function fzFlash(key, cls) {
-    var item = $('en-fz-item-' + key);
-    if (!item) return;
-    item.classList.add(cls);
-    setTimeout(function () { item.classList.remove(cls); }, 900);
-  }
-
-  /* `dir` : +1 / −1 pour un réglage numérique, libellé d'option pour Linear / Peak. */
-  function fzPress(key, dir) {
-    if (!fz || !fz.writable || !fzWs || fzWs.readyState !== 1) return;
-    var d = fzByKey(key), actual = fz.values ? fz.values[key] : null;
-    if (!d || actual === null || actual === undefined) return;
-    var from = fzTarget[key] ? fzTarget[key].value : actual, next;
-    if (d.kind === 'toggle') {
-      next = dir;
-    } else if (key === 'sen' && from > d.max) {          // AUTO : seul « − » (vers 2520°), AUTO n'est jamais écrit
-      if (dir > 0) return;
-      next = d.max;
-    } else {
-      next = Math.max(d.min, Math.min(d.max, from + dir * d.step));
-    }
-    if (next === from) return;
-    fzTarget[key] = { value: next, at: Date.now() };
-    fzWs.send(JSON.stringify({ type: 'fanatec.set', key: key, value: next, id: ++fzSeq }));
-    paintFanatec();
-  }
-
-  /* Résultat d'un pas, renvoyé par le serveur. */
-  function fzOnResult(r) {
-    var d = fzByKey(r.key), name = d ? d.abbr : String(r.key || '');
-    if (r.status === 'ok') { fzFlash(r.key, 'is-confirmed'); return; }
-    delete fzTarget[r.key];                              // retour à la valeur réelle
-    if (r.status === 'noop') { paintFanatec(); return; }
-    fzFlash(r.key, 'is-refused');
-    var text = r.status === 'ignored' ? name + ' : valeur refusée par la base'
-             : r.status === 'queue-full' ? name + ' : trop d\'appuis, ignoré'
-             : (r.message || name + ' : refusé');
-    fzSay(text, true, r.status === 'anomaly' ? 8000 : 4000);
-  }
-
-  // ── Enregistrer dans le profil / revenir au profil (sous-étape C) ─────────
-  function fzValueText(d, v) { return fzFmt(d, v) + fzUnit(d, v); }
-
-  /* Ouvre la confirmation : la liste des écarts (profil ↔ base) tels que le serveur les voit maintenant. */
-  function fzOpenConfirm(mode) {
-    var prof = fz && fz.profile, diffs = (fz && fz.diffs) || [];
-    if (!prof || !diffs.length || !fz.writable) return;
-    var save = mode === 'save', n = prof.sharedCount;
-    $('en-fz-confirm-title').textContent = (save ? 'Enregistrer dans « ' : 'Revenir au profil « ') + prof.name + ' » ?';
-    $('en-fz-confirm-text').textContent = save
-      ? 'Ce profil est utilisé par ' + n + (n > 1 ? ' voitures : toutes seront modifiées. ' : ' voiture. ') +
-        'Une sauvegarde du fichier est faite avant.'
-      : 'La base sera remise aux valeurs du profil, réglage par réglage, un pas à la fois.';
-    var list = $('en-fz-confirm-list');
-    list.innerHTML = '';
-    diffs.forEach(function (k) {
-      var d = fzByKey(k);
-      if (!d) return;
-      var row = document.createElement('div');
-      row.className = 'en-fz-diff__row';
-      var a = document.createElement('span');
-      a.className = 'en-fz-diff__abbr';
-      a.textContent = d.abbr + ' · ' + d.name;
-      var v = document.createElement('span');
-      v.className = 'en-fz-diff__vals';
-      var from = save ? prof.values[k] : fz.values[k], to = save ? fz.values[k] : prof.values[k];
-      var strong = document.createElement('b');
-      strong.textContent = fzValueText(d, to);
-      v.appendChild(document.createTextNode(fzValueText(d, from) + ' → '));
-      v.appendChild(strong);
-      row.appendChild(a);
-      row.appendChild(v);
-      list.appendChild(row);
-    });
-    $('en-fz-confirm-ok').textContent = save ? 'Enregistrer' : 'Revenir au profil';
-    fzAsk = { mode: mode, file: prof.file, keys: diffs.slice() };
-    $('en-fz-confirm').hidden = false;
-  }
-
-  function fzConfirmOk() {
-    var ask = fzAsk;
-    $('en-fz-confirm').hidden = true;
-    fzAsk = null;
-    if (!ask || !fzWs || fzWs.readyState !== 1) return;
-    if (ask.mode === 'save') {
-      fzWs.send(JSON.stringify({ type: 'fanatec.save', file: ask.file, keys: ask.keys, id: ++fzSeq }));
-      fzSay('Enregistrement dans le profil…', false, 10000);
-    } else {
-      fzWs.send(JSON.stringify({ type: 'fanatec.revert', file: ask.file, id: ++fzSeq }));
-      fzSay('Retour au profil en cours…', false, 60000);
-    }
-  }
-
-  /* Résultat d'un enregistrement ou d'un retour au profil. */
-  function fzOnSave(r) {
-    var ok = r.status === 'ok';
-    var text = r.message || (ok ? 'Terminé' : 'Refusé');
-    if (ok && r.skipped && r.skipped.length) text += ' · ' + r.skipped.join(' ; ');
-    fzSay(text, !ok, ok ? 7000 : 9000);
-  }
-
-  function fzHoldStop() {
-    if (!fzHold) return;
-    clearTimeout(fzHold.t);
-    clearInterval(fzHold.i);
-    fzHold = null;
-  }
-
-  function fzBindControls() {
-    var host = $('en-fz-rows');
-    if (host) {
-      host.addEventListener('pointerdown', function (ev) {
-        var btn = ev.target.closest ? ev.target.closest('.en-fz-btn') : null;
-        if (!btn || btn.getAttribute('aria-disabled') === 'true') return;
-        var key = btn.getAttribute('data-key'), opt = btn.getAttribute('data-opt');
-        if (opt !== null) { fzPress(key, opt); return; }          // Linear / Peak : bascule, pas de répétition
-        var dir = parseInt(btn.getAttribute('data-dir'), 10);
-        fzHoldStop();
-        fzPress(key, dir);
-        if (key === 'sen') return;                                 // SEN : 10° par appui, aucune répétition
-        fzHold = { t: setTimeout(function () {
-          fzHold.i = setInterval(function () { fzPress(key, dir); }, FZ_HOLD_PERIOD_MS);
-        }, FZ_HOLD_DELAY_MS) };
-      });
-      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (name) {
-        host.addEventListener(name, fzHoldStop);
-      });
-      host.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
-    }
-    window.addEventListener('blur', fzHoldStop);
-    var unlock = $('en-fz-unlock');
-    if (unlock) unlock.addEventListener('click', function () {
-      if (fzWs && fzWs.readyState === 1) fzWs.send(JSON.stringify({ type: 'fanatec.unlock' }));
-    });
-    [['en-fz-save', 'save'], ['en-fz-revert', 'revert']].forEach(function (p) {
-      var b = $(p[0]);
-      if (b) b.addEventListener('click', function () {
-        if (b.getAttribute('aria-disabled') !== 'true') fzOpenConfirm(p[1]);
-      });
-    });
-    var no = $('en-fz-confirm-cancel'), yes = $('en-fz-confirm-ok');
-    if (no) no.addEventListener('click', function () { $('en-fz-confirm').hidden = true; fzAsk = null; });
-    if (yes) yes.addEventListener('click', fzConfirmOk);
-  }
-
-  // ── Choix manuel du profil (niveau 4) ────────────────────────────────────
-  function fzPaintPicker() {
-    var list = $('en-fz-picker-list'), box = $('en-fz-picker');
-    if (!list || !box || box.hidden) return;
-    var cands = (fz && fz.candidates) || [], cur = fz && fz.profile ? fz.profile.file : null;
-    list.innerHTML = cands.map(function (c, i) {
-      return '<button type="button" class="en-fz-picker__item' + (c.file === cur ? ' is-current' : '') + '" data-i="' + i + '">' +
-        '<span class="en-fz-picker__name"></span><span class="en-fz-picker__cars"></span></button>';
-    }).join('') || '<span class="en-fz-picker__empty">Aucun profil trouvé dans le dossier de l\'app Fanatec</span>';
-    var btns = list.querySelectorAll('.en-fz-picker__item');
-    for (var i = 0; i < btns.length; i++) {
-      (function (btn, c) {
-        btn.querySelector('.en-fz-picker__name').textContent = c.name;
-        btn.querySelector('.en-fz-picker__cars').textContent = c.sharedCount + (c.sharedCount > 1 ? ' voitures' : ' voiture');
-        btn.addEventListener('click', function () {
-          if (fzWs && fzWs.readyState === 1) fzWs.send(JSON.stringify({ type: 'fanatec.profile.select', file: c.file }));
-          $('en-fz-picker').hidden = true;
-        });
-      })(btns[i], cands[i]);
-    }
-  }
-
-  function fzConnect() {
-    if (fzWs && (fzWs.readyState === 0 || fzWs.readyState === 1)) return;
-    var url = (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host +
-      '/ws/fanatec?token=' + encodeURIComponent(window.AUTH_TOKEN || '');
-    try { fzWs = new WebSocket(url); } catch (err) { fzWs = null; }
-    if (!fzWs) { fzRetry = setTimeout(fzConnect, 2000); return; }
-    fzWs.onmessage = function (ev) {
-      var d;
-      try { d = JSON.parse(ev.data); } catch (err) { return; }
-      if (d && d.type === 'fanatec.state') setFanatecState(d);
-      else if (d && d.type === 'fanatec.result') fzOnResult(d);
-      else if (d && d.type === 'fanatec.saveResult') fzOnSave(d);
-    };
-    fzWs.onopen = function () { paintFanatec(); };
-    fzWs.onclose = function () {
-      // Serveur injoignable : on n'affiche plus de valeurs qui ne sont peut-être plus vraies.
-      fzHoldStop();
-      fzTarget = {};
-      if (fz) { fz.base = { status: 'absent', name: fz.base && fz.base.name }; fz.values = null; fz.diffs = []; fz.writable = false; }
-      paintFanatec();
-      clearTimeout(fzRetry);
-      fzRetry = setTimeout(fzConnect, 2000);
-    };
-  }
-
-  function initFanatec() {
-    var pick = $('en-fz-pick'), box = $('en-fz-picker'), close = $('en-fz-picker-close');
-    if (pick && box) pick.addEventListener('click', function () { box.hidden = false; fzPaintPicker(); });
-    if (close && box) close.addEventListener('click', function () { box.hidden = true; });
-    setFanatecState({ base: { status: 'absent', name: 'Podium DD1' }, table: [], values: null, candidates: [] });
-    fzBindControls();
-    fzConnect();
-  }
-
-  // Fonctions de rendu appelées à chaque trame de télémétrie.
-  var RENDERERS = [renderTop, renderBand, renderBottom,
-                   renderLeds, renderTires, renderSectors, renderCenter, renderLapsFuel,
-                   renderButtons, renderStandings, renderPulse];
+  // Fonctions de rendu appelées à chaque trame de télémétrie (pendant LIVE seulement).
+  var RENDERERS = [renderTop, renderLapsFuel, renderChrono, renderRelay, renderMap, renderSession, renderStd];
   var warned = {};
   function render(d) {
     if (!initialized) return;
@@ -1251,30 +712,45 @@ window.Endurance = (function () {
     }
   }
 
-  // ═══ TÉLÉMÉTRIE : WebSocket + état en direct / hors ligne ════════════════
-  // « En direct » = des trames arrivent réellement. À la connexion, le serveur
-  // renvoie la DERNIÈRE trame connue, qui peut dater de plusieurs heures : il
-  // faut donc 2 trames reçues sur la connexion avant de passer en direct.
-  var ws = null, retry = null, lastFrameAt = 0, framesOnSocket = 0, live = false;
+  // ═══ TÉLÉMÉTRIE ET ÉTAT « COURSE » (S2) ═════════════════════════════════
+  // LIVE / ATTENTE est décidé par le SERVEUR (core/race_state.py ; message `race.state`) : les deux tablettes restent
+  // d'accord. Les trames de /ws/telemetry ne servent qu'à remplir la page, et seulement pendant LIVE. À la connexion, le
+  // serveur renvoie la DERNIÈRE trame connue (parfois vieille de plusieurs heures) : elle ne s'affiche jamais en ATTENTE.
+  var ws = null, retry = null, live = false, knownTrack = '', waitSince = 0, waitTimer = null;
 
-  function setLive(on) {
-    if (on === live) return;
+  function gameName() {
+    var g = typeof State !== 'undefined' ? State.steamRunning : null;     // jeu détecté par le serveur (game.state)
+    return g ? String(g.name || g.appId || g.id || 'Jeu') : '';
+  }
+  function fmtWait(ms) {
+    var t = Math.max(0, Math.floor(ms / 1000));
+    return t < 3600 ? Math.floor(t / 60) + ':' + pad(t % 60) : Math.floor(t / 3600) + ':' + pad(Math.floor(t / 60) % 60) + ':' + pad(t % 60);
+  }
+  /* Écran d'attente : jeu détecté, durée de l'attente, dernier circuit connu. */
+  function paintWait() {
+    if (live || !root) return;
+    var g = gameName();
+    setText('en-wait-game', g ? g + ' détecté' : 'Aucun jeu détecté');
+    setText('en-wait-since', waitSince ? fmtWait(Date.now() - waitSince) : '--');
+    setText('en-wait-track', knownTrack || '--');
+  }
+  /* `age` = secondes écoulées depuis le début de l'état, donné par le serveur (les horloges des tablettes ne sont pas fiables). */
+  function setLive(on, age) {
+    var changed = on !== live;
     live = on;
     setClass(root, 'is-offline', !on);
-    if (!on) render({});            // hors ligne : toutes les valeurs repassent à « -- »
-  }
-  function watchdog() {
-    if (live && Date.now() - lastFrameAt > OFFLINE_AFTER_MS) setLive(false);
+    if (!on) {
+      if (changed || !waitSince) waitSince = Date.now() - (isNum(age) ? age : 0) * 1000;
+      if (changed) render({});            // attente : toutes les valeurs repassent à « -- »
+      paintWait();
+      if (!waitTimer) waitTimer = setInterval(paintWait, 1000);
+    } else if (waitTimer) {
+      clearInterval(waitTimer); waitTimer = null;
+    }
   }
   function onFrame(d) {
-    framesOnSocket++;
-    var prev = lastFrameAt;
-    lastFrameAt = Date.now();
-    if (!live) {
-      if (framesOnSocket < 2 || lastFrameAt - prev > OFFLINE_AFTER_MS) return;
-      setLive(true);
-    }
-    render(d);
+    if (d && d.session && d.session.trackName) knownTrack = String(d.session.trackName);
+    if (live) render(d);
   }
   function scheduleReconnect() {
     if (retry) return;
@@ -1284,13 +760,12 @@ window.Endurance = (function () {
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
     var url = (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws/telemetry';
     try { ws = new WebSocket(url); } catch (err) { scheduleReconnect(); return; }
-    framesOnSocket = 0;
     ws.onmessage = function (ev) {
       var d;
       try { d = JSON.parse(ev.data); } catch (err) { return; }
       onFrame(d);
     };
-    ws.onclose = function () { setLive(false); scheduleReconnect(); };
+    ws.onclose = function () { scheduleReconnect(); };
     ws.onerror = function () { /* onclose suit */ };
   }
 
@@ -1303,33 +778,19 @@ window.Endurance = (function () {
     initialized = true;
     cache = {};
 
-    var tabs = root.querySelectorAll('.en-tab');
-    for (var i = 0; i < tabs.length; i++) {
-      (function (btn) {
-        btn.addEventListener('click', function () { goPage(btn.getAttribute('data-page')); });
-      })(tabs[i]);
-    }
-    bindSwipe($('en-center'));
     initFuelView();
-    bindSwipe(root.querySelector('.en-band'));
-    bindSwipe($('en-stand'));
     var back = $('en-back');
     if (back) back.addEventListener('click', function () {
       if (typeof exitAutomobileFullscreen === 'function') exitAutomobileFullscreen();
     });
+    initKeysButton();
+    initStdFilters();
+    if (typeof State !== 'undefined' && State.audioState) onAudioState(State.audioState);   // état déjà reçu avant le chargement
 
-    initMedia();
-    initMixer();
-    initButtons();
-    initFanatec();
-    if (typeof State !== 'undefined') {      // état déjà reçu avant le chargement de l'onglet
-      if (State.mediaState && State.mediaState.type) renderMedia(State.mediaState);
-      if (State.audioState) onAudioState(State.audioState);
-    }
-
+    var rs = typeof State !== 'undefined' ? State.raceState : null;   // instantané reçu avant le chargement de l'onglet
+    setLive(!!(rs && rs.state === 'live'), rs ? rs.age : 0);
     render({});                     // état initial : tout à « -- »
     connect();
-    setInterval(watchdog, 500);
   }
 
   /* Widget Fuel / VE : un tap sur le widget bascule, un tap sur un onglet choisit. */
@@ -1349,8 +810,8 @@ window.Endurance = (function () {
 
   return {
     init: init, onActivate: onActivate, onDeactivate: onDeactivate,
-    setPage: setPage, goPage: goPage, setFlag: setFlag, onServerMessage: onServerMessage,
-    setFanatecState: setFanatecState,   // point d'entrée de l'état Fanatec (aussi utilisable en console)
+    setFlag: setFlag, onServerMessage: onServerMessage,
+    isLive: function () { return live; },
     render: render                  // aussi utilisable en console pour tester une trame
   };
 })();

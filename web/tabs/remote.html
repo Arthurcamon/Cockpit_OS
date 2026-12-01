@@ -16,7 +16,9 @@
          ne peut pas envoyer deux touches différentes.
        • Aucune touche Tabulation n'est ajoutée (absente de la maquette,
          moins bloquante que l'absence de Retour arrière) — Alt+Tab reste
-         disponible via la rangée de raccourcis.
+         disponible via la rangée de raccourcis, MAINTENU : rester appuyé
+         garde le sélecteur de fenêtres affiché, un 2ᵉ doigt sur le bouton
+         (ou les flèches) change de fenêtre, relâcher ouvre la sélection.
      ════════════════════════════════════════════════════════════════════════ -->
 <div class="rt-screen">
 
@@ -24,6 +26,10 @@
        appui long / glisser / 2 doigts). Contour neutre au repos, dégradé
        bleu→violet + glow (mêmes tokens que la notch du header, --notch-border/
        --notch-glow) tant qu'un doigt est posé (.is-active, posée en JS). -->
+  <!-- disposition de la maquette — grand pavé tactile à gauche, boutons de souris à droite
+       (clics, défilement, vitesse du curseur), rangée de touches en bas ; le clavier AZERTY complet s'ouvre avec
+       « Clavier » (feuille). Raccourcis supplémentaires (capture, Ctrl+Alt+Suppr, fermer la fenêtre, bureau) dans la feuille. -->
+  <div class="rt-top">
   <div class="rt-touchpad" id="rt-touchpad">
     <div class="rt-touchpad__corner">PAVÉ TACTILE</div>
     <div class="rt-status" id="rt-status-badge">
@@ -31,30 +37,59 @@
       <span id="rt-status-label">CONNEXION…</span>
     </div>
     <div class="rt-touchpad__hint">
-      <div class="rt-touchpad__icon">✋</div>
+      <div class="rt-touchpad__icon"><svg class="ox-ic" aria-hidden="true"><use href="#i-remote"/></svg></div>
       <div class="rt-touchpad__legend">
         <div><b>Glisser</b>Déplacer le curseur</div>
         <div><b>Tap</b>Clic gauche</div>
-        <div><b>Appui long</b>Clic droit</div>
         <div><b>2 doigts</b>Défilement</div>
+      </div>
+    </div>
+    <!-- Nothing (direction 8) : consigne de la maquette (.rm-hint). Affichée par
+         nothing-components.css à la place de la légende ci-dessus. -->
+    <div class="rt-touchpad__nt" hidden>
+      <svg class="ox-ic" aria-hidden="true"><use href="#i-remote"/></svg>
+      <b>Glissez pour déplacer le curseur</b>
+      <em>Toucher : clic · deux doigts : défiler</em>
+    </div>
+  </div>
+
+    <div class="rt-side">
+      <div class="rt-clicks">
+        <button type="button" class="rt-b" data-rt-click="left">Clic gauche</button>
+        <button type="button" class="rt-b" data-rt-click="right">Clic droit</button>
+      </div>
+      <!-- Raccourcis clavier (le pavé gère déjà curseur, clic gauche et défilement) -->
+      <div class="rt-actions" id="rt-actions">
+        <button type="button" class="rt-b" data-shortcut="copy"><svg class="ox-ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Copier</button>
+        <button type="button" class="rt-b" data-shortcut="paste"><svg class="ox-ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h6"/></svg>Coller</button>
+        <button type="button" class="rt-b" data-shortcut="screenshot"><svg class="ox-ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/></svg>Capture d'écran</button>
+        <button type="button" class="rt-b" data-shortcut="close_window"><svg class="ox-ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>Fermer la fenêtre</button>
+      </div>
+      <div class="rt-speed">
+        <label for="rt-speed">Vitesse du curseur</label>
+        <input id="rt-speed" type="range" min="1" max="10" value="6">
       </div>
     </div>
   </div>
 
-  <!-- Rangée de raccourcis — chaque bouton envoie UN SEUL message
-       {"type":"shortcut","name":...} : la combinaison est assemblée et
-       séquencée côté serveur (services/remote_input.py), jamais reconstruite
-       à partir de deux appuis réseau séparés (ordre non garanti). -->
-  <div class="rt-shortcuts" id="rt-shortcuts">
+  <div class="rt-keyrow" id="rt-keyrow">
+    <button type="button" class="rt-sc rt-sc--danger" data-shortcut="escape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>Échap</button>
+    <button type="button" class="rt-sc" data-rt-key="tab">Tab</button>
     <button type="button" class="rt-sc" data-shortcut="alt_tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="14" y="15" width="7" height="7" rx="1"/><rect x="3" y="15" width="7" height="7" rx="1"/></svg>Alt + Tab</button>
     <button type="button" class="rt-sc" data-shortcut="win"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Win</button>
-    <button type="button" class="rt-sc rt-sc--danger" data-shortcut="escape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>Échap</button>
-    <button type="button" class="rt-sc" data-shortcut="screenshot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Capture d'écran</button>
-    <button type="button" class="rt-sc" data-shortcut="ctrl_alt_del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><line x1="4" y1="10" x2="20" y2="10"/></svg>Ctrl + Alt + Suppr</button>
-    <button type="button" class="rt-sc" data-shortcut="close_window"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>Fermer fenêtre</button>
-    <button type="button" class="rt-sc" data-shortcut="show_desktop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Bureau</button>
+    <button type="button" class="rt-sc" data-rt-key="enter">Entrée</button>
+    <button type="button" class="rt-sc rt-sc--wide" id="rt-kb-open" aria-controls="rt-kbsheet"><svg class="ox-ic" aria-hidden="true"><use href="#i-keyboard"/></svg>Clavier</button>
   </div>
 
+  <!-- Feuille clavier : AZERTY complet + raccourcis supplémentaires -->
+  <div class="rt-kbsheet" id="rt-kbsheet">
+    <div class="rt-kbsheet__bar">
+      <div class="rt-shortcuts" id="rt-shortcuts">
+        <button type="button" class="rt-sc" data-shortcut="ctrl_alt_del"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><line x1="4" y1="10" x2="20" y2="10"/></svg>Ctrl + Alt + Suppr</button>
+        <button type="button" class="rt-sc" data-shortcut="show_desktop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Bureau</button>
+      </div>
+      <button type="button" class="rt-b rt-kbsheet__close" id="rt-kb-close">Fermer le clavier</button>
+    </div>
   <!-- Clavier AZERTY — toujours visible. Attributs consommés par remote.js :
          data-char="<défaut>" [data-shift-char="<Maj>"] : caractère injecté
            tel quel côté PC (Unicode, indépendant de la disposition du PC) ;
@@ -81,7 +116,7 @@
       <button type="button" class="rt-key" data-char=")" data-shift-char="°">)<span class="rt-key__sub">°</span></button>
       <button type="button" class="rt-key" data-char="=" data-shift-char="+">=<span class="rt-key__sub">+</span></button>
       <!-- Retour arrière — ajouté, voir l'en-tête de ce fichier. -->
-      <button type="button" class="rt-key rt-key--wide" data-named="backspace" aria-label="Retour arrière">⌫</button>
+      <button type="button" class="rt-key rt-key--wide" data-named="backspace" aria-label="Retour arrière"><svg class="ox-ic" aria-hidden="true"><use href="#i-backspace"/></svg></button>
     </div>
     <div class="rt-kb-row">
       <button type="button" class="rt-key rt-key--wide" data-char="a" data-shift-char="A">A</button>
@@ -132,13 +167,13 @@
       <button type="button" class="rt-key rt-key--space" data-named="space">Espace</button>
       <button type="button" class="rt-key rt-key--mod" data-mod="altgr">Alt Gr</button>
       <button type="button" class="rt-key rt-key--mod" data-mod="ctrl">Ctrl</button>
-      <button type="button" class="rt-key" data-named="left" aria-label="Gauche">◄</button>
+      <button type="button" class="rt-key" data-named="left" aria-label="Gauche"><svg class="ox-ic" aria-hidden="true"><use href="#i-back"/></svg></button>
       <div class="rt-key rt-key--updown">
-        <button type="button" class="rt-key__half" data-named="up" aria-label="Haut">▲</button>
-        <button type="button" class="rt-key__half" data-named="down" aria-label="Bas">▼</button>
+        <button type="button" class="rt-key__half" data-named="up" aria-label="Haut"><svg class="ox-ic" aria-hidden="true"><use href="#i-up"/></svg></button>
+        <button type="button" class="rt-key__half" data-named="down" aria-label="Bas"><svg class="ox-ic" aria-hidden="true"><use href="#i-down"/></svg></button>
       </div>
-      <button type="button" class="rt-key" data-named="right" aria-label="Droite">►</button>
+      <button type="button" class="rt-key" data-named="right" aria-label="Droite"><svg class="ox-ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
     </div>
   </div>
-
+  </div>
 </div>

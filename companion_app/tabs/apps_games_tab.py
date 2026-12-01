@@ -3,7 +3,7 @@ Onglet Apps & Jeux — deux sections séparées, miroir de la structure réelle
 tablette (voir Design_code/raccourcis-automotive-minimal.html pour la
 référence visuelle des tuiles Apps rapides) :
 
-  - "Apps" : grille FIXE 4×2 (8 cases, comme le widget Apps rapides
+  - "Apps" : ligne FIXE de 8 cases (1×8, comme le widget Apps rapides
     tablette). Chaque case = un emplacement ("order" 0-7) ; case vide =
     placeholder, case remplie = tuile icône+nom. Le type "app" est
     implicite (déterminé par la ZONE où le fichier est déposé, plus de
@@ -84,7 +84,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 ICON_DIR = PROJECT_ROOT / "assets" / "shortcut_icons"
 
 APPS_GRID_SLOTS = config_writer.APPS_GRID_SLOTS  # 8
-APPS_GRID_COLS = 4
+APPS_GRID_COLS = 8  # une seule ligne de 8, comme l'onglet Raccourcis de la tablette (avant le 2026-11-18 : grille 4×2)
 
 # Palette + algorithme de sélection REPRIS À L'IDENTIQUE de shortcuts.js::
 # PALETTE/hashStr/paletteFor (voir étape 7 du plan : "pas de 3e visuel" —
@@ -237,12 +237,12 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
     outer.grid_columnconfigure(0, weight=1)
 
     # ── Section Apps — un panneau (SURFACE_1) contenant titre, zone de
-    # dépôt indicative, compteur et grille fixe 4×2 ──────────────────────
+    # dépôt indicative, compteur et ligne fixe 1×8 ──────────────────────
     apps_panel = ctk.CTkFrame(outer, fg_color=theme.SURFACE_1, corner_radius=theme.RADIUS_PANEL)
     apps_panel.grid(row=0, column=0, sticky="ew", pady=(0, 16))
     apps_panel.grid_columnconfigure(0, weight=1)
 
-    ctk.CTkLabel(apps_panel, text="Apps", font=theme.font(14, "bold"), text_color=theme.TEXT_SECONDARY).grid(row=0, column=0, sticky="w", padx=20, pady=(18, 10))
+    ctk.CTkLabel(apps_panel, text="Apps — ligne de l'onglet Raccourcis (de gauche à droite)", font=theme.font(14, "bold"), text_color=theme.TEXT_SECONDARY).grid(row=0, column=0, sticky="w", padx=20, pady=(18, 10))
 
     _build_drop_hint(apps_panel, "↓ Glisser un .exe ou un raccourci .lnk sur une case").grid(row=1, column=0, sticky="ew", padx=20, pady=(0, 10))
 
@@ -334,7 +334,7 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
 
 
 # ══════════════════════════════════════════════════════════════════════
-# Section Apps — grille fixe 4×2
+# Section Apps — ligne fixe 1×8
 # ══════════════════════════════════════════════════════════════════════
 
 _DRAG_THRESHOLD_PX = 6  # tolérance avant qu'un appui soit considéré comme un glisser plutôt qu'un simple clic
@@ -374,9 +374,9 @@ def _apply_cell_rest_style(cell: ctk.CTkFrame, app: Optional[dict]) -> None:
 
 
 def _build_app_slot(grid_frame: ctk.CTkFrame, app: Optional[dict], row: int, col: int, slot_index: int, on_change, cells: dict, drag_state: dict) -> None:
-    cell = ctk.CTkFrame(grid_frame, corner_radius=12, width=140, height=104)
+    cell = ctk.CTkFrame(grid_frame, corner_radius=12, width=96, height=148)
     _apply_cell_rest_style(cell, app)
-    cell.grid(row=row, column=col, sticky="nsew", padx=6, pady=6)
+    cell.grid(row=row, column=col, sticky="nsew", padx=4, pady=6)
     cell.grid_propagate(False)
 
     # Posés directement sur l'objet widget (attributs Python arbitraires,
@@ -390,7 +390,7 @@ def _build_app_slot(grid_frame: ctk.CTkFrame, app: Optional[dict], row: int, col
     if app is None:
         plus_label = ctk.CTkLabel(cell, text="+", font=theme.font(26), text_color=theme.TEXT_TERTIARY)
         plus_label.pack(expand=True, pady=(14, 0))
-        hint_label = ctk.CTkLabel(cell, text="Glisser une app ici", font=theme.font(10), text_color=theme.TEXT_TERTIARY)
+        hint_label = ctk.CTkLabel(cell, text="Glisser ici", font=theme.font(10), text_color=theme.TEXT_TERTIARY, wraplength=84)
         hint_label.pack(pady=(0, 12))
 
         def on_drop(event) -> None:
@@ -417,7 +417,7 @@ def _build_app_slot(grid_frame: ctk.CTkFrame, app: Optional[dict], row: int, col
     # deux cas (vraie icône extraite ET repli générique 📦) — cohérence
     # visuelle même quand l'icône réelle n'a pas encore été extraite.
     icon_badge = ctk.CTkFrame(cell, fg_color=theme.SURFACE_1, corner_radius=theme.RADIUS_SMALL, width=48, height=48)
-    icon_badge.pack(pady=(16, 8))
+    icon_badge.pack(pady=(14, 6))
     icon_badge.pack_propagate(False)
 
     asset_path = _resolve_asset_path(app.get("icon_path"))
@@ -435,10 +435,10 @@ def _build_app_slot(grid_frame: ctk.CTkFrame, app: Optional[dict], row: int, col
     icon_label.pack(expand=True)
 
     name_label = ctk.CTkLabel(
-        cell, text=app.get("name", app.get("id", "?")), font=theme.font(12), text_color=theme.TEXT_SECONDARY,
-        wraplength=120, justify="center",
+        cell, text=app.get("name", app.get("id", "?")), font=theme.font(11), text_color=theme.TEXT_SECONDARY,
+        wraplength=84, justify="center",
     )
-    name_label.pack(pady=(0, 12))
+    name_label.pack(pady=(0, 30))
 
     def do_delete() -> None:
         _confirm_and_delete_app(app, "de la grille Apps", on_change)
@@ -564,7 +564,6 @@ def _build_app_slot(grid_frame: ctk.CTkFrame, app: Optional[dict], row: int, col
             return
         was_moved = drag_state.get("moved")
         target_slot = drag_state.get("target_slot")
-        source_slot = drag_state.get("source_slot")
         source_app_id = drag_state.get("source_app_id")
         drag_state.clear()
         drag_state["active"] = False

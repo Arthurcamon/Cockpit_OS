@@ -142,10 +142,17 @@ Consommés par `shortcuts.css`, `setup.css`, `deezer.css`, `remote.css`,
   un `transform: scale()` calculé en JS pour tenir dans n'importe quelle
   fenêtre en préservant les proportions (letterboxing sinon) — jamais de vrai
   reflow responsive du chrome.
-- **Rail de navigation** (`.tab-nav`) : bandeau vertical gauche, largeur
-  `--nav-w` (148px × `--nav-scale`), icône + libellé par onglet, item actif =
-  fond `--rc-accent-soft` + icône/texte en `--notch-blue` (pas de pilule
-  isolée, tout le bouton se teinte). Reste utilisable hors ligne.
+- **Bandeau d'onglets** (`.tab-nav`) : référence
+  `docs/design/bandeau-onglets-reference.html`, dimensions × `--rail-scale`
+  (1,5). Colonne `--nav-w` (156px) avec le logo seul en haut et une pilule
+  centrée verticalement (`.tab-nav__rail`, `--rail-bg`). Onglet actif
+  (`aria-current="page"`) : pastille `.tab-nav__indicator` (`#1A2644`,
+  contour et halo bleus, anneau `--bg-app` qui creuse l'encoche) qui glisse
+  avec un léger rebond (`--rail-ease-spring`, `--rail-dur`) et dépasse de
+  `--rail-pop-out` à droite, barre `--rail-accent` sur le bord gauche qui la
+  suit ; icône + libellé `--rail-tab-fg-active` gras, inactifs
+  `--rail-tab-fg`. Position mesurée par `moveRailIndicator()` (app.js).
+  Respecte `prefers-reduced-motion`. Reste utilisable hors ligne.
 - **Header** (`.header`) : 3 zones en grid (fil d'Ariane / notch média-jeu
   centrée / statut+horloge), pas de fond ni bordure propre — une seule ligne
   de séparation fine (`--rc-hairline`) en bas. Statut de connexion = point +
@@ -245,10 +252,12 @@ playlist/album, albums d'un artiste).
   ombre `--accent-glow`, bouton « Ouvrir » `--bg-elevated` + `--border`, titre
   `--rc-text-primary`, méta `--rc-text-secondary`.
 - **Vignette sans pochette** : `.result-item__img--placeholder`.
-- **Reste à nettoyer** : quelques styles inline statiques subsistent dans
-  `web/tabs/deezer.html` (en-tête « Mes Playlists », sélecteur de tri) avec
-  des couleurs `rgba(255,255,255,…)` en dur ; les dégradés pastel de
-  `.result-item__img` / `.card` sont des vestiges de l'ancien style.
+- **En-tête « Mes Playlists »** : `.section-header-modern--playlists` +
+  `.playlists-controls` ; le tri des playlists réutilise `.sort-label` /
+  `.sort-select`, comme le tri des pistes. Seuls styles inline restants dans
+  `deezer.html` : les `display: none` initiaux que le JS bascule.
+- **Reste à nettoyer** : les dégradés pastel de `.result-item__img` / `.card`
+  sont des vestiges de l'ancien style.
 
 ## 10. Onglet Automobile (`automobile.css`) — hors périmètre du style principal
 

@@ -10,6 +10,7 @@ import asyncio
 import platform
 import re
 import subprocess
+from core.background import spawn
 from core.logger import get_logger
 from services.app_icons import icon_url_for_exe
 
@@ -111,7 +112,7 @@ def _get_windows_audio_devices():
             "Select-Object FriendlyName, InstanceId, Status | "
             "ConvertTo-Json"
         )
-        res = subprocess.run(["powershell", "-Command", ps_cmd], capture_output=True, encoding="utf-8", errors="replace", timeout=3, creationflags=_CREATE_NO_WINDOW)
+        res = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, encoding="utf-8", errors="replace", timeout=3, creationflags=_CREATE_NO_WINDOW)
         if res.returncode == 0 and res.stdout.strip():
             raw = json.loads(res.stdout)
             if isinstance(raw, dict):
@@ -166,7 +167,7 @@ def _get_windows_bluetooth_devices():
             "Select-Object FriendlyName, InstanceId, Status | "
             "ConvertTo-Json"
         )
-        res = subprocess.run(["powershell", "-Command", ps_cmd], capture_output=True, encoding="utf-8", errors="replace", timeout=3, creationflags=_CREATE_NO_WINDOW)
+        res = subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, encoding="utf-8", errors="replace", timeout=3, creationflags=_CREATE_NO_WINDOW)
         if res.returncode == 0 and res.stdout.strip():
             raw = json.loads(res.stdout)
             if isinstance(raw, dict):
@@ -275,6 +276,8 @@ def _set_windows_bluetooth_radio_state(enabled: bool):
 
 ELEVATED_TASK_NAME = "CockpitOS_BluetoothHelper"
 
+_PYCAW_MISSING_MSG = "Contrôle audio indisponible : le module pycaw n'est pas installé sur le PC"
+
 
 def _run_elevated_pnp_action(instance_id: str, enable: bool):
     """
@@ -292,9 +295,10 @@ def _run_elevated_pnp_action(instance_id: str, enable: bool):
     if not IS_WINDOWS:
         return False, "non disponible hors Windows"
     try:
-        import subprocess, json, os, time, tempfile
+        import subprocess, json, os, time
+        from core.elevated import exchange_dir
 
-        tmp = tempfile.gettempdir()
+        tmp = exchange_dir()      # audit EXE-05 : dossier d'échange protégé après setup_admin_task, sinon %TEMP%
         action_file = os.path.join(tmp, "cockpit_os_pnp_action.json")
         result_file = os.path.join(tmp, "cockpit_os_pnp_result.json")
 
@@ -352,7 +356,6 @@ class WindowsAudioService:
         self._bluetooth_devices = [
             {"id": "bt_sony", "name": "WH-1000XM4", "type": "casque", "connected": True, "paired": True, "battery": 85, "icon": "🎧"}
         ]
-        import time
         self._last_pnp_fetch_time = 0
         self._cached_real_outputs = None
         self._cached_real_inputs = None
@@ -365,27 +368,61 @@ class WindowsAudioService:
         # même throttlées côté frontend). Invalidé et reconstruit automatiquement en cas
         # d'échec (ex: périphérique de sortie par défaut changé en cours de route).
         self._cached_vol_ctrl = None
+        # Identifiant de la sortie par défaut à laquelle ce contrôleur est lié. Sert à détecter un
+        # changement de sortie fait PAR WINDOWS (casque Bluetooth qui se connecte et devient la sortie
+        # par défaut) : l'ancien contrôleur (haut-parleurs) répond toujours sans erreur, le curseur
+        # réglait alors le mauvais appareil.
+        self._cached_vol_dev_id = None
+        self._default_output_endpoint_id = None
+
+    def _default_render_endpoint(self):
+        """Périphérique COM de la sortie audio PAR DÉFAUT (rôle multimédia) à l'instant présent."""
+        try:
+            enumerator = AudioUtilities.GetDeviceEnumerator()
+        except AttributeError:                       # anciennes versions de pycaw
+            import comtypes
+            from pycaw.pycaw import CLSID_MMDeviceEnumerator, IMMDeviceEnumerator
+            enumerator = comtypes.CoCreateInstance(
+                CLSID_MMDeviceEnumerator, IMMDeviceEnumerator, comtypes.CLSCTX_INPROC_SERVER)
+        return enumerator.GetDefaultAudioEndpoint(0, 1)      # eRender, eMultimedia
 
     def _get_volume_controller(self):
         """
-        Retourne le contrôleur IAudioEndpointVolume, mis en cache sur l'instance.
-        Compatible avec toutes les versions de pycaw (ancien COM direct ou
-        nouveau wrapper AudioDevice avec attribut _dev).
+        Retourne le contrôleur IAudioEndpointVolume de la sortie par défaut ACTUELLE, mis en cache tant
+        que cette sortie ne change pas : l'identifiant de la sortie par défaut est relu à chaque appel
+        (quelques µs) et le contrôleur est reconstruit dès qu'il diffère.
         """
-        if self._cached_vol_ctrl is not None:
+        try:
+            device = self._default_render_endpoint()
+            dev_id = device.GetId()
+        except Exception:
+            # Sortie par défaut illisible un instant (périphérique en cours de changement) : on garde
+            # le dernier contrôleur plutôt que de tout casser ; sans cache, on retombe sur GetSpeakers().
+            if self._cached_vol_ctrl is not None:
+                return self._cached_vol_ctrl
+            device, dev_id = None, None
+
+        if self._cached_vol_ctrl is not None and dev_id is not None and dev_id == self._cached_vol_dev_id:
             return self._cached_vol_ctrl
-        speakers = AudioUtilities.GetSpeakers()
-        # Versions récentes de pycaw : GetSpeakers() peut retourner un
-        # wrapper AudioDevice dont le COM device est dans ._dev
-        if hasattr(speakers, '_dev'):
-            speakers = speakers._dev
-        interface = speakers.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
+
+        if device is None:
+            speakers = AudioUtilities.GetSpeakers()
+            # Versions récentes de pycaw : GetSpeakers() peut retourner un
+            # wrapper AudioDevice dont le COM device est dans ._dev
+            device = speakers._dev if hasattr(speakers, '_dev') else speakers
+        if self._cached_vol_dev_id is not None and dev_id != self._cached_vol_dev_id:
+            logger.info("Sortie audio par défaut changée (casque Bluetooth connecté/déconnecté ?) : "
+                        "le volume suit maintenant le nouvel appareil")
+        interface = device.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None)
         self._cached_vol_ctrl = interface.QueryInterface(IAudioEndpointVolume)
+        self._cached_vol_dev_id = dev_id
+        self._default_output_endpoint_id = dev_id
         return self._cached_vol_ctrl
 
     def _invalidate_volume_controller(self):
         """À appeler quand le périphérique de sortie par défaut change, ou si un appel COM échoue."""
         self._cached_vol_ctrl = None
+        self._cached_vol_dev_id = None
 
     def _with_volume_controller(self, fn):
         """
@@ -437,17 +474,28 @@ class WindowsAudioService:
             # sortie par défaut — invalidé ici pour forcer sa reconstruction sur le nouveau.
             self._invalidate_volume_controller()
 
-        if IS_WINDOWS and dev_id:
+        # L'identifiant vient du client : on ne le transmet à PowerShell que s'il désigne un appareil
+        # réellement énuméré (liste en cache), et jamais dans le texte de la commande (variable d'environnement).
+        known = {d.get("id") for d in (self._cached_real_outputs or []) + (self._cached_real_inputs or [])}
+        if IS_WINDOWS and dev_id and dev_id in known:
             try:
-                import subprocess
-                ps_cmd = f"Get-PnpDevice -InstanceId '{dev_id}' -ErrorAction SilentlyContinue | Enable-PnpDevice -Confirm:$false -ErrorAction SilentlyContinue"
-                subprocess.run(["powershell", "-Command", ps_cmd], capture_output=True, timeout=2, creationflags=_CREATE_NO_WINDOW)
+                import os, subprocess
+                ps_cmd = "Get-PnpDevice -InstanceId $env:COCKPIT_PNP_ID -ErrorAction SilentlyContinue | Enable-PnpDevice -Confirm:$false -ErrorAction SilentlyContinue"
+                subprocess.run(["powershell", "-NoProfile", "-Command", ps_cmd], capture_output=True, timeout=2, creationflags=_CREATE_NO_WINDOW,
+                               env={**os.environ, "COCKPIT_PNP_ID": dev_id})
             except Exception as e:
                 logger.debug(f"Attempt set default audio endpoint PnP: {e}")
+        elif IS_WINDOWS and dev_id:
+            logger.debug("Changement de périphérique audio : identifiant absent de la liste énumérée, commande PnP non lancée")
 
     def _set_bluetooth_connected(self, dev_id: str, connected: bool):
         """Retourne (succès: bool, message_erreur: str) — l'appel a réellement agi sur Windows ou non."""
         if IS_WINDOWS and dev_id and not dev_id.startswith("bt_"):
+            # Le script élevé active/désactive n'importe quel InstanceId reçu : on ne lui transmet qu'un appareil
+            # Bluetooth réellement énuméré (liste en cache) et de forme BTHENUM\DEV_ / BTHLE\DEV_.
+            if not (_BT_DEVICE_INSTANCE_RE.match(dev_id or "") and any(d.get("id") == dev_id for d in (self._cached_real_bt or []))):
+                logger.warning("Bluetooth : identifiant refusé (appareil non énuméré ou hors BTHENUM/BTHLE)")
+                return False, "Appareil Bluetooth inconnu"
             ok, err = _run_elevated_pnp_action(dev_id, enable=connected)
         else:
             ok, err = True, ""
@@ -470,6 +518,14 @@ class WindowsAudioService:
     def _get_output_devices_list(self) -> list:
         real_out = self._cached_real_outputs
         if real_out:
+            # L'appareil ACTIF est celui que Windows utilise réellement (sortie par défaut), pas seulement
+            # celui choisi dans l'app : un casque Bluetooth qui se connecte devient la sortie par défaut
+            # sans passer par l'app. L'identifiant PnP se termine par celui du point de terminaison audio.
+            default_id = (self._default_output_endpoint_id or "").lower()
+            if default_id:
+                real_default = [d for d in real_out if str(d["id"]).lower().endswith(default_id)]
+                if len(real_default) == 1:
+                    self._active_output_id = real_default[0]["id"]
             for d in real_out:
                 d["active"] = (d["id"] == self._active_output_id or d["name"] == self._active_output_id)
             if not any(d["active"] for d in real_out) and real_out:
@@ -477,6 +533,8 @@ class WindowsAudioService:
                 self._active_output_id = real_out[0]["id"]
             return real_out
 
+        if IS_WINDOWS:          # jamais de périphérique inventé sous Windows : liste vide tant que l'énumération n'a pas abouti
+            return []
         for d in self._sim_output_devices:
             d["active"] = (d["id"] == self._active_output_id or d["name"] == self._active_output_id)
         return self._sim_output_devices
@@ -491,6 +549,8 @@ class WindowsAudioService:
                 self._active_input_id = real_in[0]["id"]
             return real_in
 
+        if IS_WINDOWS:
+            return []
         for d in self._sim_input_devices:
             d["active"] = (d["id"] == self._active_input_id or d["name"] == self._active_input_id)
         return self._sim_input_devices
@@ -503,6 +563,8 @@ class WindowsAudioService:
                 for d in self._cached_real_bt:
                     d["connected"] = False
                 return self._cached_real_bt
+            if IS_WINDOWS:
+                return []
             for d in self._bluetooth_devices:
                 d["connected"] = False
             return self._bluetooth_devices
@@ -511,7 +573,7 @@ class WindowsAudioService:
         if real_bt:
             return real_bt
 
-        return self._bluetooth_devices
+        return [] if IS_WINDOWS else self._bluetooth_devices
 
     # ── État complet ──────────────────────────────────────────────────────────
 
@@ -520,11 +582,14 @@ class WindowsAudioService:
         # Lance le rafraîchissement PnP en arrière-plan sans bloquer get_full_state (rafraîchissement asynchrone toutes les 30s)
         if time.time() - self._last_pnp_fetch_time > 30.0:
             self._last_pnp_fetch_time = time.time()
-            asyncio.create_task(asyncio.to_thread(self._refresh_pnp_devices_sync))
+            spawn(asyncio.to_thread(self._refresh_pnp_devices_sync), name="audio-pnp-refresh")
 
         if PYCAW_AVAILABLE:
-            loop = asyncio.get_event_loop()
+            loop = asyncio.get_running_loop()
             state = await loop.run_in_executor(None, self._read_windows_state_sync)
+        elif IS_WINDOWS:
+            # Sous Windows la simulation est interdite (convention : simulation = autre OS) : état explicite.
+            state = {"type": "audio.state", "source": "unavailable", "unavailable": True, "error": _PYCAW_MISSING_MSG, "applications": []}
         else:
             state = {
                 "type": "audio.state",
@@ -541,10 +606,15 @@ class WindowsAudioService:
         # sinon retombe sur self._bluetooth_enabled qui ne sert plus que de repli pour la simulation (non-Windows).
         bt_enabled = self._cached_real_bt_radio_status if self._cached_real_bt_radio_status is not None else self._bluetooth_enabled
 
-        state["bluetooth"] = {
-            "enabled": bt_enabled,
-            "devices": self._get_bluetooth_devices_list()
-        }
+        if IS_WINDOWS and not WINSDK_RADIO_AVAILABLE:
+            # Sans winsdk l'état du radio est inconnu : ni « activé » ni « désactivé » inventé.
+            state["bluetooth"] = {"enabled": False, "unavailable": True, "devices": self._get_bluetooth_devices_list(),
+                                  "reason": "Module winsdk non installé : état du Bluetooth inconnu"}
+        else:
+            state["bluetooth"] = {
+                "enabled": bt_enabled,
+                "devices": self._get_bluetooth_devices_list()
+            }
         return state
 
     def _read_windows_state_sync(self) -> dict:
@@ -612,8 +682,11 @@ class WindowsAudioService:
     async def handle_command(self, data: dict) -> dict:
         command = data.get("command", "")
 
+        if IS_WINDOWS and not PYCAW_AVAILABLE and command.startswith(("audio.volume", "audio.mute", "audio.app")):
+            return {"type": "error", "message": _PYCAW_MISSING_MSG}
+
         if PYCAW_AVAILABLE:
-            loop = asyncio.get_event_loop()
+            loop = asyncio.get_running_loop()
             try:
                 return await loop.run_in_executor(
                     None, self._run_windows_audio_command_sync, command, data
@@ -666,7 +739,7 @@ class WindowsAudioService:
 
                             if pid_match or name_match:
                                 session.SimpleAudioVolume.SetMasterVolume(value, None)
-                                updated = True
+                                updated = True  # noqa: F841 — audit MNT-07 : valeur jamais lue, réponse inchangée (hors périmètre du lot J)
                     except Exception:
                         continue
                 return {"type": "audio.app.volume.updated", "pid": pid, "name": app_name, "value": value}

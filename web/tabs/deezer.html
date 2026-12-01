@@ -7,13 +7,6 @@
   <!-- 1. HEADER (Ma Musique + Bouton d'actualisation) -->
   <div class="deezer-header-modern">
     <h1 class="deezer-title-modern">Ma Musique</h1>
-    <!-- Bouton d'actualisation manuelle des playlists -->
-    <button class="deezer-settings-btn-modern" id="dz-refresh-playlists" title="Actualiser les playlists">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
-        <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
-        <polyline points="21 3 21 8 16 8"/>
-      </svg>
-    </button>
   </div>
 
   <!-- Avertissement : Deezer tourne mais pas via le raccourci CDP
@@ -22,7 +15,7 @@
        UI.updateDeezerMedia (app-ui-core.js) sur deezer_cdp_available===false
        uniquement (jamais sur "pas encore su" au démarrage). -->
   <div class="dz-cdp-warning" id="dz-cdp-warning" hidden>
-    ⚠️ Deezer est ouvert, mais pas via le raccourci "Deezer (Cockpit OS)" — la lecture précise, le shuffle et la répétition ne fonctionneront pas. Ferme Deezer et relance-le depuis ce raccourci.
+    <svg class="ox-ic" aria-hidden="true"><use href="#i-alert"/></svg> Deezer est ouvert sans le contrôle de Cockpit — la lecture précise, le shuffle et la répétition ne fonctionneront pas. Ferme Deezer complètement (icône près de l'horloge comprise) : Cockpit le relancera automatiquement au prochain morceau lancé depuis l'app.
   </div>
 
   <!-- 2. PANNEAU DE RECHERCHE (Input + Pilules de filtres intégrées dans une seule capsule) -->
@@ -38,7 +31,27 @@
         placeholder="Rechercher un titre, artiste, album..."
         autocomplete="off"
       />
-      <button class="search-bar__clear" id="dz-search-clear" title="Effacer">✕</button>
+      <button class="search-bar__clear" id="dz-search-clear" title="Effacer" aria-label="Effacer"><svg class="ox-ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+
+    <!-- « Mon Flow » et « Actualiser » déplacés ici (même identifiants), placés
+         par la grille CSS de .deezer-search-panel-modern. -->
+    <!-- Bouton compact "Mon Flow" aligné à gauche -->
+    <div class="flow-banner-container-modern">
+      <button class="flow-btn-modern" id="dz-play-flow" title="Lancer le Flow Deezer">
+        <div class="flow-btn-content-modern">
+          <span class="flow-btn-icon-modern"><svg class="ox-ic" aria-hidden="true"><use href="#i-bolt"/></svg></span>
+          <div class="flow-btn-text-modern">
+            <span class="flow-btn-title-modern">Mon Flow</span>
+            <span class="flow-btn-subtitle-modern">Votre mix personnalisé infini</span>
+          </div>
+        </div>
+        <div class="flow-btn-play-modern">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14">
+            <polygon points="6 4 18 12 6 20 6 4"/>
+          </svg>
+        </div>
+      </button>
     </div>
 
     <div class="search-filters-modern">
@@ -47,6 +60,14 @@
       <button class="filter-btn" data-filter="album">Album</button>
       <button class="filter-btn" data-filter="playlist">Playlist</button>
     </div>
+
+    <!-- Bouton d'actualisation manuelle des playlists -->
+    <button class="deezer-settings-btn-modern" id="dz-refresh-playlists" title="Actualiser les playlists">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18">
+        <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+        <polyline points="21 3 21 8 16 8"/>
+      </svg>
+    </button>
   </div>
 
   <!-- 3. BARS DE NAVIGATION / FIL D'ARIANE (Cachée par défaut) -->
@@ -68,34 +89,16 @@
     <!-- Vue 1 : Accueil Deezer (Playlists, Flow & Albums à Découvrir) -->
     <div id="view-playlists" class="deezer-view deezer-view--active">
       
-      <!-- Bouton compact "Mon Flow" aligné à gauche -->
-      <div class="flow-banner-container-modern">
-        <button class="flow-btn-modern" id="dz-play-flow" title="Lancer le Flow Deezer">
-          <div class="flow-btn-content-modern">
-            <span class="flow-btn-icon-modern">⚡</span>
-            <div class="flow-btn-text-modern">
-              <span class="flow-btn-title-modern">Mon Flow</span>
-              <span class="flow-btn-subtitle-modern">Votre mix personnalisé infini</span>
-            </div>
-          </div>
-          <div class="flow-btn-play-modern">
-            <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14">
-              <polygon points="6 4 18 12 6 20 6 4"/>
-            </svg>
-          </div>
-        </button>
-      </div>
-
       <!-- Section : Mes Playlists -->
       <div class="section-container-modern">
-        <div class="section-header-modern" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
-          <h2 class="section-title-modern" style="margin: 0;">Mes Playlists</h2>
+        <div class="section-header-modern section-header-modern--playlists">
+          <h2 class="section-title-modern">Mes Playlists</h2>
           
-          <div class="playlists-controls" style="display: flex; align-items: center; gap: 12px;">
+          <div class="playlists-controls">
             <!-- Sélecteur de tri des playlists -->
-            <div class="playlists-sort-bar" id="dz-playlists-sort-bar" style="display: flex; align-items: center; gap: 8px;">
-              <span class="sort-label" style="font-size: 17px; color: rgba(255,255,255,0.5);">Trier par :</span>
-              <select id="dz-playlists-sort-select" class="sort-select" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 8px 12px; font-size: 17px; color: #ffffff; outline: none; cursor: pointer;">
+            <div class="playlists-sort-bar" id="dz-playlists-sort-bar">
+              <span class="sort-label">Trier par :</span>
+              <select id="dz-playlists-sort-select" class="sort-select">
                 <option value="recent">Mises à jour (Modifiées récemment)</option>
                 <option value="opened">Récemment écoutées</option>
                 <option value="alpha">Ordre alphabétique (A-Z)</option>
@@ -149,7 +152,7 @@
           <p class="playlist-hero__meta" id="dz-tracks-meta"></p>
           <button class="btn-play-all-modern" id="dz-play-all">
             <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-            <span>Lire tout</span>
+            <span>Lecture</span>
           </button>
         </div>
       </div>
@@ -187,12 +190,59 @@
         </div>
         <h2 class="artist-hero__name" id="dz-artist-name">Artiste</h2>
       </div>
-      <div class="section-header-modern" style="margin-top: 20px;">
+      <div class="section-header-modern section-header-modern--spaced">
         <h3 class="section-title-modern">Albums</h3>
       </div>
       <div class="grid-albums-modern" id="dz-albums-grid"></div>
     </div>
 
+    <!-- Vue 5 : Lecteur plein écran (ouvert depuis la pochette du menu de la notch, ou par « Lecture ») -->
+    <div id="view-player" class="deezer-view">
+      <div class="dz-player">
+        <div class="dz-player__cover" id="dzp-cover-box">
+          <img id="dzp-cover" src="" alt="" style="display:none;" onerror="this.style.display='none'" />
+          <span class="dz-player__cover-note" id="dzp-cover-placeholder"><svg class="ox-ic" aria-hidden="true"><use href="#i-music"/></svg></span>
+        </div>
+        <div class="dz-player__main">
+          <div class="dz-player__meta">
+            <h2 id="dzp-title">Aucune lecture en cours</h2>
+            <em id="dzp-artist">—</em>
+            <em id="dzp-album"></em>
+          </div>
+          <div class="dz-player__prog">
+            <span id="dzp-pos">0:00</span>
+            <div class="dz-player__track" id="dzp-progress-bar"><i id="dzp-progress-fill"></i><u id="dzp-progress-thumb"></u></div>
+            <span id="dzp-dur">0:00</span>
+          </div>
+          <div class="dz-player__ctl">
+            <button class="dz-player__btn" id="dzp-shuffle" type="button" aria-label="Aléatoire"><svg class="ox-ic" aria-hidden="true"><use href="#i-shuffle"/></svg></button>
+            <button class="dz-player__btn" id="dzp-prev" type="button" aria-label="Précédent"><svg class="ox-ic" aria-hidden="true"><use href="#i-prev"/></svg></button>
+            <button class="dz-player__btn dz-player__btn--play" id="dzp-play" type="button" aria-label="Lecture / Pause"><svg viewBox="0 0 24 24" fill="currentColor" id="dzp-play-icon"><polygon points="5 3 19 12 5 21 5 3"/></svg></button>
+            <button class="dz-player__btn" id="dzp-next" type="button" aria-label="Suivant"><svg class="ox-ic" aria-hidden="true"><use href="#i-next"/></svg></button>
+            <button class="dz-player__btn" id="dzp-repeat" type="button" aria-label="Répéter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" id="dzp-repeat-icon" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
+          </div>
+          <div class="dz-player__queue" id="dzp-queue-box" hidden>
+            <h3>À suivre</h3>
+            <div id="dzp-queue"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bandeau mini-lecteur : visible seulement sur l'onglet Deezer (hors lecteur plein écran) ; ouvre le lecteur -->
+  <div class="dz-mini" id="dz-mini" role="button" tabindex="0" aria-label="Ouvrir le lecteur">
+    <div class="dz-mini__cover">
+      <img id="dzm-cover" src="" alt="" style="display:none;" onerror="this.style.display='none'" />
+      <span class="dz-mini__note" id="dzm-cover-placeholder"><svg class="ox-ic" aria-hidden="true"><use href="#i-music"/></svg></span>
+    </div>
+    <div class="dz-mini__text">
+      <b id="dzm-title">Aucune lecture en cours</b>
+      <span id="dzm-artist">—</span>
+    </div>
+    <button class="dz-mini__play" id="dzm-play" type="button" aria-label="Lecture / Pause"><svg viewBox="0 0 24 24" fill="currentColor" id="dzm-play-icon"><polygon points="5 3 19 12 5 21 5 3"/></svg></button>
+    <span class="dz-mini__open" aria-hidden="true"><svg class="ox-ic"><use href="#i-up"/></svg></span>
   </div>
 
   <!-- Overlay d'arrière-plan semi-transparente pour les sheets -->

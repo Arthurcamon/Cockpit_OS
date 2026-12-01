@@ -16,7 +16,6 @@ window.Remote = (function () {
   var SENSITIVITY = 1.5;        // multiplicateur delta doigt -> delta curseur PC
   var TAP_MAX_MOVE_PX = 10;     // déplacement total sous ce seuil = tap, pas glissement
   var TAP_MAX_MS = 300;         // durée sous ce seuil = tap
-  var LONGPRESS_MS = 500;       // immobile au-delà = clic droit
   var SCROLL_STEP_PX = 24;      // px de glissement à 2 doigts = 1 cran de molette
   var SCROLL_INVERT = false;    // à inverser si le sens de la molette semble retourné
 
@@ -138,10 +137,7 @@ window.Remote = (function () {
         longPressFired = false;
         pad.classList.add('is-active');
         clearLongPress();
-        longPressTimer = setTimeout(function () {
-          longPressFired = true;
-          send({ type: 'mouse.click', button: 'right' });
-        }, LONGPRESS_MS);
+        // plus de clic droit à l'appui long (le bouton « Clic droit » le remplace) : le pavé garde curseur, clic gauche et défilement
       } else if (count >= 2 && mode !== 'scroll') {
         mode = 'scroll';
         clearLongPress();   // un 2e doigt annule l'appui long à 1 doigt en cours
@@ -322,6 +318,7 @@ window.Remote = (function () {
   function resetKeyboardState() {
     shiftHeld = false;
     capsActive = false;
+    if (altTab) { clearTimeout(altTab.timer); clearInterval(altTab.keep); altTab = null; }   // Alt+Tab maintenu : abandonné
     modCount = { ctrl: 0, alt: 0, altgr: 0, shift: 0, win: 0 };
     if (!els.keyboard) return;
     [].forEach.call(els.keyboard.querySelectorAll('.is-active, .is-toggled'), function (btn) {
@@ -334,14 +331,113 @@ window.Remote = (function () {
   // assemblée et séquencée côté serveur (services/remote_input.py) — jamais
   // reconstruite ici à partir de deux appuis réseau séparés.
 
+  // Alt + Tab est MAINTENU : Alt reste enfoncé côté PC tant que le doigt reste sur le bouton,
+  // donc le sélecteur de fenêtres de Windows reste affiché (un envoi Alt↓ Tab↓ Tab↑ Alt↑ d'un
+  // seul bloc le fermait aussitôt). Appui bref = bascule vers la fenêtre précédente ; doigt
+  // maintenu = sélecteur ; un 2ᵉ doigt sur le bouton (ou les flèches du clavier) passe à la
+  // fenêtre suivante ; relâcher = ouvre la fenêtre sélectionnée. Alt passe par modDown/modUp :
+  // il partage donc le comptage, le relâchement de sécurité et la touche Alt du clavier.
+  var ALT_TAB_TAB_DELAY_MS = 40;     // laisse Windows enregistrer Alt avant le Tab
+  var ALT_TAB_KEEPALIVE_MS = 5000;   // signe de vie : sinon le serveur relâche Alt après 15 s sans message
+  var altTab = null;                 // {pointerId, btn, tabSent, timer, keep} pendant un maintien
+
+  function altTabTap() { send({ type: 'key.tap', named: 'tab' }); }
+
+  function altTabStart(btn, e) {
+    if (altTab) { altTabTap(); return; }              // 2ᵉ doigt : fenêtre suivante, Alt reste enfoncé
+    try { btn.setPointerCapture(e.pointerId); } catch (err) { /* facultatif */ }
+    var st = altTab = { pointerId: e.pointerId, btn: btn, tabSent: false, timer: null, keep: null };
+    modDown('alt', btn);
+    st.timer = setTimeout(function () { st.tabSent = true; altTabTap(); }, ALT_TAB_TAB_DELAY_MS);
+    st.keep = setInterval(function () { send({ type: 'ping' }); }, ALT_TAB_KEEPALIVE_MS);
+  }
+
+  function altTabEnd(e) {
+    var st = altTab;
+    if (!st || (e && e.pointerId !== undefined && e.pointerId !== st.pointerId)) return;
+    altTab = null;
+    clearTimeout(st.timer);
+    clearInterval(st.keep);
+    if (st.tabSent) {
+      modUp('alt', st.btn);
+    } else {                                           // appui très bref : le Tab part avant de relâcher Alt
+      altTabTap();
+      setTimeout(function () { modUp('alt', st.btn); }, ALT_TAB_TAB_DELAY_MS);
+    }
+  }
+
   function initShortcuts() {
     if (!els.shortcuts) return;
-    [].forEach.call(els.shortcuts.querySelectorAll('[data-shortcut]'), function (btn) {
+    // les raccourcis sont répartis entre la rangée de touches et la feuille clavier.
+    [].forEach.call(document.querySelectorAll('#tab-remote [data-shortcut]'), function (btn) {
+      var name = btn.getAttribute('data-shortcut');
+      if (name === 'alt_tab') {
+        btn.addEventListener('pointerdown', function (e) { e.preventDefault(); altTabStart(btn, e); });
+        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) {
+          btn.addEventListener(ev, altTabEnd);
+        });
+        return;
+      }
       btn.addEventListener('pointerdown', function (e) {
         e.preventDefault();
-        send({ type: 'shortcut', name: btn.getAttribute('data-shortcut') });
+        send({ type: 'shortcut', name: name });
       });
     });
+  }
+
+  // ── Boutons de souris, défilement, vitesse, touches Tab / Entrée, feuille clavier ───────
+  function initMouseButtons() {
+    var tab = document.getElementById('tab-remote');
+    if (!tab) return;
+    [].forEach.call(tab.querySelectorAll('[data-rt-click]'), function (btn) {
+      var kind = btn.getAttribute('data-rt-click');
+      btn.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        if (kind === 'double') {
+          send({ type: 'mouse.click', button: 'left' });
+          setTimeout(function () { send({ type: 'mouse.click', button: 'left' }); }, 130);
+        } else {
+          send({ type: 'mouse.click', button: kind });
+        }
+      });
+    });
+    [].forEach.call(tab.querySelectorAll('[data-rt-scroll]'), function (btn) {
+      var dir = btn.getAttribute('data-rt-scroll') === 'up' ? 1 : -1;
+      var timer = null;
+      function stop() { clearInterval(timer); timer = null; }
+      btn.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        send({ type: 'mouse.scroll', dy: dir * 3 });
+        stop();
+        timer = setInterval(function () { send({ type: 'mouse.scroll', dy: dir * 3 }); }, 90);   // maintenu = défilement continu
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { btn.addEventListener(ev, stop); });
+    });
+    var speed = document.getElementById('rt-speed');
+    if (speed) {
+      var apply = function () {
+        SENSITIVITY = (parseInt(speed.value, 10) || 6) * 0.25;   // 6 (défaut) = 1,5 comme avant
+        speed.style.setProperty('--p', ((speed.value - speed.min) / (speed.max - speed.min) * 100).toFixed(1));   // remplissage (Nothing)
+      };
+      speed.addEventListener('input', apply);
+      apply();
+    }
+    [].forEach.call(tab.querySelectorAll('[data-rt-key]'), function (btn) {
+      btn.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        send({ type: 'key.tap', named: btn.getAttribute('data-rt-key') });
+      });
+    });
+    var sheet = document.getElementById('rt-kbsheet');
+    var open = document.getElementById('rt-kb-open');
+    var close = document.getElementById('rt-kb-close');
+    function setSheet(on) {
+      if (!sheet) return;
+      sheet.classList.toggle('is-open', on);
+      if (!on) resetKeyboardState();
+    }
+    if (open) open.addEventListener('click', function () { setSheet(true); });
+    if (close) close.addEventListener('click', function () { setSheet(false); });
   }
 
   // ── Cycle de vie (appelé par activateTab(), app.js) ───────────────────────
@@ -358,6 +454,7 @@ window.Remote = (function () {
     initTouchpad();
     initKeyboard();
     initShortcuts();
+    initMouseButtons();
   }
 
   function onActivate() {
@@ -369,6 +466,8 @@ window.Remote = (function () {
   function onDeactivate() {
     disconnect();
     resetKeyboardState();
+    var sheet = document.getElementById('rt-kbsheet');
+    if (sheet) sheet.classList.remove('is-open');
   }
 
   return { onActivate: onActivate, onDeactivate: onDeactivate };

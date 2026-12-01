@@ -1,0 +1,53 @@
+"""S7 — Onglet Diagnostic du compagnon : logique d'affichage + construction réelle de l'onglet (fenêtre Tk, serveur simulé).
+
+Aucune requête réseau : `_api` est remplacée ; la fenêtre est créée puis détruite.
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from _common import check, finish
+from companion_app.tabs import diagnostic_tab as dt
+
+diag = {"state": "standby", "natural": "standby", "forced": None, "since_seconds": 12.4, "last_frame_age_ms": 80, "last_coherent_age_ms": None,
+        "missing": ["pneus", "circuit"], "frames": 42, "game_running": True, "game_paused": None, "pause_standby": False,
+        "enter_live_ms": 250, "enter_standby_ms": 250, "auto_switch": True}
+rows = dt.criteria_rows(diag)
+check(len(rows) == 7, f"7 lignes : 5 critères + 2 champs du plugin ({len(rows)})")
+by = {r[0]: r for r in rows}
+check(not by["pneus"][1] and not by["circuit"][1] and by["heure de piste"][1], "critères manquants repérés (pneus, circuit)")
+check(by["jeu lancé (plugin)"][1] and by["jeu lancé (plugin)"][2] == "oui", "jeu lancé : oui")
+check(by["jeu en pause (plugin)"][2] == "non transmis", "jeu en pause : « non transmis » (ancien plugin)")
+rows = dt.criteria_rows(dict(diag, game_paused=True, missing=[]))
+check("ignoré" in {r[0]: r for r in rows}["jeu en pause (plugin)"][2], "pause vue mais ignorée tant que le réglage est désactivé")
+rows = dt.criteria_rows(dict(diag, game_paused=True, pause_standby=True, missing=["jeu en pause"]))
+check(not {r[0]: r for r in rows}["jeu en pause (plugin)"][1], "pause comptée quand le réglage est activé")
+check(dt.age_text(None) == "aucune trame reçue" and dt.age_text(80) == "il y a 80 ms" and dt.age_text(12000) == "il y a 12 s", "âge de trame lisible")
+
+calls = []
+def fake_api(method, path, **params):
+    calls.append((method, path, params))
+    return diag
+dt._api = fake_api
+
+try:
+    import customtkinter as ctk
+    root = ctk.CTk(); root.withdraw()
+    frame = ctk.CTkFrame(root); frame.pack()
+    class Ctl: state = "running"
+    dt.build(frame, Ctl())
+    root.after(1500, root.quit)
+    root.mainloop()          # les rafraîchissements viennent de threads : la boucle Tk doit tourner
+    check(any(c[1] == "/api/race-state" and c[0] == "GET" for c in calls), "l'onglet interroge /api/race-state")
+    def walk(w):
+        for c in w.winfo_children():
+            yield c
+            yield from walk(c)
+    labels = [c.cget("text") for c in walk(frame) if isinstance(c, ctk.CTkLabel)]
+    texts = " | ".join(str(t) for t in labels)
+    check("✘  pneus" in texts and "✔  heure de piste" in texts, f"critères affichés ✔ / ✘ ({texts[:80]})")
+    root.destroy()
+except Exception as e:  # pas d'affichage disponible
+    check(False, f"fenêtre Tk : {e!r}")
+finish()

@@ -12,92 +12,153 @@
      ════════════════════════════════════════════════════════════════════════ -->
 
 <div class="setup-shell">
+  <!-- le titre propre à l'onglet est masqué par le CSS (le header affiche déjà
+       « Setup », décision D9) ; disposition = colonne gauche (Système, Volume) + colonne droite
+       (Apps ouvertes, Réseau). Identifiants et classes lus par le JS/les tests inchangés. -->
   <div class="setup-title">Setup</div>
 
   <div class="setup-content">
 
-    <!-- Colonne gauche : Système -->
-    <div class="setup-col-system">
-      <div class="setup-panel">
-        <div class="setup-panel__head"><span class="setup-panel__title">Système</span></div>
+    <!-- Colonne gauche : Système + Volume -->
+    <div class="ox-st-left">
+
+      <div class="setup-panel setup-panel--system">
+        <div class="setup-panel__head">
+          <span class="setup-panel__title">Système</span>
+          <button class="pill-btn" id="sys-details-btn" type="button">Détails</button>
+        </div>
+        <!-- 3 anneaux (Processeur, Mémoire, GPU), construits par UI.updateSystemPanel -->
         <div class="sys-list" id="sys-list">
-
-          <div class="sys-row">
-            <div class="sys-graph"><svg viewBox="0 0 100 58" preserveAspectRatio="none"><polyline points="0,46 12,40 24,44 36,26 48,32 60,14 72,29 84,20 100,25" fill="none" stroke="#5ce1e6" stroke-width="2.5"/></svg></div>
-            <div class="sys-body">
-              <div class="sys-name">Processeur</div>
-              <div class="sys-sub">4% · 3,99 GHz</div>
-              <div class="sys-bar"><div class="sys-bar-fill" style="width:4%; background:#5ce1e6;"></div></div>
-            </div>
-            <div class="sys-chevron">›</div>
-          </div>
-
-          <div class="sys-row">
-            <div class="sys-graph"><svg viewBox="0 0 100 58" preserveAspectRatio="none"><polyline points="0,34 12,31 24,32 36,28 48,30 60,27 72,29 84,26 100,27" fill="none" stroke="#6f97ff" stroke-width="2.5"/></svg></div>
-            <div class="sys-body">
-              <div class="sys-name">Mémoire</div>
-              <div class="sys-sub">10,7 / 15,7 Go (68%)</div>
-              <div class="sys-bar"><div class="sys-bar-fill" style="width:68%; background:#6f97ff;"></div></div>
-            </div>
-            <div class="sys-chevron">›</div>
-          </div>
-
-          <div class="sys-row">
-            <div class="sys-graph"><svg viewBox="0 0 100 58" preserveAspectRatio="none"><polyline points="0,52 12,51 24,49 36,52 48,29 60,48 72,51 84,49 100,52" fill="none" stroke="#4ade95" stroke-width="2.5"/></svg></div>
-            <div class="sys-body">
-              <div class="sys-name">Disque 0 (C:)</div>
-              <div class="sys-sub">SSD NVMe · 4%</div>
-              <div class="sys-bar"><div class="sys-bar-fill" style="width:4%; background:#4ade95;"></div></div>
-            </div>
-            <div class="sys-chevron">›</div>
-          </div>
-
-          <div class="sys-row">
-            <div class="sys-graph"><svg viewBox="0 0 100 58" preserveAspectRatio="none"><polyline points="0,54 12,54 24,53 36,54 48,54 60,52 72,54 84,51 100,54" fill="none" stroke="#4ade95" stroke-width="2.5"/></svg></div>
-            <div class="sys-body">
-              <div class="sys-name">Disque 1 (D:)</div>
-              <div class="sys-sub">SSD NVMe · 2%</div>
-              <div class="sys-bar"><div class="sys-bar-fill" style="width:2%; background:#4ade95;"></div></div>
-            </div>
-            <div class="sys-chevron">›</div>
-          </div>
-
-          <div class="sys-row">
-            <div class="sys-graph"><svg viewBox="0 0 100 58" preserveAspectRatio="none"><polyline points="0,49 12,15 24,46 36,47 48,46 60,6 72,46 84,47 100,46" fill="none" stroke="#ff7ab8" stroke-width="2.5"/></svg></div>
-            <div class="sys-body">
-              <div class="sys-name">Wi-Fi</div>
-              <div class="sys-sub">↓ 0,1 · ↑ 4,4 Mbit/s</div>
-              <div class="sys-bar"><div class="sys-bar-fill" style="width:4.5%; background:#ff7ab8;"></div></div>
-            </div>
-            <div class="sys-chevron">›</div>
-          </div>
-
-          <div class="sys-row">
-            <div class="sys-graph"><svg viewBox="0 0 100 58" preserveAspectRatio="none"><polyline points="0,55 12,55 24,54 36,55 48,53 60,55 72,54 84,55 100,54" fill="none" stroke="#a66fff" stroke-width="2.5"/></svg></div>
-            <div class="sys-body">
-              <div class="sys-name">GPU 0</div>
-              <div class="sys-sub">Intel Iris Xe · 1%</div>
-              <div class="sys-bar"><div class="sys-bar-fill" style="width:1%; background:#a66fff;"></div></div>
-            </div>
-            <div class="sys-chevron">›</div>
-          </div>
-
-          <div class="sys-row">
-            <div class="sys-graph"><svg viewBox="0 0 100 58" preserveAspectRatio="none"><polyline points="0,40 12,29 24,35 36,20 48,26 60,32 72,17 84,23 100,14" fill="none" stroke="#a66fff" stroke-width="2.5"/></svg></div>
-            <div class="sys-body">
-              <div class="sys-name">GPU 1</div>
-              <div class="sys-sub">RTX 4070 · 18% (62°C)</div>
-              <div class="sys-bar"><div class="sys-bar-fill" style="width:18%; background:#a66fff;"></div></div>
-            </div>
-            <div class="sys-chevron">›</div>
-          </div>
-
+          <div class="rc-status-msg"><div class="loading-ring"></div><span>Chargement...</span></div>
         </div>
       </div>
+
+      <div class="setup-panel setup-panel--mixeur">
+        <div class="setup-panel__head"><span class="setup-panel__title">Volume</span></div>
+        <div class="apps-volume-content" id="audio-apps-list">
+          <div class="audio-app-item-modern">
+            <div class="app-item-info">
+              <button class="audio-app-mute-btn" title="Mute/Démute"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg></button>
+              <span class="app-item-icon"><svg class="ox-ic app-fallback-ic" aria-hidden="true"><use href="#i-app"/></svg></span>
+              <span class="audio-app-name-modern">Deezer</span>
+            </div>
+            <div class="app-item-slider-wrapper">
+              <input type="range" class="audio-app-slider-modern" min="0" max="100" value="70" />
+              <span class="audio-app-value-modern">70%</span>
+            </div>
+          </div>
+        </div>
+        <!-- Pagination des applications (colonne Windows fixe + 3 par page), construite par app-ui-audio.js -->
+        <div class="vol-pages" id="audio-pages" hidden></div>
+      </div>
+
     </div>
 
-    <!-- Colonne droite -->
-    <div class="setup-col-main">
+    <!-- Colonne droite : Apps ouvertes + Réseau -->
+    <div class="ox-st-right">
+
+      <div class="setup-panel setup-panel--apps">
+        <div class="setup-panel__head"><span class="setup-panel__title">Apps ouvertes</span></div>
+        <div class="app-grid" id="app-grid">
+          <div class="app-card">
+            <div class="app-card-left"><span class="ic"><svg class="ox-ic app-fallback-ic" aria-hidden="true"><use href="#i-app"/></svg></span><span class="name">Google Chrome</span></div>
+            <div class="app-card-right">
+              <div class="app-table">
+                <div class="app-stat"><span class="lbl">CPU</span><span class="val">0,1%</span></div>
+                <div class="app-stat"><span class="lbl">RAM</span><span class="val">908 Mo</span></div>
+                <div class="app-stat"><span class="lbl">Disque</span><span class="val">0,1 Mo/s</span></div>
+                <div class="app-stat"><span class="lbl">Réseau</span><span class="val">0 Mb/s</span></div>
+              </div>
+              <div class="close-badge">Fermer</div>
+            </div>
+          </div>
+          <div class="app-card">
+            <div class="app-card-left"><span class="ic"><svg class="ox-ic app-fallback-ic" aria-hidden="true"><use href="#i-app"/></svg></span><span class="name">Steam</span></div>
+            <div class="app-card-right">
+              <div class="app-table">
+                <div class="app-stat"><span class="lbl">CPU</span><span class="val">1,2%</span></div>
+                <div class="app-stat"><span class="lbl">RAM</span><span class="val">565 Mo</span></div>
+                <div class="app-stat"><span class="lbl">Disque</span><span class="val">0,4 Mo/s</span></div>
+                <div class="app-stat"><span class="lbl">Réseau</span><span class="val">7 Mb/s</span></div>
+              </div>
+              <div class="close-badge">Fermer</div>
+            </div>
+          </div>
+          <div class="app-card">
+            <div class="app-card-left"><span class="ic"><svg class="ox-ic app-fallback-ic" aria-hidden="true"><use href="#i-app"/></svg></span><span class="name">Discord</span></div>
+            <div class="app-card-right">
+              <div class="app-table">
+                <div class="app-stat"><span class="lbl">CPU</span><span class="val">0%</span></div>
+                <div class="app-stat"><span class="lbl">RAM</span><span class="val">529 Mo</span></div>
+                <div class="app-stat"><span class="lbl">Disque</span><span class="val">0,1 Mo/s</span></div>
+                <div class="app-stat"><span class="lbl">Réseau</span><span class="val">0 Mb/s</span></div>
+              </div>
+              <div class="close-badge">Fermer</div>
+            </div>
+          </div>
+          <div class="app-card">
+            <div class="app-card-left"><span class="ic"><svg class="ox-ic app-fallback-ic" aria-hidden="true"><use href="#i-app"/></svg></span><span class="name">OBS Studio</span></div>
+            <div class="app-card-right">
+              <div class="app-table">
+                <div class="app-stat"><span class="lbl">CPU</span><span class="val">3,4%</span></div>
+                <div class="app-stat"><span class="lbl">RAM</span><span class="val">742 Mo</span></div>
+                <div class="app-stat"><span class="lbl">Disque</span><span class="val">1,2 Mo/s</span></div>
+                <div class="app-stat"><span class="lbl">Réseau</span><span class="val">3 Mb/s</span></div>
+              </div>
+              <div class="close-badge">Fermer</div>
+            </div>
+          </div>
+          <div class="app-card">
+            <div class="app-card-left"><span class="ic"><svg class="ox-ic app-fallback-ic" aria-hidden="true"><use href="#i-app"/></svg></span><span class="name">Deezer Desktop</span></div>
+            <div class="app-card-right">
+              <div class="app-table">
+                <div class="app-stat"><span class="lbl">CPU</span><span class="val">0%</span></div>
+                <div class="app-stat"><span class="lbl">RAM</span><span class="val">357 Mo</span></div>
+                <div class="app-stat"><span class="lbl">Disque</span><span class="val">0 Mo/s</span></div>
+                <div class="app-stat"><span class="lbl">Réseau</span><span class="val">0,2 Mb/s</span></div>
+              </div>
+              <div class="close-badge">Fermer</div>
+            </div>
+          </div>
+          <div class="app-card">
+            <div class="app-card-left"><span class="ic"><svg class="ox-ic app-fallback-ic" aria-hidden="true"><use href="#i-app"/></svg></span><span class="name">SimHub</span></div>
+            <div class="app-card-right">
+              <div class="app-table">
+                <div class="app-stat"><span class="lbl">CPU</span><span class="val">2,1%</span></div>
+                <div class="app-stat"><span class="lbl">RAM</span><span class="val">118 Mo</span></div>
+                <div class="app-stat"><span class="lbl">Disque</span><span class="val">0 Mo/s</span></div>
+                <div class="app-stat"><span class="lbl">Réseau</span><span class="val">0 Mb/s</span></div>
+              </div>
+              <div class="close-badge">Fermer</div>
+            </div>
+          </div>
+        </div>
+        <div class="app-dots" id="app-dots">
+          <div class="d active"></div><div class="d"></div>
+        </div>
+      </div>
+
+      <div class="setup-panel setup-panel--reseau">
+          <div class="setup-panel__head">
+            <span class="setup-panel__title">Réseau <span class="setup-panel__hint">appui long pour plus</span></span>
+          </div>
+          <div class="net-cards" id="net-cards">
+            <div class="net-card on is-disabled" id="net-card-wifi" aria-disabled="true">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16.1a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/></svg></div>
+              <div class="t">Wi-Fi</div>
+              <div class="s">Freebox-8A2C</div>
+              <div class="state">Activé</div>
+            </div>
+            <div class="net-card on" id="net-card-bluetooth">
+              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg></div>
+              <div class="t">Bluetooth</div>
+              <div class="s">2 appareils</div>
+              <div class="state">Activé</div>
+            </div>
+          </div>
+        </div>
+
+    </div>
 
       <!-- Vue détaillée d'un composant Système (tap sur une ligne du panneau
            Système, colonne de gauche) — sur-menu qui ne recouvre que cette
@@ -124,150 +185,19 @@
         </div>
       </div>
 
-      <div class="setup-panel setup-panel--apps">
-        <div class="setup-panel__head"><span class="setup-panel__title">Applications ouvertes</span></div>
-        <div class="app-grid" id="app-grid">
-          <div class="app-card">
-            <div class="app-card-left"><span class="ic">🌐</span><span class="name">Google Chrome</span></div>
-            <div class="app-card-right">
-              <div class="app-table">
-                <div class="app-stat"><span class="lbl">CPU</span><span class="val">0,1%</span></div>
-                <div class="app-stat"><span class="lbl">RAM</span><span class="val">908 Mo</span></div>
-                <div class="app-stat"><span class="lbl">Disque</span><span class="val">0,1 Mo/s</span></div>
-                <div class="app-stat"><span class="lbl">Réseau</span><span class="val">0 Mb/s</span></div>
-              </div>
-              <div class="close-badge">✕ Fermer l'app</div>
-            </div>
-          </div>
-          <div class="app-card">
-            <div class="app-card-left"><span class="ic">🎮</span><span class="name">Steam</span></div>
-            <div class="app-card-right">
-              <div class="app-table">
-                <div class="app-stat"><span class="lbl">CPU</span><span class="val">1,2%</span></div>
-                <div class="app-stat"><span class="lbl">RAM</span><span class="val">565 Mo</span></div>
-                <div class="app-stat"><span class="lbl">Disque</span><span class="val">0,4 Mo/s</span></div>
-                <div class="app-stat"><span class="lbl">Réseau</span><span class="val">7 Mb/s</span></div>
-              </div>
-              <div class="close-badge">✕ Fermer l'app</div>
-            </div>
-          </div>
-          <div class="app-card">
-            <div class="app-card-left"><span class="ic">💬</span><span class="name">Discord</span></div>
-            <div class="app-card-right">
-              <div class="app-table">
-                <div class="app-stat"><span class="lbl">CPU</span><span class="val">0%</span></div>
-                <div class="app-stat"><span class="lbl">RAM</span><span class="val">529 Mo</span></div>
-                <div class="app-stat"><span class="lbl">Disque</span><span class="val">0,1 Mo/s</span></div>
-                <div class="app-stat"><span class="lbl">Réseau</span><span class="val">0 Mb/s</span></div>
-              </div>
-              <div class="close-badge">✕ Fermer l'app</div>
-            </div>
-          </div>
-          <div class="app-card">
-            <div class="app-card-left"><span class="ic">🎬</span><span class="name">OBS Studio</span></div>
-            <div class="app-card-right">
-              <div class="app-table">
-                <div class="app-stat"><span class="lbl">CPU</span><span class="val">3,4%</span></div>
-                <div class="app-stat"><span class="lbl">RAM</span><span class="val">742 Mo</span></div>
-                <div class="app-stat"><span class="lbl">Disque</span><span class="val">1,2 Mo/s</span></div>
-                <div class="app-stat"><span class="lbl">Réseau</span><span class="val">3 Mb/s</span></div>
-              </div>
-              <div class="close-badge">✕ Fermer l'app</div>
-            </div>
-          </div>
-          <div class="app-card">
-            <div class="app-card-left"><span class="ic">🎵</span><span class="name">Deezer Desktop</span></div>
-            <div class="app-card-right">
-              <div class="app-table">
-                <div class="app-stat"><span class="lbl">CPU</span><span class="val">0%</span></div>
-                <div class="app-stat"><span class="lbl">RAM</span><span class="val">357 Mo</span></div>
-                <div class="app-stat"><span class="lbl">Disque</span><span class="val">0 Mo/s</span></div>
-                <div class="app-stat"><span class="lbl">Réseau</span><span class="val">0,2 Mb/s</span></div>
-              </div>
-              <div class="close-badge">✕ Fermer l'app</div>
-            </div>
-          </div>
-          <div class="app-card">
-            <div class="app-card-left"><span class="ic">🖥</span><span class="name">SimHub</span></div>
-            <div class="app-card-right">
-              <div class="app-table">
-                <div class="app-stat"><span class="lbl">CPU</span><span class="val">2,1%</span></div>
-                <div class="app-stat"><span class="lbl">RAM</span><span class="val">118 Mo</span></div>
-                <div class="app-stat"><span class="lbl">Disque</span><span class="val">0 Mo/s</span></div>
-                <div class="app-stat"><span class="lbl">Réseau</span><span class="val">0 Mb/s</span></div>
-              </div>
-              <div class="close-badge">✕ Fermer l'app</div>
-            </div>
-          </div>
-        </div>
-        <div class="app-dots" id="app-dots">
-          <div class="d active"></div><div class="d"></div>
-        </div>
+  </div>
+
+  <!-- Détails du système : tous les composants (disques, Wi-Fi, GPU…) — un tap ouvre le graphique détaillé -->
+  <div class="modal-overlay" id="sys-details-sheet" onclick="if(event.target===this) UI.closeSystemDetails()">
+    <div class="modal-card ox-sheet-wide" role="dialog" aria-labelledby="sys-details-title">
+      <div class="modal-card__header">
+        <div class="modal-card__heading"><div class="modal-card__title" id="sys-details-title">Détails du système</div></div>
       </div>
-
-      <div class="setup-row-bottom">
-        <div class="setup-panel setup-panel--mixeur">
-          <div class="setup-panel__head"><span class="setup-panel__title">Mixeur de volume</span></div>
-          <div class="apps-volume-content" id="audio-apps-list">
-            <div class="audio-app-item-modern">
-              <div class="app-item-info">
-                <button class="audio-app-mute-btn" title="Mute/Démute"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg></button>
-                <span class="app-item-icon">🎵</span>
-                <span class="audio-app-name-modern">Deezer</span>
-              </div>
-              <div class="app-item-slider-wrapper">
-                <input type="range" class="audio-app-slider-modern" min="0" max="100" value="70" />
-                <span class="audio-app-value-modern">70%</span>
-              </div>
-            </div>
-            <div class="audio-app-item-modern">
-              <div class="app-item-info">
-                <button class="audio-app-mute-btn" title="Mute/Démute"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg></button>
-                <span class="app-item-icon">💬</span>
-                <span class="audio-app-name-modern">Discord</span>
-              </div>
-              <div class="app-item-slider-wrapper">
-                <input type="range" class="audio-app-slider-modern" min="0" max="100" value="45" />
-                <span class="audio-app-value-modern">45%</span>
-              </div>
-            </div>
-            <div class="audio-app-item-modern">
-              <div class="app-item-info">
-                <button class="audio-app-mute-btn" title="Mute/Démute"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg></button>
-                <span class="app-item-icon">🌐</span>
-                <span class="audio-app-name-modern">Chrome</span>
-              </div>
-              <div class="app-item-slider-wrapper">
-                <input type="range" class="audio-app-slider-modern" min="0" max="100" value="30" />
-                <span class="audio-app-value-modern">30%</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="setup-panel setup-panel--reseau">
-          <div class="setup-panel__head">
-            <span class="setup-panel__title">Réseau <span class="setup-panel__hint">· appui long pour plus</span></span>
-          </div>
-          <div class="net-cards" id="net-cards">
-            <div class="net-card on" id="net-card-wifi">
-              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16.1a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/></svg></div>
-              <div class="t">Wi-Fi</div>
-              <div class="s">Freebox-8A2C</div>
-              <div class="state">Activé</div>
-            </div>
-            <div class="net-card on" id="net-card-bluetooth">
-              <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg></div>
-              <div class="t">Bluetooth</div>
-              <div class="s">2 appareils</div>
-              <div class="state">Activé</div>
-            </div>
-          </div>
-        </div>
+      <div class="modal-card__body"><div class="sys-detail-list" id="sys-detail-list"></div></div>
+      <div class="modal-card__footer">
+        <button class="btn btn--block" onclick="UI.closeSystemDetails()">Fermer</button>
       </div>
-
     </div>
-
   </div>
 
   <!-- Sur-menu réseau étendu (appui long sur une carte Wi-Fi/Bluetooth) —
@@ -276,7 +206,7 @@
        étape 5). Rendu dans web/js/app-ui-network.js. -->
   <div class="net-overlay" id="net-overlay">
     <div class="net-overlay-panel">
-      <button class="net-overlay-close" id="net-overlay-close" aria-label="Fermer">✕</button>
+      <button class="net-overlay-close" id="net-overlay-close" aria-label="Fermer"><svg class="ox-ic" aria-hidden="true"><use href="#i-close"/></svg></button>
 
       <div class="net-overlay-col">
         <div class="net-overlay-head">

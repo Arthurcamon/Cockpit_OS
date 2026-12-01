@@ -1,0 +1,164 @@
+<!-- ══ Onglet Réglages ═══════════════════════════════════
+     Liste groupée (Thème, Palette, Fond d'écran, Disposition, Bandeau du haut) puis sous-pages.
+     Tout est stocké dans le localStorage de la tablette (js/settings.js). Ouvert depuis le bouton
+     d'engrenage du header : pas de bouton dans la barre latérale.
+     ═══════════════════════════════════════════════════════════════════════════ -->
+<div class="rgx" id="settings-root" data-page="">
+
+  <!-- Accueil -->
+  <div class="rgx-home">
+    <!-- Titres de groupe : affichés par nothing.css
+         (web/css/nothing-components.css §3.8, maquette direction 8 « Apparence / Interface »). -->
+    <h2 class="rgx-t" hidden>Apparence</h2>
+    <div class="rgx-group">
+      <div class="rgx-row">
+        <i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-moon"/></svg></i><b>Thème</b>
+        <div class="rgx-seg" role="group" aria-label="Thème">
+          <button type="button" class="rgx-seg__b" data-th="light" aria-pressed="false">Clair</button>
+          <button type="button" class="rgx-seg__b" data-th="dark" aria-pressed="true">Sombre</button>
+        </div>
+      </div>
+      <button type="button" class="rgx-row" data-go="palette"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-palette"/></svg></i><b>Palette de couleurs</b><svg class="ox-ic rgx-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <button type="button" class="rgx-row" data-go="wall"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-image"/></svg></i><b>Fond d'écran</b><svg class="ox-ic rgx-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+    </div>
+    <h2 class="rgx-t" hidden>Interface</h2>
+    <div class="rgx-group">
+      <button type="button" class="rgx-row" data-go="layout"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-layout"/></svg></i><b>Disposition</b><svg class="ox-ic rgx-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <!-- C4 : touches de la button box du combiné iPad (js/settings-buttonbox.js) -->
+      <button type="button" class="rgx-row" data-go="bbox"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-pad"/></svg></i><b>Touches de la button box (iPad)</b><svg class="ox-ic rgx-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <button type="button" class="rgx-row" data-go="notch"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-notch"/></svg></i><b>Bandeau du haut</b><svg class="ox-ic rgx-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+    </div>
+    <!-- A3 : groupe « Aide » affiché par nothing.css -->
+    <h2 class="rgx-t" hidden>Aide</h2>
+    <div class="rgx-group rgx-group--nt" hidden>
+      <button type="button" class="rgx-row" data-go="states"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-grid"/></svg></i><b>Aperçu des états</b><svg class="ox-ic rgx-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Palette -->
+  <div class="rgx-page" data-page="palette">
+    <button type="button" class="rgx-back"><svg class="ox-ic" aria-hidden="true"><use href="#i-back"/></svg>Retour</button>
+    <div class="rgx-pal-cols">
+      <div class="rgx-pal-left">
+        <div class="rgx-pal-grid" id="rgx-pal-grid"></div>
+        <div class="rgx-group rgx-pe">
+          <div class="rgx-pe__h"><b>Créer ma palette</b><span id="rgx-pe-sub">code hexadécimal</span></div>
+          <!-- Champs générés par js/settings.js (3 couleurs) ;
+               Nothing = Principale 1 (fond), Principale 2 (blanc), Accent (rouge). -->
+          <div id="rgx-pe-rows"></div>
+          <p class="rgx-pe__note">Les teintes sont ajustées en clair ou sombre pour que le texte reste lisible. L'aperçu est direct : toute l'interface change pendant la saisie.</p>
+          <div class="rgx-pe__act">
+            <button type="button" class="btn" id="rgx-pal-del" hidden>Supprimer</button>
+            <button type="button" class="btn btn--primary" id="rgx-pal-save">Enregistrer la palette</button>
+          </div>
+        </div>
+      </div>
+      <div class="rgx-pal-right">
+        <p class="rgx-pe__note">Touchez un champ, puis saisissez le code avec le clavier ci-dessous.</p>
+        <div class="rgx-hexpad" id="rgx-hexpad" aria-label="Clavier hexadécimal"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fond d'écran -->
+  <div class="rgx-page" data-page="wall">
+    <button type="button" class="rgx-back"><svg class="ox-ic" aria-hidden="true"><use href="#i-back"/></svg>Retour</button>
+    <div class="rgx-wall-grid" id="rgx-wall-grid"></div>
+    <div class="rgx-group">
+      <div class="rgx-slider">
+        <div class="rgx-slider__h"><label for="rgx-veil">Voile de lisibilité</label><output id="rgx-veil-v" for="rgx-veil">35 %</output></div>
+        <input id="rgx-veil" type="range" min="0" max="80" value="35">
+        <div class="rgx-slider__e"><span>Aucun</span><span>Fort</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Disposition -->
+  <div class="rgx-page" data-page="layout">
+    <button type="button" class="rgx-back"><svg class="ox-ic" aria-hidden="true"><use href="#i-back"/></svg>Retour</button>
+    <div class="rgx-group">
+      <div class="rgx-row"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-image"/></svg></i><b>Jaquettes de jeux atténuées</b><button type="button" class="rgx-tog on" id="rgx-jq" role="switch" aria-checked="true" aria-label="Jaquettes atténuées"><i></i></button></div>
+      <!-- Amélioration A5 : vibration à l'appui (js/settings.js, haptic) -->
+      <div class="rgx-row"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-wave"/></svg></i><b>Vibration au toucher</b><button type="button" class="rgx-tog on" id="rgx-hap" role="switch" aria-checked="true" aria-label="Vibration au toucher"><i></i></button></div>
+    </div>
+    <div class="rgx-group">
+      <div class="rgx-row"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-moon"/></svg></i><b>Écran de veille après 2 minutes</b><button type="button" class="rgx-tog" id="rgx-idle" role="switch" aria-checked="false" aria-label="Écran de veille"><i></i></button></div>
+      <button type="button" class="rgx-row" id="rgx-idle-preview"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-play"/></svg></i><b>Aperçu de l'écran de veille</b></button>
+    </div>
+    <div class="rgx-group">
+      <!-- Réglage du serveur (partagé avec l'iPad) : js/settings.js, race.auto_switch -->
+      <div class="rgx-row"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-car"/></svg></i><b>Ouvrir la course automatiquement (Samsung et iPad)</b><button type="button" class="rgx-tog on" id="rgx-autoswitch" role="switch" aria-checked="true" aria-label="Bascule automatique vers la course"><i></i></button></div>
+    </div>
+    <div class="rgx-group">
+      <div class="rgx-row"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-grid"/></svg></i><b>Raccourcis</b><button type="button" class="rgx-tog on" role="switch" aria-checked="true" data-tabtog="shortcuts" aria-label="Raccourcis"><i></i></button></div>
+      <div class="rgx-row"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-setup"/></svg></i><b>Setup</b><button type="button" class="rgx-tog on" role="switch" aria-checked="true" data-tabtog="setup" aria-label="Setup"><i></i></button></div>
+      <div class="rgx-row"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-music"/></svg></i><b>Deezer</b><button type="button" class="rgx-tog on" role="switch" aria-checked="true" data-tabtog="deezer" aria-label="Deezer"><i></i></button></div>
+      <div class="rgx-row"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-car"/></svg></i><b>Automobile</b><button type="button" class="rgx-tog on" role="switch" aria-checked="true" data-tabtog="automobile" aria-label="Automobile"><i></i></button></div>
+      <div class="rgx-row"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-remote"/></svg></i><b>Remote</b><button type="button" class="rgx-tog on" role="switch" aria-checked="true" data-tabtog="remote" aria-label="Remote"><i></i></button></div>
+      <div class="rgx-row"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-wheel"/></svg></i><b>Fanatec</b><button type="button" class="rgx-tog on" role="switch" aria-checked="true" data-tabtog="fanatec" aria-label="Fanatec"><i></i></button></div>
+    </div>
+  </div>
+
+  <!-- Aperçu des états (amélioration A3, couche Nothing seulement : page affichée par nothing-components.css,
+       jamais ailleurs). Échantillons réels des composants d'état : vide, chargement, erreur, squelette,
+       hors ligne, notifications. Rien n'est envoyé au PC. -->
+  <div class="rgx-page" data-page="states">
+    <button type="button" class="rgx-back"><svg class="ox-ic" aria-hidden="true"><use href="#i-back"/></svg>Retour</button>
+    <div class="rgx-states">
+      <section class="rgx-state"><h3 class="rgx-state__k">Vide</h3>
+        <div class="rgx-state__box"><div class="rc-status-msg">Aucune application configurée</div></div></section>
+      <section class="rgx-state"><h3 class="rgx-state__k">Chargement</h3>
+        <div class="rgx-state__box"><div class="rc-status-msg"><div class="loading-ring"></div><span>Chargement...</span></div></div></section>
+      <section class="rgx-state"><h3 class="rgx-state__k">Erreur</h3>
+        <div class="rgx-state__box"><div class="empty-state is-error"><div class="t">Wi-Fi indisponible</div><div class="s">Adaptateur introuvable</div></div></div></section>
+      <section class="rgx-state"><h3 class="rgx-state__k">Squelette</h3>
+        <div class="rgx-state__box rgx-state__box--top"><div class="skeleton-list">
+          <div class="skeleton-row"><div class="skeleton-bar skeleton-bar--cover"></div><div class="skeleton-row__body"><div class="skeleton-bar skeleton-bar--w50"></div><div class="skeleton-bar skeleton-bar--sub skeleton-bar--faint skeleton-bar--w30"></div></div></div>
+          <div class="skeleton-row"><div class="skeleton-bar skeleton-bar--cover"></div><div class="skeleton-row__body"><div class="skeleton-bar skeleton-bar--w40"></div><div class="skeleton-bar skeleton-bar--sub skeleton-bar--faint skeleton-bar--w25"></div></div></div>
+        </div></div></section>
+      <section class="rgx-state rgx-state--wide"><h3 class="rgx-state__k">Hors ligne</h3>
+        <div class="rgx-state__box"><div class="offline-banner offline-banner--sample" aria-hidden="true">
+          <span class="offline-banner__dot"></span>
+          <div class="offline-banner__text"><div class="offline-banner__title">PC injoignable</div><div class="offline-banner__sub">Commandes en pause — reconnexion automatique</div></div>
+          <span class="pill-btn offline-banner__retry">Réessayer</span>
+        </div></div></section>
+      <section class="rgx-state rgx-state--wide"><h3 class="rgx-state__k">Notifications</h3>
+        <div class="rgx-state__box rgx-state__btns">
+          <button type="button" class="pill-btn" data-toast="info">Afficher une notification</button>
+          <button type="button" class="pill-btn" data-toast="error">Notification d'erreur</button>
+        </div></section>
+    </div>
+  </div>
+
+  <!-- Touches de la button box (C4) : liste des boutons, puis choix de la touche au toucher (aucun clavier à l'écran) -->
+  <div class="rgx-page" data-page="bbox">
+    <button type="button" class="rgx-back"><svg class="ox-ic" aria-hidden="true"><use href="#i-back"/></svg>Retour</button>
+    <p class="rgx-pe__note">Choisissez la même touche que dans les commandes du jeu. Les lettres suivent le clavier du PC.</p>
+    <p class="rgx-bb-warn" id="rgx-bb-warn" hidden></p>
+    <div class="rgx-group" id="rgx-bb-list"><div class="rc-status-msg">Chargement…</div></div>
+    <div class="rgx-bb-over" id="rgx-bb-over" hidden>
+      <div class="rgx-bb-sheet" role="dialog" aria-modal="true" aria-labelledby="rgx-bb-title">
+        <div class="rgx-bb-head"><b id="rgx-bb-title">Touche</b><span class="rgx-bb-prev" id="rgx-bb-prev">—</span></div>
+        <div class="rgx-bb-mods" id="rgx-bb-mods"></div>
+        <div class="rgx-bb-keys" id="rgx-bb-keys"></div>
+        <p class="rgx-bb-err" id="rgx-bb-err" hidden></p>
+        <div class="rgx-bb-act">
+          <button type="button" class="btn" id="rgx-bb-def">Touche d'origine</button>
+          <span class="rgx-bb-grow"></span>
+          <button type="button" class="btn" id="rgx-bb-cancel">Annuler</button>
+          <button type="button" class="btn btn--primary" id="rgx-bb-ok">Enregistrer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bandeau du haut -->
+  <div class="rgx-page" data-page="notch">
+    <button type="button" class="rgx-back"><svg class="ox-ic" aria-hidden="true"><use href="#i-back"/></svg>Retour</button>
+    <div class="rgx-group">
+      <div class="rgx-row"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-music"/></svg></i><b>Musique en cours</b><button type="button" class="rgx-tog on" role="switch" aria-checked="true" data-nx="music" aria-label="Musique"><i></i></button></div>
+      <div class="rgx-row"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-pad"/></svg></i><b>Jeu en cours</b><button type="button" class="rgx-tog on" role="switch" aria-checked="true" data-nx="game" aria-label="Jeu"><i></i></button></div>
+    </div>
+  </div>
+
+</div>

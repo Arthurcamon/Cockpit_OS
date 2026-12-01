@@ -33,3 +33,23 @@ Thumbs.db
 
 # Sorties des tests (journal serveur, captures) — voir tests/README.md
 tests/.output/
+
+# Identifiant Deezer local (audit SEC-09) et verrou de la configuration partagée (audit CFG-01)
+.deezer_user_id
+shortcuts_config.json.lock
+
+# Fichiers de travail : profils de test de l'app compagnon, journaux du spike Fanatec
+config_profiles/test_*.json
+fanatec_spike/logs/
+
+# Gardés sur le PC : le dépôt GitHub est public (2026-12-01)
+# sauvegardes locales (dont une copie de l'ancien dossier .git)
+archive/
+# réglages et tracés propres à ce PC
+data/
+# rapports d'audit de sécurité
+docs/Audit/
+# captures de développement montrant les playlists et applications de l'utilisateur
+docs/nothing/outils/shots/
+# relevé SimHub (nom du pilote, adresse réseau)
+docs/ipad/simhub/SimHub-property-catalog*.json

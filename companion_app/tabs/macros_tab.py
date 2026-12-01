@@ -202,7 +202,9 @@ def _build_row(list_frame: ctk.CTkScrollableFrame, macro: dict, index: int, tota
                 resp.raise_for_status()
                 list_frame.after(0, lambda: show_toast(list_frame.winfo_toplevel(), f"Macro « {macro.get('name')} » testée"))
             except Exception as e:
-                list_frame.after(0, lambda: messagebox.showerror("Échec du test", f"La macro n'a pas pu être exécutée :\n{e}"))
+                # `e` est supprimée à la sortie du bloc except : on capture son texte AVANT que le lambda ne s'exécute.
+                detail = str(e)
+                list_frame.after(0, lambda: messagebox.showerror("Échec du test", f"La macro n'a pas pu être exécutée :\n{detail}"))
             finally:
                 list_frame.after(0, lambda: test_btn.configure(state="normal", text="Tester"))
 

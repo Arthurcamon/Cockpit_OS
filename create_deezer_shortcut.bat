@@ -90,7 +90,7 @@ echo   1. Ferme Deezer Desktop s'il est ouvert.
 echo   2. Lance Deezer via le nouveau raccourci
 echo      "Deezer (Cockpit OS)" sur le bureau.
 echo   3. Relance Cockpit OS (python main.py).
-echo   4. Vérifie : http://localhost:8000/api/debug/deezer-player
+echo   4. Vérifie : http://localhost:8000/api/debug/deezer-player?token=^<ton token^>
 echo      → deezer_target_found doit être true
 echo  ════════════════════════════════════════════════
 echo.

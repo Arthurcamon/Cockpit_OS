@@ -8,41 +8,15 @@
      changent.
      ═══════════════════════════════════════════════════════════════════════════ -->
 <div class="rc-shell">
-  <div class="rc-grid">
+  <!-- 3 zones empilées comme la maquette — Jeux (le jeu en
+       cours devient la grande carte), Macros (pilules), Apps rapides (8 emplacements).
+       Les identifiants et la logique JS sont inchangés. Le bloc « Actions système »
+       est retiré : il doublait le bouton Alimentation du header (décision D8). -->
+  <div class="rc-grid rc-grid--stack">
 
-    <!-- HAUT GAUCHE : APPS RAPIDES -->
-    <div class="rc-panel">
-      <div class="rc-panel__head">
-        <span class="rc-panel__title">Apps rapides</span>
-      </div>
-      <div class="rc-apps-grid" id="shortcuts-dock-apps">
-        <div class="rc-status-msg">
-          <div class="loading-ring"></div>
-          <span>Chargement...</span>
-        </div>
-      </div>
-      <div class="rc-pager is-hidden" id="shortcuts-apps-pager"></div>
-    </div>
-
-    <!-- HAUT DROITE : MACROS -->
-    <div class="rc-panel">
-      <div class="rc-panel__head">
-        <span class="rc-panel__title">Macros</span>
-      </div>
-      <div class="rc-macro-grid" id="shortcuts-scenes-list">
-        <div class="rc-status-msg">
-          <div class="loading-ring"></div>
-          <span>Chargement...</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- BAS GAUCHE : JEUX (entrées "type":"game" de shortcuts_config.json,
-         gérées depuis l'app compagnon — plus de détection Steam auto) -->
-    <div class="rc-panel">
-      <div class="rc-panel__head">
-        <span class="rc-panel__title">Jeux</span>
-      </div>
+    <!-- JEUX (entrées "type":"game" de shortcuts_config.json, gérées depuis
+         l'app compagnon — plus de détection Steam auto) -->
+    <section class="rc-zone rc-zone--games" aria-label="Jeux">
       <div class="rc-games-grid" id="shortcuts-games-grid">
         <div class="rc-status-msg">
           <div class="loading-ring"></div>
@@ -50,46 +24,29 @@
         </div>
       </div>
       <div class="rc-pager is-hidden" id="shortcuts-games-pager"></div>
-    </div>
+    </section>
 
-    <!-- BAS DROITE : ACTIONS SYSTÈME -->
-    <div class="rc-panel">
-      <div class="rc-panel__head">
-        <span class="rc-panel__title">Actions système</span>
+    <!-- MACROS -->
+    <section class="rc-zone rc-zone--macros" aria-label="Macros">
+      <div class="rc-macro-grid" id="shortcuts-scenes-list">
+        <div class="rc-status-msg">
+          <div class="loading-ring"></div>
+          <span>Chargement...</span>
+        </div>
       </div>
-      <div class="rc-actions-grid">
-        <button class="rc-action-tile" onclick="ShortcutsController.handleSystemAction('lock')">
-          <span class="rc-action-tile__icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10V7a6 6 0 0112 0v3"/><rect x="4" y="10" width="16" height="10" rx="3"/></svg>
-          </span>
-          <span class="rc-action-tile__name">Verrouiller</span>
-        </button>
-        <button class="rc-action-tile" onclick="ShortcutsController.handleSystemAction('sleep')">
-          <span class="rc-action-tile__icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 119.5 4a7 7 0 1010.5 10.5z"/></svg>
-          </span>
-          <span class="rc-action-tile__name">Veille</span>
-        </button>
-        <button class="rc-action-tile rc-action-tile--warm" onclick="ShortcutsController.confirmSystemAction(event, 'logoff', 'Fermer la Session')">
-          <span class="rc-action-tile__icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H5a2 2 0 00-2 2v12a2 2 0 002 2h4"/><path d="M15 16l4-4-4-4"/><path d="M19 12H9"/></svg>
-          </span>
-          <span class="rc-action-tile__name">Fermer session</span>
-        </button>
-        <button class="rc-action-tile rc-action-tile--warm" onclick="ShortcutsController.confirmSystemAction(event, 'restart', 'Redémarrer le PC')">
-          <span class="rc-action-tile__icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 2.6 5.9"/><path d="M4 17v-5h5"/></svg>
-          </span>
-          <span class="rc-action-tile__name">Redémarrer</span>
-        </button>
-        <button class="rc-action-tile rc-action-tile--danger rc-action-tile--wide" onclick="ShortcutsController.confirmSystemAction(event, 'shutdown', 'Éteindre le PC')">
-          <span class="rc-action-tile__icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v9"/><path d="M18.4 6.6a8 8 0 11-12.8 0"/></svg>
-          </span>
-          <span class="rc-action-tile__name">Éteindre</span>
-        </button>
+      <div class="rc-pager is-hidden" id="shortcuts-macros-pager"></div>
+    </section>
+
+    <!-- APPS RAPIDES -->
+    <section class="rc-zone rc-zone--apps" aria-label="Apps rapides">
+      <div class="rc-apps-grid" id="shortcuts-dock-apps">
+        <div class="rc-status-msg">
+          <div class="loading-ring"></div>
+          <span>Chargement...</span>
+        </div>
       </div>
-    </div>
+      <div class="rc-pager is-hidden" id="shortcuts-apps-pager"></div>
+    </section>
 
   </div>
 

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cockpit OS — Bandeau d'onglets (référence)</title>
+<!--
+  RÉFÉRENCE VISUELLE ET COMPORTEMENTALE du bandeau latéral de Cockpit OS.
+  Vanilla HTML/CSS/JS, autonome : ouvrir dans un navigateur pour voir l'animation.
+  À intégrer dans le frontend existant (ne pas copier tel quel : adapter aux
+  conventions du projet — routing des onglets, structure des fichiers, etc.).
+-->
+<style>
+  :root {
+    /* Couleurs de la charte Cockpit OS */
+    --bg:              #04050A;  /* fond de l'app — sert aussi à « creuser » l'encoche */
+    --rail-bg:         rgba(18, 23, 42, .72);
+    --rail-border:     rgba(167, 179, 204, .09);
+    --accent:          #6F97FF;
+    --indicator-bg:    #1A2644;
+    --indicator-border:rgba(111, 151, 255, .55);
+    --indicator-glow:  rgba(111, 151, 255, .28);
+    --tab-fg:          #7E89A6;  /* onglet inactif */
+    --tab-fg-active:   #D3DEFF;  /* onglet actif */
+
+    /* Géométrie — l'indicateur se cale sur ces valeurs */
+    --tab-size:   68px;
+    --tab-gap:    6px;
+    --rail-pad-y: 10px;
+    --rail-pad-x: 8px;
+    --pop-out:    12px;  /* décalage vers la droite de l'onglet actif */
+
+    /* Animation */
+    --ease-spring: cubic-bezier(.34, 1.36, .5, 1);  /* léger rebond à l'arrivée */
+    --dur: .38s;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; height: 100vh; background: var(--bg); color: #F2F4F8;
+    font-family: 'Geist', system-ui, sans-serif;
+    display: grid; grid-template-columns: 104px 1fr;
+  }
+
+  /* ---------- Colonne du bandeau ---------- */
+  .side {
+    position: relative; z-index: 5;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .side__logo {
+    position: absolute; top: 0; left: 0; right: 0; height: 88px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .side__logo span {
+    width: 48px; height: 48px; border-radius: 16px;
+    background: var(--rail-bg); border: 1px solid rgba(167,179,204,.10);
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ---------- Pilule (centrée verticalement) ---------- */
+  .rail {
+    margin: auto 0;                         /* centrage vertical */
+    position: relative;
+    width: calc(var(--tab-size) + 2 * var(--rail-pad-x));
+    padding: var(--rail-pad-y) var(--rail-pad-x);
+    display: flex; flex-direction: column; gap: var(--tab-gap);
+    background: var(--rail-bg);
+    border: 1px solid var(--rail-border);
+    border-radius: 30px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.35);
+    /* Si le WebView le supporte bien : backdrop-filter: blur(16px); */
+  }
+
+  /* Pastille qui glisse derrière l'onglet actif */
+  .rail__indicator {
+    position: absolute; left: var(--rail-pad-x); top: var(--rail-pad-y);
+    width: var(--tab-size); height: var(--tab-size); border-radius: 20px;
+    background: var(--indicator-bg);
+    border: 1px solid var(--indicator-border);
+    /* 1er shadow = anneau couleur du fond → effet d'encoche dans la pilule */
+    box-shadow: 0 0 0 5px var(--bg), 0 8px 26px var(--indicator-glow);
+    transform: translate(var(--pop-out), var(--y, 0px));
+    transition: transform var(--dur) var(--ease-spring);
+    pointer-events: none;
+  }
+
+  /* Petite barre d'accent sur le bord gauche, qui suit la pastille */
+  .rail__bar {
+    position: absolute; left: -1px;
+    top: calc(var(--rail-pad-y) + (var(--tab-size) - 28px) / 2);
+    width: 3px; height: 28px; border-radius: 0 3px 3px 0;
+    background: var(--accent);
+    transform: translateY(var(--y, 0px));
+    transition: transform var(--dur) var(--ease-spring);
+    pointer-events: none;
+  }
+
+  /* ---------- Onglets ---------- */
+  .tab {
+    position: relative; z-index: 1;          /* au-dessus de la pastille */
+    width: var(--tab-size); height: var(--tab-size);
+    border: 0; background: none; padding: 0; cursor: pointer;
+    border-radius: 18px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    color: var(--tab-fg); font: inherit;
+    transition: transform var(--dur) var(--ease-spring), color .25s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab svg { width: 22px; height: 22px; stroke-width: 1.7; }
+  .tab span { font-size: 11px; font-weight: 500; letter-spacing: .01em; }
+
+  .tab[aria-current="page"] {
+    color: var(--tab-fg-active);
+    transform: translateX(var(--pop-out));   /* suit la pastille */
+  }
+  .tab[aria-current="page"] svg { stroke-width: 2.1; }
+  .tab[aria-current="page"] span { font-weight: 700; }
+
+  .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rail__indicator, .rail__bar, .tab { transition: none; }
+  }
+
+  /* démo */
+  main { display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 300; }
+</style>
+</head>
+<body>
+
+<aside class="side">
+  <div class="side__logo"><span>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="#A7B3CC" aria-hidden="true"><path d="M12 2.5l9.5 9.5-9.5 9.5L2.5 12z"/></svg>
+  </span></div>
+
+  <nav class="rail" aria-label="Onglets">
+    <span class="rail__indicator" aria-hidden="true"></span>
+    <span class="rail__bar" aria-hidden="true"></span>
+
+    <button class="tab" data-tab="raccourcis" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>
+      <span>Raccourcis</span>
+    </button>
+    <button class="tab" data-tab="setup">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      <span>Setup</span>
+    </button>
+    <button class="tab" data-tab="deezer">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      <span>Deezer</span>
+    </button>
+    <button class="tab" data-tab="automobile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17H3.8a.8.8 0 0 1-.8-.8V13l2.2-5.2A2 2 0 0 1 7 6.5h10a2 2 0 0 1 1.8 1.3L21 13v3.2a.8.8 0 0 1-.8.8H19M9 17h6M3 13h18"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+      <span>Automobile</span>
+    </button>
+    <button class="tab" data-tab="remote">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 2.5V9M6 9h12"/></svg>
+      <span>Remote</span>
+    </button>
+    <button class="tab" data-tab="fanatec">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.3 10.5h6.3M14.4 10.5h6.3M12 14.5V21"/></svg>
+      <span>Fanatec</span>
+    </button>
+  </nav>
+</aside>
+
+<main id="demo">Raccourcis</main>
+
+<script>
+  // Déplace la pastille + la barre sous l'onglet actif.
+  // Le décalage est mesuré (offsetTop) plutôt que calculé, pour rester juste
+  // si on change la taille ou l'écart des onglets en CSS.
+  const rail = document.querySelector('.rail');
+  const tabs = [...rail.querySelectorAll('.tab')];
+
+  function selectTab(name) {
+    const active = tabs.find(t => t.dataset.tab === name);
+    if (!active) return;
+    tabs.forEach(t => t.toggleAttribute('aria-current', t === active));
+    active.setAttribute('aria-current', 'page');
+    const y = active.offsetTop - tabs[0].offsetTop;
+    rail.style.setProperty('--y', y + 'px');
+    // → ici, brancher l'affichage de l'onglet dans l'app
+    document.getElementById('demo').textContent = active.querySelector('span').textContent;
+  }
+
+  tabs.forEach(t => t.addEventListener('click', () => selectTab(t.dataset.tab)));
+  selectTab('raccourcis');
+</script>
+</body>
+</html>

@@ -14,11 +14,13 @@ Commandes acceptées :
   revient dans un message {"type": "fanatec.result", "id", "key", "status", ...}.
   {"type": "fanatec.unlock"}
 → réactivation manuelle des écritures après une anomalie.
-  {"type": "fanatec.save", "file": "Nom.pws", "keys": ["ffb", ...], "id": 3}
+  {"type": "fanatec.save", "file": "Nom.pws", "keys": ["ffb", ...], "id": 3, "ack": "voiture"}
 → sous-étape C : écrit dans le .pws les écarts montrés à l'utilisateur (refusé si
   l'état a changé depuis). Résultat : {"type": "fanatec.saveResult", ...}.
-  {"type": "fanatec.revert", "file": "Nom.pws", "id": 4}
+  {"type": "fanatec.revert", "file": "Nom.pws", "id": 4, "ack": "voiture"}
 → sous-étape C : ramène la base aux valeurs du .pws, un pas à la fois (file d'écriture).
+  `ack` = méthode d'identification affichée à l'utilisateur ; obligatoire (et égale à la méthode courante) quand le
+  profil vient de la télémétrie (« voiture » / « equipe »), sinon refus « confirm » (audit FAN-02).
 """
 
 import asyncio
@@ -26,7 +28,8 @@ import json
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from config import settings
+from config import settings  # noqa: F401
+from core.security import token_ok
 from core.logger import get_logger
 from fanatec.service import fanatec_service
 
@@ -37,7 +40,7 @@ router = APIRouter(tags=["fanatec"])
 
 @router.websocket("/ws/fanatec")
 async def websocket_fanatec_endpoint(websocket: WebSocket):
-    if websocket.query_params.get("token") != settings.AUTH_TOKEN:
+    if not token_ok(websocket.query_params.get("token")):
         await websocket.close(code=1008)
         return
     await websocket.accept()
@@ -66,11 +69,11 @@ async def websocket_fanatec_endpoint(websocket: WebSocket):
                 await fanatec_service.broadcast()
             elif kind == "fanatec.save":
                 result = await asyncio.to_thread(
-                    fanatec_service.save_profile, msg.get("file"), msg.get("keys"), msg.get("id"))
+                    fanatec_service.save_profile, msg.get("file"), msg.get("keys"), msg.get("id"), msg.get("ack"))
                 await fanatec_service.broadcast_json(result)
                 await fanatec_service.broadcast()
             elif kind == "fanatec.revert":
-                refused = fanatec_service.submit_revert(msg.get("file"), msg.get("id"))
+                refused = fanatec_service.submit_revert(msg.get("file"), msg.get("id"), msg.get("ack"))
                 if refused:
                     await fanatec_service.broadcast_json(refused)
     except WebSocketDisconnect:

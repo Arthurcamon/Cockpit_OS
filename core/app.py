@@ -13,12 +13,15 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, PlainTextResponse
+from fastapi.responses import JSONResponse, HTMLResponse, PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from core.logger import get_logger
 from core.websocket import handle_websocket, ws_manager
+from core.race_state import race_state
+from services.deezer_queue import deezer_queue
 from core.shortcuts import router as shortcuts_router, verify_token
+from core.security import HostOriginGuardMiddleware, install_token_masking, token_ok
 from core.telemetry import router as telemetry_router
 from core.setup import router as setup_router
 from core.remote import router as remote_router
@@ -42,14 +45,18 @@ def create_app() -> FastAPI:
     Crée et configure l'application FastAPI.
     Enregistre toutes les routes et middlewares.
     """
+    # Audit SEC-03 : la documentation de l'API (routes, dont fermeture de processus et actions système) n'est
+    # servie qu'en mode DEBUG ; elle n'a pas de jeton et ne doit pas être ouverte à tout le réseau.
     app = FastAPI(
         title="Cockpit OS",
         description="Interface tactile locale multimédia",
         version="1.0.0",
-        docs_url="/api/docs",
+        docs_url="/api/docs" if settings.DEBUG else None,
+        openapi_url="/openapi.json" if settings.DEBUG else None,
         redoc_url=None,
         lifespan=_lifespan,
     )
+    install_token_masking()           # audit SEC-05 : jamais de token dans les journaux d'accès
 
     # CORS limité aux pages servies depuis le PC lui-même (ex. plugin SimHub
     # qui poste la télémétrie depuis localhost:<son port>). La tablette est
@@ -83,6 +90,9 @@ def create_app() -> FastAPI:
             response.headers["Pragma"] = "no-cache"
         return response
 
+    # Audit SEC-06 : Host (réassociation DNS) et Origin des WebSocket — ajouté en dernier = traité en premier.
+    app.add_middleware(HostOriginGuardMiddleware)
+
     # Enregistrer les routers API
     app.include_router(shortcuts_router)
     app.include_router(telemetry_router)
@@ -101,7 +111,46 @@ def create_app() -> FastAPI:
             "ws_clients": ws_manager.client_count,
         }
 
-    @app.get("/api/status")
+    @app.get("/api/race-state", dependencies=[Depends(verify_token)])
+    async def get_race_state():
+        """Diagnostic de l'état « course » : état, critères manquants, âge de la dernière trame (docs/ipad/TRANSITIONS.md)."""
+        return race_state.diagnostic()
+
+    @app.post("/api/race-state/force", dependencies=[Depends(verify_token)])
+    async def force_race_state(state: str):
+        """Forçage de diagnostic (T-36) : state = live | standby | auto. Simule T-10 / T-11 sans jeu."""
+        if state not in ("live", "standby", "auto"):
+            raise HTTPException(status_code=422, detail="state doit valoir live, standby ou auto")
+        await race_state.force(None if state == "auto" else state)
+        return race_state.diagnostic()
+
+    @app.post("/api/race-state/auto-switch", dependencies=[Depends(verify_token)])
+    async def set_auto_switch(enabled: bool):
+        """Active / désactive les bascules automatiques des tablettes (T-35)."""
+        await race_state.set_auto_switch(enabled)
+        return race_state.diagnostic()
+
+    @app.get("/api/track-map", dependencies=[Depends(verify_token)])
+    async def get_track_map(track: str = ""):
+        """Tracé du circuit pour la carte d'Endurance (R3b) : status = ready | recording | unknown ; points = [[x, z], …]."""
+        from core.track_map import track_map
+        return track_map.get(track)
+
+    @app.post("/api/race-state/pause-standby", dependencies=[Depends(verify_token)])
+    async def set_pause_standby(enabled: bool):
+        """S7 : une pause du jeu (GamePaused) met les tablettes en attente. Désactivé par défaut."""
+        race_state.set_pause_standby(enabled)
+        return race_state.diagnostic()
+
+    @app.get("/api/queue/debug", dependencies=[Depends(verify_token)])
+    async def queue_debug():
+        """Diagnostic de la file d'attente musicale (S4) — UNIQUEMENT en essai à blanc (serveur de test)."""
+        import os
+        if os.environ.get("COCKPIT_QUEUE_DRY_RUN") != "1":
+            raise HTTPException(status_code=404, detail="Non disponible")
+        return {"dry_log": deezer_queue.dry_log, "state": deezer_queue.state_message()}
+
+    @app.get("/api/status", dependencies=[Depends(verify_token)])      # audit SEC-02 : jeton obligatoire
     async def get_status():
         """Retourne l'état complet du système."""
         from services.windows_media import windows_media_service
@@ -135,7 +184,7 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=404, detail=f"Appareil inconnu ou déjà déconnecté : {device_id}")
         return {"status": "ok", "device_id": device_id, "message": "Appareil déconnecté"}
 
-    @app.get("/api/debug/media-poll")
+    @app.get("/api/debug/media-poll", dependencies=[Depends(verify_token)])      # audit SEC-02
     async def debug_media_poll():
         """
         Diagnostic de la tâche de fond de polling média (voir _media_poll_diag) —
@@ -148,32 +197,32 @@ def create_app() -> FastAPI:
         diag["seconds_since_last_broadcast"] = (now - diag["last_broadcast_at"]) if diag["last_broadcast_at"] else None
         return diag
 
-    @app.get("/api/debug/media")
+    @app.get("/api/debug/media", dependencies=[Depends(verify_token)])      # audit SEC-02
     async def debug_media():
         """
         Diagnostic complet de Windows Media Session.
-        Ouvrir dans le navigateur : http://localhost:8000/api/debug/media
+        Ouvrir dans le navigateur : http://localhost:8000/api/debug/media?token=<token>
         Montre toutes les sessions actives, leurs sources, titres, et erreurs éventuelles.
         """
         from services.windows_media import windows_media_service
         return await windows_media_service.get_diagnostic()
 
-    @app.get("/api/debug/audio")
+    @app.get("/api/debug/audio", dependencies=[Depends(verify_token)])      # audit SEC-02
     async def debug_audio():
         """
         Diagnostic complet de l'audio Windows (pycaw).
-        Ouvrir dans le navigateur : http://localhost:8000/api/debug/audio
+        Ouvrir dans le navigateur : http://localhost:8000/api/debug/audio?token=<token>
         """
         from services.windows_audio import windows_audio_service
         state = await windows_audio_service.get_full_state()
         return state
 
-    @app.get("/api/debug/deezer-player")
+    @app.get("/api/debug/deezer-player", dependencies=[Depends(verify_token)])      # audit SEC-02
     async def debug_deezer_player():
         """
         Diagnostic CDP Deezer Player.
         Vérifie si Deezer Desktop est accessible via le port 9222.
-        Ouvrir dans le navigateur : http://localhost:8000/api/debug/deezer-player
+        Ouvrir dans le navigateur : http://localhost:8000/api/debug/deezer-player?token=<token>
         """
         from services.deezer_player import deezer_player_service
         return await deezer_player_service.get_diagnostic()
@@ -183,7 +232,7 @@ def create_app() -> FastAPI:
     @app.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket):
         """Point d'entrée unique pour toutes les connexions WebSocket."""
-        if websocket.query_params.get("token") != settings.AUTH_TOKEN:
+        if not token_ok(websocket.query_params.get("token")):
             await websocket.close(code=1008)
             return
         await handle_websocket(websocket)
@@ -200,6 +249,33 @@ def create_app() -> FastAPI:
     if assets_dir.exists():
         app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
 
+    def _serve_page(request: Request, filename: str):
+        """Page HTML protégée par le jeton, avec APP_VERSION et AUTH_TOKEN injectés, jamais mise en cache."""
+        if not token_ok(request.query_params.get("token")):
+            return PlainTextResponse(
+                "Accès refusé — utilisez le lien complet avec le token "
+                "(affiché dans les logs au démarrage du serveur).",
+                status_code=403,
+            )
+        page = WEB_DIR / filename
+        if not page.exists():
+            return JSONResponse({"error": "Frontend non trouvé"}, status_code=404)
+        html = page.read_text(encoding="utf-8")
+        html = html.replace("__APP_VERSION__", APP_VERSION)
+        html = html.replace("__AUTH_TOKEN__", settings.AUTH_TOKEN)
+        return HTMLResponse(
+            content=html,
+            headers={
+                "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                "Pragma": "no-cache",
+            },
+        )
+
+    @app.get("/combine")
+    async def serve_combine(request: Request):
+        """Combiné iPad (écran esclave vertical, chantier docs/ipad/) : http://<ip>:8000/combine?token=<jeton>."""
+        return _serve_page(request, "combine.html")
+
     @app.get("/")
     async def serve_index(request: Request):
         """
@@ -212,7 +288,7 @@ def create_app() -> FastAPI:
         Nécessite ?token=<AUTH_TOKEN> en query param — c'est la seule barrière
         d'accès à l'app (voir settings.AUTH_TOKEN dans config.py).
         """
-        if request.query_params.get("token") != settings.AUTH_TOKEN:
+        if not token_ok(request.query_params.get("token")):
             return PlainTextResponse(
                 "Accès refusé — utilisez le lien complet avec le token "
                 "(affiché dans les logs au démarrage du serveur).",
@@ -250,6 +326,7 @@ async def _lifespan(app: FastAPI):
         asyncio.create_task(_game_state_polling_task()),
         asyncio.create_task(_game_covers_task()),
         asyncio.create_task(fanatec_service.run()),     # lecture de la base Fanatec (500 ms)
+        asyncio.create_task(race_state.run()),          # état « course » : détecte le silence de SimHub (50 ms)
     ]
     logger.info("Cockpit OS démarré — polling média, audio, système, applications, Wi-Fi, jeu en cours & jaquettes actif")
     yield
@@ -289,11 +366,14 @@ async def _media_polling_task():
         _media_poll_diag["last_tick_at"] = time.time()
         _media_poll_diag["last_client_count"] = ws_manager.client_count
         try:
-            if ws_manager.client_count > 0:
+            # La file d'attente musicale (S4) suit la lecture même quand plus aucune tablette n'est connectée
+            if ws_manager.client_count > 0 or deezer_queue.active:
                 current_state = await windows_media_service.get_current_state()
+                await deezer_queue.on_media_state(current_state)
+                current_state = deezer_queue.decorate(current_state)      # « aléatoire » de la file (C1)
 
                 # N'envoie que si l'état a changé
-                if current_state != last_state:
+                if current_state != last_state and ws_manager.client_count > 0:
                     await ws_manager.broadcast(current_state)
                     last_state = current_state
                     _media_poll_diag["last_broadcast_at"] = time.time()

@@ -1,0 +1,12 @@
+Polices Onyx embarquées dans Cockpit OS (web/css/onyx-fonts.css)
+
+Outfit-variable-latin.woff2
+  Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+
+Doto-variable-latin.woff2
+  Copyright 2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
+
+Ces deux polices sont distribuées sous la licence SIL Open Font License,
+version 1.1. Le texte complet de la licence est dans OFL.txt (même dossier).
+Fichiers extraits tels quels de la maquette docs/onyx/reference/
+Cockpit-OS_direction-7_Onyx.html (sous-ensemble latin, non modifiés).

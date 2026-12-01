@@ -10,11 +10,13 @@ _game_covers_task, core/app.py) — ces fonctions ne doivent JAMAIS
 l'écraser, d'où le filtrage explicite dans update_app().
 """
 
+import functools
 import json
-import os
 import re
 from pathlib import Path
 from typing import Optional
+
+from core.config_io import atomic_write_json, config_lock
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = PROJECT_ROOT / "shortcuts_config.json"
@@ -33,11 +35,18 @@ def _read_raw() -> dict:
 
 
 def _write_raw(data: dict) -> None:
-    tmp_path = CONFIG_PATH.with_suffix(".tmp")
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-        f.write("\n")
-    os.replace(tmp_path, CONFIG_PATH)
+    with config_lock(CONFIG_PATH):
+        atomic_write_json(CONFIG_PATH, data)
+
+
+def _transaction(fn):
+    """Verrouille TOUT le cycle lecture → modification → écriture (verrou inter-processus partagé avec
+    services/steam_covers.py) : l'écriture du serveur ne peut plus s'intercaler et être écrasée."""
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        with config_lock(CONFIG_PATH):
+            return fn(*args, **kwargs)
+    return wrapper
 
 
 def read_full_config() -> dict:
@@ -48,6 +57,7 @@ def read_full_config() -> dict:
     return _read_raw()
 
 
+@_transaction
 def write_full_config(data: dict) -> None:
     """Remplace ENTIÈREMENT shortcuts_config.json par `data` — utilisé par
     config_profiles.py pour charger un profil. Aucune fusion, aucune
@@ -106,6 +116,7 @@ def find_duplicate_entries(command: str, process_names: list) -> list:
 APPS_GRID_SLOTS = 8  # miroir exact de la grille Apps rapides tablette (4×2)
 
 
+@_transaction
 def add_app(name: str, command: str, type_: str, icon_path: Optional[str], process_names: list, order: Optional[int] = None) -> dict:
     """Ajoute une nouvelle entrée "apps". `order` a un sens différent selon
     le type — voir APPS_GRID_SLOTS : pour "app", c'est un numéro
@@ -154,6 +165,7 @@ def add_app(name: str, command: str, type_: str, icon_path: Optional[str], proce
     return entry
 
 
+@_transaction
 def update_app(app_id: str, **fields) -> bool:
     """Met à jour uniquement les champs donnés sur l'entrée `app_id`
     (rename, changement de type, etc.) — jamais "cover_path" (filtré)."""
@@ -169,6 +181,7 @@ def update_app(app_id: str, **fields) -> bool:
     return False
 
 
+@_transaction
 def remove_app(app_id: str) -> bool:
     data = _read_raw()
     apps = data.get("apps", [])
@@ -191,6 +204,7 @@ def macros_referencing_app(app_id: str) -> list:
     ]
 
 
+@_transaction
 def strip_macro_references(app_id: str) -> None:
     """Retire, dans TOUTES les macros, les étapes "launch_app" qui
     référencent `app_id`. Fonction séparée de remove_app (qui reste une
@@ -210,6 +224,7 @@ def strip_macro_references(app_id: str) -> None:
         _write_raw(data)
 
 
+@_transaction
 def reorder_games(id_order: list) -> None:
     """Réassigne "order" (0..N-1) uniquement aux entrées "game" listées
     dans `id_order` — ne touche JAMAIS les entrées "app" (grille à
@@ -232,6 +247,7 @@ def set_app_order(app_id: str, order: int) -> bool:
     return update_app(app_id, order=order)
 
 
+@_transaction
 def swap_app_order(app_id_a: str, app_id_b: str) -> bool:
     """Échange les emplacements de grille de deux entrées "app" (glisser-
     déposer interne d'une tuile déjà assignée vers une autre case)."""
@@ -246,6 +262,7 @@ def swap_app_order(app_id_a: str, app_id_b: str) -> bool:
     return True
 
 
+@_transaction
 def normalize_app_grid_slots() -> None:
     """Corrige les "order" des entrées "app" qui ne correspondent PAS à un
     emplacement de grille valide (0..APPS_GRID_SLOTS-1, sans collision
@@ -292,6 +309,7 @@ def normalize_app_grid_slots() -> None:
 # _run_macro_step, seuls types d'étape réellement exécutés par le serveur ;
 # ne jamais en proposer d'autres côté app compagnon) ─────────────────────
 
+@_transaction
 def add_macro(name: str, icon_class: Optional[str], steps: list) -> dict:
     data = _read_raw()
     macros = data.setdefault("macros", [])
@@ -309,6 +327,7 @@ def add_macro(name: str, icon_class: Optional[str], steps: list) -> dict:
     return entry
 
 
+@_transaction
 def update_macro(macro_id: str, **fields) -> bool:
     data = _read_raw()
     for macro in data.get("macros", []):
@@ -319,6 +338,7 @@ def update_macro(macro_id: str, **fields) -> bool:
     return False
 
 
+@_transaction
 def remove_macro(macro_id: str) -> bool:
     data = _read_raw()
     macros = data.get("macros", [])
@@ -330,6 +350,7 @@ def remove_macro(macro_id: str) -> bool:
     return True
 
 
+@_transaction
 def reorder_macros(id_order: list) -> None:
     data = _read_raw()
     macros = data.get("macros", [])

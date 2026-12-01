@@ -9,6 +9,23 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 _TOKEN_FILE = Path(__file__).parent / ".cockpit_token"
+_DEEZER_USER_FILE = Path(__file__).parent / ".deezer_user_id"
+
+
+def _load_deezer_user_id() -> str:
+    """
+    Identifiant du profil Deezer dont on affiche les playlists.
+    Priorité : variable d'env DEEZER_USER_ID > fichier local .deezer_user_id (jamais commité) > vide.
+    Audit SEC-09 : plus de valeur personnelle codée dans le dépôt. Vide = pas de playlists personnelles
+    (la recherche Deezer reste disponible).
+    """
+    env_id = os.environ.get("DEEZER_USER_ID", "").strip()
+    if env_id:
+        return env_id
+    try:
+        return _DEEZER_USER_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
 
 
 def _load_or_create_auth_token() -> str:
@@ -57,7 +74,9 @@ def regenerate_auth_token() -> str:
 @dataclass
 class Settings:
     # Serveur
-    HOST: str = "0.0.0.0"
+    # Audit SEC-10 : 0.0.0.0 = toutes les interfaces (dont un éventuel VPN). COCKPIT_HOST=<IP de la carte réseau>
+    # limite l'écoute à cette seule interface ; la valeur par défaut reste inchangée pour ne pas couper la tablette.
+    HOST: str = os.environ.get("COCKPIT_HOST", "").strip() or "0.0.0.0"
     PORT: int = int(os.environ.get("PORT", 8000))
     DEBUG: bool = os.environ.get("DEBUG", "false").lower() == "true"
 
@@ -66,14 +85,16 @@ class Settings:
 
     # Deezer
     DEEZER_API_BASE: str = "https://api.deezer.com"
-    DEEZER_USER_ID: str = os.environ.get("DEEZER_USER_ID", "1269079644")
+    DEEZER_USER_ID: str = field(default_factory=_load_deezer_user_id)
     # OAuth Deezer (prévu pour une future version)
     DEEZER_APP_ID: str = os.environ.get("DEEZER_APP_ID", "")
     DEEZER_SECRET: str = os.environ.get("DEEZER_SECRET", "")
 
     # WebSocket
-    WS_PING_INTERVAL: int = 30  # secondes entre chaque ping
-    WS_PING_TIMEOUT: int = 10   # délai d'attente avant déconnexion
+    # Pings WebSocket de protocole (voir main.py::build_config). Délai de réponse large : un appel Windows
+    # (winsdk, énumération de fenêtres) peut occuper la boucle quelques centaines de ms, jamais 20 s.
+    WS_PING_INTERVAL: float = float(os.environ.get("COCKPIT_WS_PING_INTERVAL", 30))  # secondes entre chaque ping
+    WS_PING_TIMEOUT: float = float(os.environ.get("COCKPIT_WS_PING_TIMEOUT", 20))    # délai de réponse avant fermeture
 
     # Polling média Windows (millisecondes)
     MEDIA_POLL_INTERVAL: float = 1.0  # secondes entre chaque lecture de l'état

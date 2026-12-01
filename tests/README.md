@@ -31,6 +31,13 @@ et les captures d'écran sont écrits dans `tests/.output/` (ignoré par git).
 | `test_browser_ui.py` | Vraies icônes d'apps, toasts, Deezer sans style inline |
 | `test_browser_reliability.py` | Notch « jeu en cours », réponses Deezer tardives, mode hors ligne et reconnexion |
 
+## Qualité (lot J de l'audit)
+
+- `python tests/run_quality.py` : `ruff` (règles dans `pyproject.toml`) puis les tests d'audit hermétiques (`--full` : avec navigateur).
+- `python -m pytest tests/audit/pytest_suites.py` : les suites d'audit sous pytest (une par fichier).
+- Les tests de ce dossier (`run_all.py`) ne sont pas hermétiques et restent à lancer à la main.
+- ESLint (JavaScript) : non installé (Node.js absent de ce PC) ; voir `docs/Audit/resultats/sauvegardes/lot-J/RAPPORT_lot-J.md`.
+
 ## À savoir
 
 - La recherche Deezer (`test_server_reliability.py`) a besoin d'Internet.
@@ -40,3 +47,7 @@ et les captures d'écran sont écrits dans `tests/.output/` (ignoré par git).
 - Les lancements de jeux sont simulés : aucun jeu n'est réellement démarré.
 - La détection Steam réelle (jeu lancé détecté par le registre) ne peut se vérifier
   qu'à la main sur le PC de jeu.
+
+## Outils de vérification du design Nothing
+`docs/nothing/outils/` (`_base.py`, `verif_deezer.py`, `verif_final.py`) : audits visuels et fonctionnels avec captures dans `docs/nothing/outils/shots/`.
+Lancer : `PYTHONUTF8=1 python docs/nothing/outils/verif_final.py` (même serveur de test, port 8799 ; rien n'est lancé sur le PC).

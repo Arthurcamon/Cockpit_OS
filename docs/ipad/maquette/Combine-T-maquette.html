@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combiné iPad — maquette en T (v8)</title>
+<!--
+  Maquette v8 (2026-11-20) : pneus simplifiés (carcasse + usure, sans jauges ni liseré).
+  Maquette v7 (2026-11-20) : pneus mieux remplis (carcasse + usure en grand, échelle de température, barre d'usure),
+  button box = Limiteur stand, Phares, Essuie-glace / Demande d'arrêt, Reset FFB, Mode nuit / Contact, Démarreur, Échap ;
+  classement = 1er + vous ±4 (10 lignes), colonne de droite élargie.
+  Maquette v6 (2026-11-20) du chantier « combiné iPad » (docs/ipad/). Fichier autonome, données SIMULÉES.
+  Propositions validées par l'utilisateur et intégrées :
+    1  Classement : le 1er en haut + vous ±5 (12 lignes), lignes plus grandes, filtre par catégorie.
+    2  Couleurs des chronos : violet = meilleur de la session, vert = meilleur perso, jaune = plus lent.
+    3  Bandeau de session hiérarchisé ; drapeau ≠ vert = bande de couleur pleine largeur en haut.
+    4  Carburant / VE : frise du relais (« est-ce que je tiens ? »), détail au toucher.
+    5  Régularité : mini-courbe des 10 derniers tours.
+    6  Pneus : température CARCASSE + USURE uniquement, sans silhouette, mise en page de dash (tuiles par coin).
+    7  Réglage modifié : la zone pneus est remplacée 2 s par un cadran coloré (TC bleu, BB / BB-MIG rouge, ARB orange, ABS vert).
+    8  Grille commune ; GT3 n'est plus vert (blanc) ; couleur toujours doublée d'un signe.
+    9  Mode nuit (bouton à la place de « Neutre »).
+    10 Mise en page selon la session (course / qualif) + état « En attente du jeu ».
+  Toutes les valeurs viennent du jeu (télémétrie). Échelle physique réelle des deux écrans.
+-->
+<style>
+@font-face { font-family: 'Doto'; src: url('../../../assets/fonts/Doto-variable-latin.woff2') format('woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Outfit'; src: url('../../../assets/fonts/Outfit-variable-latin.woff2') format('woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Space Mono'; src: url('../../../assets/fonts/SpaceMono-400-latin.woff2') format('woff2'); font-weight: 400; }
+:root {
+  --bg: #0f0f0f; --card: #1c1c1c; --card2: #262626; --line: rgba(255,255,255,.09); --tick: rgba(255,255,255,.22);
+  --text: #f2f2f0; --text-2: #c8c8c4; --text-3: #8f8f8b; --ink: #f2f2f0; --on-ink: #0f0f0f;
+  /* Signal (dash Endurance uniquement) */
+  --green: #2fd27a; --amber: #ffb020; --red: #ed2630; --blue: #3d8bff; --purple: #b061ff; --yellow: #ffe14a; --orange: #ff7a1a; --on-sig: #0f0f0f;
+  /* Catégories : GT3 n'est plus vert (confusion avec « on gagne ») */
+  --c-hy: #ed2630; --c-p2: #3d8bff; --c-gt3: #e8e8e4;
+  --dot: 'Doto', monospace; --mono: 'Space Mono', monospace; --ui: 'Outfit', system-ui, sans-serif;
+  --r-xl: 32px; --r-l: 24px; --r-m: 16px; --gap: 22px;
+}
+/* Mode nuit : tout est adouci (blancs, couleurs), le fond descend */
+.night .screen { --bg: #070707; --card: #111; --card2: #181818; --line: rgba(255,255,255,.06); --tick: rgba(255,255,255,.14);
+  --text: #a8a8a4; --text-2: #8a8a86; --text-3: #63635e; --ink: #b4b4b0;
+  --green: #1f9457; --amber: #b07c18; --red: #a71d24; --blue: #2b5fae; --purple: #7c45b5; --yellow: #a99a33; --orange: #b0561a; --c-hy: #a71d24; --c-p2: #2b5fae; --c-gt3: #a8a8a4; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #050505; color: var(--text); font-family: var(--ui); overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+.tools { position: fixed; left: 0; right: 0; top: 0; min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; background: #0a0a0a; border-bottom: 1px solid #222; z-index: 10; }
+.tools b { font: 400 12px var(--mono); color: #8f8f8b; letter-spacing: .08em; margin: 0 4px 0 10px; text-transform: uppercase; }
+.tools button { height: 36px; padding: 0 13px; border-radius: 99px; border: 1px solid #2a2a2a; font-size: 14px; color: #c8c8c4; }
+.tools button.on { background: #f2f2f0; color: #0f0f0f; border-color: #f2f2f0; }
+.viewport { position: absolute; top: 96px; left: 0; right: 0; bottom: 0; overflow: hidden; }
+.stage { position: absolute; left: 50%; top: 12px; transform-origin: 50% 0; }
+.device { position: absolute; background: #000; border-radius: 56px; padding: 48px; box-shadow: 0 0 0 2px #222; }
+.screen { position: relative; overflow: hidden; background: var(--bg); color: var(--text); }
+.samsung .screen { width: 1920px; height: 1200px; }
+.ipad .screen { width: 768px; height: 1024px; transform: scale(1.64); transform-origin: 0 0; }
+.ipad .scaler { width: 1259.5px; height: 1679.4px; position: relative; }
+.label-dev { position: absolute; left: 48px; bottom: 8px; font: 400 22px var(--mono); color: #555; letter-spacing: .1em; text-transform: uppercase; }
+
+.cap { font: 400 20px var(--mono); color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.num { font-family: var(--dot); font-weight: 700; line-height: .9; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 99px; border: 1.5px solid currentColor; font: 400 15px var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+.fill-amber { background: var(--amber); border-color: var(--amber); color: var(--on-sig); }
+.t-green { color: var(--green) !important; } .t-amber { color: var(--amber) !important; } .t-red { color: var(--red) !important; } .t-blue { color: var(--blue) !important; }
+.t-purple { color: var(--purple) !important; } .t-yellow { color: var(--yellow) !important; }
+.dotlive { width: 14px; height: 14px; border-radius: 50%; background: var(--text); display: inline-block; flex: none; }
+svg.ic { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+h3.h { font: 400 19px var(--mono); color: var(--text-3); text-transform: uppercase; font-weight: 400; display: flex; align-items: center; gap: 12px; flex: none; }
+
+/* ═══════════ SAMSUNG ═══════════ */
+.flagband { position: absolute; left: 0; right: 0; top: 0; height: 18px; display: none; background: var(--yellow); z-index: 2; }
+.flag-yellow .flagband { display: block; }
+.s-race { position: absolute; inset: 0; padding: 32px 40px 36px; display: flex; flex-direction: column; gap: var(--gap); }
+.s-top { height: 80px; flex: none; display: flex; align-items: center; gap: 12px; }
+.tabs { display: flex; gap: 10px; }
+.tabs span { height: 76px; padding: 0 34px; border-radius: 99px; border: 1.5px solid var(--text); display: inline-flex; align-items: center; font-size: 24px; font-weight: 500; cursor: pointer; }
+.tabs span.on { background: var(--ink); color: var(--on-ink); }
+.s-top .stype { margin-left: 16px; }
+.keysbtn { margin-left: auto; height: 76px; padding: 0 28px; border-radius: 99px; border: 1.5px solid var(--text); font-size: 22px; font-weight: 500; }
+.keysbtn.on { background: var(--ink); color: var(--on-ink); }
+.quit { height: 76px; padding: 0 28px; border-radius: 99px; border: 1.5px solid var(--text-3); color: var(--text-2); font-size: 20px; }
+/* Bandeau hiérarchisé : 2 grandes valeurs + petites */
+.sess { height: 150px; flex: none; display: grid; grid-template-columns: 1.15fr 1.6fr 0.75fr 0.85fr 0.95fr 1.25fr; }
+.sess > div { padding: 18px 24px; display: flex; flex-direction: column; justify-content: center; gap: 12px; border-right: 1px solid var(--line); min-width: 0; }
+.sess > div:last-child { border-right: 0; }
+.sess .big { font-size: 96px; white-space: nowrap; } .sess .big small { font: 400 24px var(--mono); color: var(--text-3); }
+.sess .sm { font-size: 48px; white-space: nowrap; } .sess .sm small { font: 400 18px var(--mono); color: var(--text-3); }
+.flagcell .fl { display: none; } .flag-yellow .flagcell .fl { display: inline-flex; background: var(--yellow); color: var(--on-sig); border-color: var(--yellow); }
+.flag-yellow .flagcell .fg { display: none; }
+.batt { display: flex; align-items: center; gap: 12px; }
+.batt .cells { flex: 1; height: 26px; display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
+.batt .cells i { border-radius: 4px; background: var(--card2); } .batt .cells i.on { background: var(--ink); }
+.batt.low .cells i.on { background: var(--red); } .batt.low .num { color: var(--red); }
+
+.s-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 940px; gap: var(--gap); }
+.s-body > .card, .s-right > .card { min-height: 0; overflow: hidden; }
+/* Classement : 1er + vous ±5 */
+.std { padding: 20px 22px; display: flex; flex-direction: column; gap: 6px; }
+.std-h { display: flex; align-items: center; gap: 10px; flex: none; }
+.std-h .h { margin-right: auto; }
+.filt { height: 52px; padding: 0 18px; border-radius: 99px; border: 1.5px solid var(--text-3); font: 400 17px var(--mono); color: var(--text-2); text-transform: uppercase; }
+.filt.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.sr { flex: 1; min-height: 0; display: grid; grid-template-columns: 10px 70px 70px minmax(0, 1fr) 118px 92px 64px; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); font-size: 26px; padding-right: 8px; }
+.sr .bar { align-self: stretch; margin: 9px 0; border-radius: 5px; }
+.sr .p { font: 700 56px var(--dot); text-align: center; } .sr .n { font: 400 22px var(--mono); color: var(--text-2); }
+.sr .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.sr .g, .sr .i { text-align: right; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sr .pit { font: 400 15px var(--mono); color: var(--blue); }
+.sr.me { background: var(--ink); color: var(--on-ink); border-radius: var(--r-m); border-color: transparent; } .sr.me .n, .sr.me .g, .sr.me .i { color: var(--on-ink); }
+.sr.sep { flex: 0 0 26px; border: 0; display: flex; justify-content: center; color: var(--text-3); font: 400 20px var(--mono); letter-spacing: .4em; }
+.sr.hd { flex: none; height: 38px; font: 400 16px var(--mono); color: var(--text-3); text-transform: uppercase; }
+/* Colonne droite : circuit, chronos, relais */
+.s-right { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) 224px 272px; gap: var(--gap); }
+.map { padding: 16px 22px; display: flex; flex-direction: column; gap: 4px; }
+.map svg { flex: 1; min-height: 0; width: 100%; }
+.legend { flex: none; display: flex; gap: 16px; font: 400 15px var(--mono); color: var(--text-3); text-transform: uppercase; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; }
+.laps { padding: 16px 22px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 8px 18px; }
+.laps h3 { grid-column: 1 / -1; }
+.lt { display: flex; flex-direction: column; gap: 8px; }
+.lt .row { display: flex; align-items: baseline; justify-content: space-between; } .lt .row .num { font-size: 40px; }
+.sect { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px; }
+.sect span { height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font: 400 17px var(--mono); color: var(--on-sig); }
+.spark { display: flex; flex-direction: column; gap: 6px; }
+.spark svg { flex: 1; width: 100%; }
+.legend2 { display: flex; gap: 14px; font: 400 14px var(--mono); color: var(--text-3); text-transform: uppercase; }
+.legend2 i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+/* Relais : frise */
+.stint { padding: 16px 22px; display: flex; flex-direction: column; gap: 12px; cursor: pointer; position: relative; }
+.stint-ans { display: flex; align-items: center; gap: 18px; }
+.stint-ans .num { font-size: 64px; }
+.verdict { height: 52px; padding: 0 20px; border-radius: 99px; display: inline-flex; align-items: center; font: 400 20px var(--mono); text-transform: uppercase; letter-spacing: .05em; background: var(--green); color: var(--on-sig); }
+.verdict.bad { background: var(--red); color: #fff; }
+.frise { position: relative; height: 88px; }
+.frise .rail { position: absolute; left: 0; right: 0; top: 30px; height: 18px; border-radius: 9px; background: var(--card2); }
+.frise .fill { position: absolute; left: 0; top: 30px; height: 18px; border-radius: 9px; background: var(--amber); }
+.frise .mk { position: absolute; top: 18px; width: 4px; height: 42px; border-radius: 2px; background: var(--ink); }
+.frise .lb { position: absolute; top: 64px; transform: translateX(-50%); font: 400 15px var(--mono); color: var(--text-2); text-transform: uppercase; white-space: nowrap; }
+.frise .lb.l { transform: none; } .frise .lb.r { transform: translateX(-100%); }
+.stint-sm { display: flex; gap: 22px; font: 400 17px var(--mono); color: var(--text-3); text-transform: uppercase; }
+.stint-sm b { font: 700 30px var(--dot); color: var(--text); margin-left: 6px; }
+.stint .more { position: absolute; top: 14px; right: 18px; height: 44px; padding: 0 16px; border-radius: 99px; border: 1.5px solid var(--text-3); font: 400 15px var(--mono); color: var(--text-2); text-transform: uppercase; display: inline-flex; align-items: center; }
+.stint-det { position: absolute; inset: 0; background: var(--card); padding: 16px 22px; display: none; grid-template-columns: repeat(3, 1fr); grid-template-rows: auto 1fr 1fr; gap: 8px; }
+.stint.det .stint-det { display: grid; }
+.stint-det h3 { grid-column: 1 / -1; } .stint-det div { background: var(--card2); border-radius: var(--r-m); padding: 8px 14px; display: flex; flex-direction: column; justify-content: space-between; }
+.stint-det .num { font-size: 36px; } .stint-det .cap { font-size: 14px; }
+/* Qualif : la carte relais devient « tentative » */
+.qcard { display: none; }
+.q-mode .stint { display: none; } .q-mode .qcard { display: grid; }
+.qcard { padding: 16px 22px; grid-template-columns: repeat(3, 1fr); grid-template-rows: auto 1fr; gap: 8px 16px; }
+.qcard h3 { grid-column: 1 / -1; } .qcard .num { font-size: 56px; }
+/* Média / Fanatec / attente */
+.s-media { flex: 1; min-height: 0; display: none; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: var(--gap); }
+.tab-media .s-body { display: none; } .tab-media .s-media { display: grid; }
+.tab-fanatec .s-body { display: none; } .tab-fanatec .s-fan { display: flex; }
+.now { padding: 32px; display: flex; gap: 36px; align-items: center; }
+.now .cover { width: 520px; height: 520px; border-radius: var(--r-xl); flex: none; background: linear-gradient(135deg, #6a3df0 0%, #2a1a6e 55%, #0d0a1f 100%); }
+.now .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.now b { font: 600 60px/1.05 var(--ui); } .now em { font-style: normal; font-size: 32px; color: var(--text-2); } .now i { font-style: normal; font-size: 24px; color: var(--text-3); }
+.now .pg { margin-top: 30px; display: grid; grid-template-columns: 70px 1fr 70px; gap: 16px; align-items: center; font: 400 22px var(--mono); color: var(--text-3); }
+.now .pg span.tr { height: 8px; border-radius: 4px; background: var(--tick); position: relative; } .now .pg span.tr i { position: absolute; left: 0; top: 0; bottom: 0; width: 32%; border-radius: 4px; background: var(--ink); }
+.mside { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; }
+.queue { flex: 1; min-height: 0; padding: 22px 26px; display: flex; flex-direction: column; gap: 6px; }
+.qi { flex: 1; display: flex; align-items: center; gap: 18px; border-bottom: 1px solid var(--line); }
+.qi i { width: 64px; height: 64px; border-radius: 14px; flex: none; }
+.qi b { font-size: 24px; font-weight: 500; display: block; } .qi em { font-style: normal; font-size: 19px; color: var(--text-3); }
+.qi .d { margin-left: auto; font: 400 19px var(--mono); color: var(--text-3); }
+.mvol { flex: none; padding: 22px 26px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.mvol div { display: flex; flex-direction: column; gap: 10px; } .mvol .num { font-size: 48px; }
+.mvol .bar { height: 10px; border-radius: 5px; background: var(--tick); position: relative; } .mvol .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; background: var(--ink); }
+.s-fan { flex: 1; display: none; align-items: center; justify-content: center; border: 1.5px dashed var(--tick); border-radius: var(--r-xl); font: 400 26px var(--mono); color: var(--text-3); text-transform: uppercase; text-align: center; line-height: 1.6; }
+.s-wait { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; flex-direction: column; gap: 28px; text-align: center; }
+.scene-nodata .s-race > :not(.s-top) { visibility: hidden; } .scene-nodata .s-wait { display: flex; }
+.s-wait .ring { width: 150px; height: 150px; border-radius: 50%; border: 4px dotted var(--text-3); }
+.s-wait b { font: 400 36px var(--mono); text-transform: uppercase; letter-spacing: .08em; } .s-wait p { font-size: 26px; color: var(--text-2); }
+/* Samsung au repos */
+.s-home { display: none; position: absolute; inset: 0; }
+.scene-repos .s-race, .scene-wait .s-race { display: none; } .scene-repos .s-home, .scene-wait .s-home { display: block; }
+.s-rail { position: absolute; left: 18px; top: 316px; width: 120px; height: 700px; background: #000; border-radius: 60px; display: flex; flex-direction: column; align-items: center; justify-content: space-around; padding: 20px 0; }
+.s-rail i { width: 40px; height: 40px; border-radius: 12px; border: 2px solid var(--text-2); display: block; opacity: .8; }
+.s-rail i.on { background: var(--red); border-color: var(--red); width: 100px; height: 96px; border-radius: 48px; opacity: 1; }
+.s-hd { position: absolute; left: 200px; right: 44px; top: 40px; height: 80px; display: flex; align-items: center; }
+.s-hd .t { font: 700 56px var(--dot); } .s-hd .ck { margin-left: auto; font: 700 48px var(--dot); }
+.s-games { position: absolute; left: 200px; right: 44px; top: 150px; height: 590px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.s-games div { border-radius: var(--r-xl); background: linear-gradient(160deg, #2b2b2b, #121212); border: 1px solid var(--line); position: relative; }
+.s-games div span { position: absolute; left: 28px; bottom: 26px; font: 700 48px var(--dot); }
+.s-apps { position: absolute; left: 200px; right: 44px; top: 1000px; display: flex; justify-content: space-around; }
+.s-apps i { width: 100px; height: 100px; border-radius: 28px; background: var(--card2); border: 1px solid var(--line); display: block; }
+
+/* ═══════════ iPAD 768×1024 ═══════════ */
+.ip { position: absolute; inset: 0; padding: 18px; display: none; flex-direction: column; gap: 10px; }
+.scene-course .ip-course, .scene-nodata .ip-course, .scene-repos .ip-repos, .scene-wait .ip-wait { display: flex; }
+.btn { position: relative; border-radius: var(--r-l); border: 1.5px solid var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 21px; font-weight: 500; }
+.btn small { font: 400 15px var(--mono); color: var(--text-3); text-transform: uppercase; }
+.btn.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); } .btn.on small { color: #555; }
+.btn.amber { background: var(--amber); color: var(--on-sig); border-color: var(--amber); } .btn.amber small { color: rgba(0,0,0,.6); }
+.btn.blue { background: var(--blue); color: #fff; border-color: var(--blue); } .btn.blue small { color: rgba(255,255,255,.8); }
+.btn:active, .rb:active, .lbl:active { background: var(--ink); color: var(--on-ink); }
+.btn .key { display: none; position: absolute; top: 8px; right: 8px; min-width: 34px; height: 30px; padding: 0 8px; border-radius: 8px; background: var(--blue); color: #fff; font: 400 16px/30px var(--mono); }
+.keys-on .btn .key { display: block; }
+.ip-race { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+/* Zone pneus / cadran (même place) */
+.zone { position: relative; height: 300px; flex: none; }
+/* Pneus : 4 tuiles aux coins, carcasse en grand, usure en jauge verticale côté extérieur (style dash) */
+.tyres { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; }
+.ty { position: relative; border-radius: var(--r-l); background: var(--card); border: 1px solid var(--line); overflow: hidden;
+  padding: 16px 20px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; gap: 0 12px; }
+.ty.cold { --st: var(--blue); } .ty.hot { --st: var(--red); } .ty.ok { --st: var(--green); }
+.ty .lb { grid-column: 1 / -1; display: flex; justify-content: space-between; }
+.ty .t { align-self: center; display: flex; align-items: baseline; gap: 8px; }
+.ty .t .num { font-size: 104px; } .ty .t small { font: 400 18px var(--mono); color: var(--text-3); }
+.ty.cold .t .num { color: var(--blue); } .ty.hot .t .num { color: var(--red); }
+.ty .w { align-self: center; text-align: right; } .ty .w .num { font-size: 64px; } .ty .w .num small { font: 400 18px var(--mono); color: var(--text-3); }
+.ty .w.low .num { color: var(--amber); }
+.ty .bars { grid-column: 1 / -1; display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; align-items: center; }
+/* échelle de température : froid | bon | chaud, curseur à la valeur */
+.scale { position: relative; height: 14px; display: grid; grid-template-columns: 30fr 40fr 30fr; gap: 3px; }
+.scale i { border-radius: 4px; opacity: .55; } .scale i:nth-child(1) { background: var(--blue); } .scale i:nth-child(2) { background: var(--green); } .scale i:nth-child(3) { background: var(--red); }
+.scale u { position: absolute; top: -6px; width: 6px; height: 26px; margin-left: -3px; border-radius: 3px; background: var(--ink); box-shadow: 0 0 0 2px var(--card); }
+/* usure : 10 segments horizontaux */
+.wbar { height: 14px; display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.wbar i { border-radius: 3px; background: var(--card2); } .wbar i.on { background: var(--ink); } .wbar.low i.on { background: var(--amber); }
+/* Cadran de réglage (2 s) */
+.dial { position: absolute; inset: 0; border-radius: var(--r-xl); background: var(--card); border: 3px solid var(--dc); display: none; align-items: center; justify-content: center; gap: 30px; }
+.zone.show-dial .dial { display: flex; } .zone.show-dial .tyres { visibility: hidden; }
+.dial svg { width: 250px; height: 250px; }
+.dial .lab { display: flex; flex-direction: column; gap: 10px; }
+.dial .lab .cap { font-size: 26px; color: var(--dc); } .dial .lab .num { font-size: 120px; color: var(--text); }
+.dial .lab small { font: 400 18px var(--mono); color: var(--text-3); text-transform: uppercase; }
+/* Électronique (lecture seule) avec repère de couleur de groupe */
+.elec { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 80px 80px; gap: 10px; }
+.elec div { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); padding: 8px 14px 8px 20px; display: flex; flex-direction: column; justify-content: center; gap: 6px; cursor: pointer; overflow: hidden; }
+.elec div::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--gc); }
+.elec .num { font-size: 42px; } .elec .cap { font-size: 15px; }
+.elec .flash { background: var(--ink); } .elec .flash .num, .elec .flash .cap { color: var(--on-ink); }
+.bbx { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr 1fr 92px; gap: 10px; }
+.tab { font-size: 22px; } .tab.on { background: var(--ink); color: var(--on-ink); }
+/* iPad onglet Média */
+.ip-media { flex: 1; min-height: 0; display: none; flex-direction: column; gap: 12px; }
+.tab-media .ip-race { display: none !important; } .tab-media .ip-media { display: flex; }
+.ctl { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 6px 4px; }
+.rb { width: 104px; height: 104px; border-radius: 50%; border: 1.5px solid var(--text); display: grid; place-items: center; flex: none; }
+.rb.big { width: 140px; height: 140px; background: var(--ink); color: var(--on-ink); border-color: var(--ink); } .rb.big svg { width: 54px; height: 54px; }
+.rb.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+.scrub { flex: none; display: grid; grid-template-columns: 58px 1fr 58px; align-items: center; gap: 14px; font: 400 18px var(--mono); color: var(--text-3); }
+.scrub .tr { height: 76px; position: relative; } .scrub .tr::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--tick); }
+.scrub .tr i { position: absolute; left: 0; top: 50%; height: 6px; margin-top: -3px; width: 32%; border-radius: 3px; background: var(--ink); }
+.scrub .tr u { position: absolute; left: 32%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--ink); }
+.vols { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.vol { background: var(--card2); border-radius: var(--r-xl); display: flex; flex-direction: column; align-items: center; padding: 14px 10px; gap: 10px; min-height: 0; }
+.vol .num { font-size: 48px; } .vol .cap { font-size: 15px; }
+.vol .col { flex: 1; min-height: 0; width: 120px; border-radius: var(--r-l); background-color: var(--card); position: relative; overflow: hidden;
+  background-image: radial-gradient(circle, var(--tick) 5px, transparent 5.6px); background-size: 24px 22px; background-position: 50% 100%; }
+.vol .col::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--v); background-image: radial-gradient(circle, var(--ink) 5px, transparent 5.6px); background-size: 24px 22px; background-position: 50% 100%; }
+.vol .rb { width: 76px; height: 76px; }
+/* iPad en attente du jeu */
+.i-wait { display: none; flex: 1; align-items: center; justify-content: center; flex-direction: column; gap: 20px; text-align: center; }
+.scene-nodata .ip-race, .scene-nodata .ip-media { display: none !important; } .scene-nodata .i-wait { display: flex; }
+.i-wait b { font: 400 26px var(--mono); text-transform: uppercase; letter-spacing: .08em; } .i-wait p { font-size: 20px; color: var(--text-2); max-width: 520px; line-height: 1.4; }
+/* Repos */
+.r-top { height: 76px; flex: none; display: flex; align-items: center; gap: 16px; }
+.r-top .num { font-size: 64px; }
+.r-top .link { margin-left: auto; display: flex; align-items: center; gap: 10px; font: 400 17px var(--mono); color: var(--text-3); text-transform: uppercase; }
+.player { position: relative; flex: none; padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+.p-row { display: flex; gap: 26px; align-items: flex-end; }
+.player .cover { width: 290px; height: 290px; border-radius: var(--r-l); flex: none; background: linear-gradient(135deg, #6a3df0 0%, #2a1a6e 55%, #0d0a1f 100%); }
+.p-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.p-txt b { font: 600 40px/1.1 var(--ui); } .p-txt em { font-style: normal; font-size: 26px; color: var(--text-2); }
+.lbl { position: absolute; top: 24px; right: 24px; height: 76px; padding: 0 28px; border-radius: 99px; border: 1.5px solid var(--text); font-size: 22px; font-weight: 500; }
+.player .rb { width: 92px; height: 92px; } .player .rb.big { width: 120px; height: 120px; }
+.prog { display: grid; grid-template-columns: 58px 1fr 58px; align-items: center; gap: 14px; font: 400 18px var(--mono); color: var(--text-3); }
+.prog .tr { height: 60px; position: relative; } .prog .tr::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--tick); }
+.prog .tr i { position: absolute; left: 0; top: 50%; height: 6px; margin-top: -3px; width: 32%; border-radius: 3px; background: var(--ink); }
+.prog .tr u { position: absolute; left: 32%; top: 50%; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: var(--ink); }
+.pctl { display: flex; justify-content: space-between; align-items: center; }
+.pls { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.pls-h { height: 76px; flex: none; display: flex; align-items: center; gap: 14px; }
+.pls-h .cap { margin-right: auto; }
+.allbtn { height: 76px; padding: 0 24px; border-radius: 99px; border: 1.5px solid var(--text); font-size: 20px; font-weight: 500; }
+.pls-vp { flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; cursor: grab; }
+.pls-track { height: 100%; display: flex; transition: transform 240ms cubic-bezier(.2,0,0,1); }
+.pls-page { flex: none; width: 100%; height: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding-right: 12px; }
+.pl { border-radius: var(--r-l); position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 14px; font-size: 21px; font-weight: 500; text-align: left; }
+.pl::before { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgba(0,0,0,.7)); } .pl span { position: relative; }
+.dots { display: flex; gap: 10px; } .dots i { width: 12px; height: 12px; border-radius: 50%; background: var(--tick); } .dots i.on { background: var(--ink); }
+.swipe-hint { font: 400 15px var(--mono); color: var(--text-3); text-transform: uppercase; }
+.over { position: absolute; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: flex-end; }
+.over.open { display: flex; }
+.sheet { width: 100%; background: var(--card); border-top: 1px solid var(--line); border-radius: var(--r-xl) var(--r-xl) 0 0; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+.sheet-h { display: flex; justify-content: space-between; align-items: center; } .sheet-h b { font: 500 32px var(--ui); }
+.sheet .vols { flex: none; height: 520px; }
+.allgrid { height: 780px; overflow: hidden; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 200px; gap: 12px; }
+.ip-wait { align-items: center; justify-content: center; text-align: center; gap: 26px; }
+.ip-wait .ring, .i-wait .ring { width: 120px; height: 120px; border-radius: 50%; border: 3px dotted var(--text-3); display: grid; place-items: center; }
+.ip-wait b { font: 400 30px var(--mono); text-transform: uppercase; letter-spacing: .08em; }
+.ip-wait p { font-size: 22px; color: var(--text-2); max-width: 520px; line-height: 1.4; }
+</style>
+</head>
+<body class="scene-course">
+<div class="tools">
+  <b>Scène</b>
+  <button data-scene="course" class="on">Course</button><button data-scene="nodata">Attente du jeu</button><button data-scene="repos">Repos</button><button data-scene="wait">Sans maître</button>
+  <b>Onglet</b>
+  <button data-tabtool="course" class="on">Course</button><button data-tabtool="media">Média</button><button data-tabtool="fanatec">Fanatec</button>
+  <b>Session</b>
+  <button data-stype="race" class="on">Course</button><button data-stype="quali">Qualif</button>
+  <b>Simuler</b>
+  <button id="t-flag">Drapeau jaune</button><button id="t-set">Réglage TC</button><button id="t-night">Mode nuit</button>
+  <b>Vue</b>
+  <button data-view="t" class="on">T</button><button data-view="ipad">iPad</button><button data-view="samsung">Samsung</button>
+</div>
+
+<div class="viewport" id="vp"><div class="stage" id="stage">
+
+  <!-- ═════════════ SAMSUNG ═════════════ -->
+  <div class="device samsung" id="dev-s"><div class="screen" id="s-screen">
+    <div class="flagband"></div>
+    <div class="s-race">
+      <div class="s-top">
+        <div class="tabs" id="s-tabs"><span class="on" data-tab="course">Course</span><span data-tab="media">Média</span><span data-tab="fanatec">Fanatec</span></div>
+        <span class="chip stype" id="stype" style="color:var(--text-2)">Course · 6 h</span>
+        <button class="keysbtn" id="keys">Touches</button>
+        <button class="quit">Quitter</button>
+      </div>
+      <div class="card sess">
+        <div><span class="cap">Position</span><span class="num big" id="s-pos">P9 <small>/18</small></span></div>
+        <div><span class="cap" id="s-tl-cap">Temps restant</span><span class="num big" id="s-tl">3:41:12</span></div>
+        <div><span class="cap">Tour</span><span class="num sm">12</span></div>
+        <div><span class="cap">Heure</span><span class="num sm" id="s-clock">14:32</span></div>
+        <div class="flagcell"><span class="cap">Piste · air</span><span class="num sm">31° <small>24°</small></span><span class="chip fg t-green" style="height:26px;font-size:13px;align-self:flex-start">Vert</span><span class="chip fl" style="height:26px;font-size:13px;align-self:flex-start">Jaune S2</span></div>
+        <div><span class="cap">Batterie</span><span class="batt" id="batt"><span class="num sm" id="batt-v">58</span><span class="cells" id="batt-c"></span></span></div>
+      </div>
+
+      <div class="s-body">
+        <div class="card std">
+          <div class="std-h"><h3 class="h">Classement</h3>
+            <button class="filt on" data-f="all">Tous</button><button class="filt" data-f="hy">HY</button><button class="filt" data-f="p2">P2</button><button class="filt" data-f="gt3">GT3</button></div>
+          <div id="std" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:6px"></div>
+        </div>
+        <div class="s-right">
+          <div class="card map">
+            <h3 class="h">Circuit de la Sarthe</h3>
+            <svg viewBox="0 0 760 360" id="track">
+              <g transform="translate(772 -50) scale(1.05) rotate(90)">
+                <path id="trackpath" d="M 360 120 L 378 52 L 342 34 L 300 78 L 252 108 L 128 462 L 146 492 L 116 524 L 64 676 L 92 722 L 162 704 L 204 692 L 232 642 L 296 566 L 322 524 L 342 474 L 330 432 L 360 382 L 372 300 L 366 200 Z"
+                  fill="none" stroke="#2a2a2a" stroke-width="30" stroke-linejoin="round"/>
+                <use href="#trackpath" stroke="#5a5a58" stroke-width="4" fill="none"/>
+                <line x1="350" y1="150" x2="382" y2="157" stroke="#f2f2f0" stroke-width="6"/>
+                <g id="cars"></g>
+              </g>
+            </svg>
+            <div class="legend"><span><i style="background:var(--c-hy)"></i>HY</span><span><i style="background:var(--c-p2)"></i>P2</span><span><i style="background:var(--c-gt3)"></i>GT3</span><span><i style="background:#fff;box-shadow:0 0 0 3px #0f0f0f,0 0 0 5px #fff"></i>Vous</span></div>
+          </div>
+          <div class="card laps">
+            <h3 class="h">Chronos</h3>
+            <div class="lt">
+              <div class="row"><span class="cap">Dernier</span><span class="num t-yellow">3:28.412</span></div>
+              <div class="row"><span class="cap">Meilleur</span><span class="num t-purple">3:27.950</span></div>
+              <div class="sect"><span style="background:var(--purple)">S1</span><span style="background:var(--yellow)">S2</span><span style="background:var(--green)">S3</span></div>
+            </div>
+            <div class="spark">
+              <svg viewBox="0 0 330 100" id="spark"></svg>
+              <div class="legend2"><span><i style="background:var(--purple)"></i>Session</span><span><i style="background:var(--green)"></i>Perso</span><span><i style="background:var(--yellow)"></i>Plus lent</span></div>
+            </div>
+          </div>
+          <!-- Relais : frise ; toucher = détail -->
+          <div class="card stint" id="stint">
+            <h3 class="h">Relais <span class="chip fill-amber">Limitant : VE</span></h3>
+            <span class="more">Détail</span>
+            <div class="stint-ans"><span class="num" id="s-laps">11.4</span><span class="cap">tours d'énergie</span><span class="verdict" id="verdict">Tient jusqu'à l'arrêt</span></div>
+            <div class="frise">
+              <span class="rail"></span><span class="fill" id="f-fill" style="width:48%"></span>
+              <span class="mk" style="left:0"></span><span class="lb l" style="left:0">Tour 12</span>
+              <span class="mk" style="left:46%;background:var(--blue)"></span><span class="lb" style="left:46%;color:var(--blue)">Arrêt T23</span>
+              <span class="mk" style="left:100%;margin-left:-4px"></span><span class="lb r" style="left:100%">Fin · T51</span>
+            </div>
+            <div class="stint-sm"><span>VE<b id="s-ve">63 %</b></span><span>Fuel<b>42.1 L</b></span><span>À ajouter<b>38 L</b></span></div>
+            <div class="stint-det">
+              <h3 class="h">Détail du relais (toucher pour revenir)</h3>
+              <div><span class="cap">Tenable</span><span class="num">39:42</span></div>
+              <div><span class="cap">Ratio VE/fuel</span><span class="num">1.12</span></div>
+              <div><span class="cap">Arrêt prévu</span><span class="num">T23</span></div>
+              <div><span class="cap">Dernier tour</span><span class="num">5.6 %</span></div>
+              <div><span class="cap">Moy. 5 tours</span><span class="num">5.5 %</span></div>
+              <div><span class="cap">À ajouter</span><span class="num">38 L</span></div>
+            </div>
+          </div>
+          <div class="card qcard">
+            <h3 class="h">Tentative</h3>
+            <div class="kv" style="display:flex;flex-direction:column;gap:8px"><span class="cap">Écart pole</span><span class="num t-yellow">+0.412</span></div>
+            <div class="kv" style="display:flex;flex-direction:column;gap:8px"><span class="cap">Tours restants</span><span class="num">2</span></div>
+            <div class="kv" style="display:flex;flex-direction:column;gap:8px"><span class="cap">Pneus</span><span class="num">Neufs</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="s-media">
+        <div class="card now">
+          <div class="cover"></div>
+          <div class="tx">
+            <span class="cap">En cours · Deezer</span>
+            <b>Route de nuit</b><em>Les Nocturnes</em><i>Album « Halo » · playlist Nocturnes</i>
+            <div class="pg"><span>1:04</span><span class="tr"><i></i></span><span>3:20</span></div>
+          </div>
+        </div>
+        <div class="mside">
+          <div class="card queue">
+            <h3 class="h">À suivre</h3>
+            <div class="qi"><i style="background:linear-gradient(135deg,#e0577a,#3a1226)"></i><span><b>Halo</b><em>Les Nocturnes</em></span><span class="d">4:02</span></div>
+            <div class="qi"><i style="background:linear-gradient(135deg,#2fa8a0,#0f2f35)"></i><span><b>Néons</b><em>Mara Voss</em></span><span class="d">2:58</span></div>
+            <div class="qi"><i style="background:linear-gradient(135deg,#e0a13a,#3a2410)"></i><span><b>Dernier virage</b><em>Les Nocturnes</em></span><span class="d">3:45</span></div>
+            <div class="qi"><i style="background:linear-gradient(135deg,#4a7be0,#14223f)"></i><span><b>Tunnel</b><em>Kito &amp; Sade</em></span><span class="d">5:11</span></div>
+          </div>
+          <div class="card mvol">
+            <div><span class="cap">Général</span><span class="num">70</span><span class="bar"><i style="width:70%"></i></span></div>
+            <div><span class="cap">Jeu</span><span class="num">85</span><span class="bar"><i style="width:85%"></i></span></div>
+            <div><span class="cap">Musique</span><span class="num">40</span><span class="bar"><i style="width:40%"></i></span></div>
+            <div><span class="cap">Discord</span><span class="num" style="color:var(--text-3)">muet</span><span class="bar"><i style="width:0"></i></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="s-fan">Onglet Fanatec<br>(réglages de la base, existant)</div>
+    </div>
+    <div class="s-wait"><div class="ring"></div><b>En attente du jeu</b><p>Le Mans Ultimate est lancé, la télémétrie n'arrive pas encore (SimHub ouvert ?).</p></div>
+    <div class="s-home">
+      <div class="s-rail"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="s-hd"><span class="t">RACCOURCIS</span><span class="ck">14:32</span></div>
+      <div class="s-games"><div><span>LE MANS ULTIMATE</span></div><div><span>EA SPORTS WRC</span></div><div><span>FORZA HORIZON 5</span></div></div>
+      <div class="s-apps"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div><span class="label-dev">Samsung Tab A8 · maître · 1920×1200</span></div>
+
+  <!-- ═════════════ iPAD ═════════════ -->
+  <div class="device ipad" id="dev-i"><div class="scaler"><div class="screen" id="i-screen">
+
+    <div class="ip ip-course">
+      <div class="ip-race">
+        <div class="zone" id="zone">
+          <div class="tyres" id="tyres">
+            <div class="ty" data-k="fl"><div class="lb"><span class="cap">AVG · carcasse</span><span class="cap">Usure</span></div><div class="t"><span class="num">86</span><small>°C</small></div><div class="w"><span class="num">94<small>%</small></span></div></div>
+            <div class="ty" data-k="fr"><div class="lb"><span class="cap">AVD · carcasse</span><span class="cap">Usure</span></div><div class="t"><span class="num">91</span><small>°C</small></div><div class="w"><span class="num">93<small>%</small></span></div></div>
+            <div class="ty" data-k="rl"><div class="lb"><span class="cap">ARG · carcasse</span><span class="cap">Usure</span></div><div class="t"><span class="num">81</span><small>°C</small></div><div class="w"><span class="num">96<small>%</small></span></div></div>
+            <div class="ty" data-k="rr"><div class="lb"><span class="cap">ARD · carcasse</span><span class="cap">Usure</span></div><div class="t"><span class="num">84</span><small>°C</small></div><div class="w low"><span class="num">71<small>%</small></span></div></div>
+          </div>
+          <div class="dial" id="dial">
+            <svg viewBox="0 0 250 250"><circle cx="125" cy="125" r="100" fill="none" stroke="var(--card2)" stroke-width="22" stroke-dasharray="471 628" transform="rotate(135 125 125)" stroke-linecap="round"/>
+              <circle id="dial-arc" cx="125" cy="125" r="100" fill="none" stroke="var(--dc)" stroke-width="22" stroke-dasharray="200 628" transform="rotate(135 125 125)" stroke-linecap="round"/></svg>
+            <div class="lab"><span class="cap" id="dial-l">TC</span><span class="num" id="dial-v">5</span><small id="dial-r">sur 11 · réglé au volant</small></div>
+          </div>
+        </div>
+        <div class="elec" id="elec">
+          <div data-e="abs" style="--gc:var(--green)"><span class="cap">ABS</span><span class="num">3</span></div>
+          <div data-e="bb" style="--gc:var(--red)"><span class="cap">BB</span><span class="num">54.2</span></div>
+          <div data-e="bbm" style="--gc:var(--red)"><span class="cap">BB-MIG</span><span class="num">2</span></div>
+          <div data-e="tc" style="--gc:var(--blue)"><span class="cap">TC</span><span class="num">4</span></div>
+          <div data-e="tcs" style="--gc:var(--blue)"><span class="cap">TC-SLIP</span><span class="num">5</span></div>
+          <div data-e="tcc" style="--gc:var(--blue)"><span class="cap">TC-CUT</span><span class="num">3</span></div>
+          <div data-e="arbf" style="--gc:var(--orange)"><span class="cap">ARB AV</span><span class="num">4</span></div>
+          <div data-e="arbr" style="--gc:var(--orange)"><span class="cap">ARB AR</span><span class="num">6</span></div>
+        </div>
+        <div class="bbx">
+          <button class="btn" data-t="amber"><span class="key">L</span><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Limiteur stand<small>pit limit</small></button>
+          <button class="btn on" data-t="on"><span class="key">H</span><svg class="ic" viewBox="0 0 24 24"><path d="M14 6a6 6 0 0 1 0 12H11V6z"/><path d="M3 9h5M3 12h5M3 15h5"/></svg>Phares</button>
+          <button class="btn" data-cyc="1"><span class="key">W</span><svg class="ic" viewBox="0 0 24 24"><path d="M4 18a12 12 0 0 1 16 0"/><path d="M12 18 7 9"/></svg>Essuie-glace<small>mode 0</small></button>
+          <button class="btn" data-t="blue"><span class="key">P</span><svg class="ic" viewBox="0 0 24 24"><path d="M5 20V4h10l-2 4 2 4H5"/></svg>Demande d'arrêt<small>ce tour</small></button>
+          <button class="btn"><span class="key">R</span><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/></svg>Reset FFB<small>volant</small></button>
+          <button class="btn" id="b-night"><svg class="ic" viewBox="0 0 24 24"><path d="M20 15A8 8 0 0 1 9 4a8 8 0 1 0 11 11z"/></svg>Mode nuit<small>auto à la nuit</small></button>
+          <button class="btn"><span class="key">I</span><svg class="ic" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M12 7v4"/></svg>Contact<small>ignition</small></button>
+          <button class="btn"><span class="key">S</span><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>Démarreur<small>starter</small></button>
+          <button class="btn"><span class="key">Échap</span><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>Échap<small>menu du jeu</small></button>
+          <button class="btn tab on" data-go="course">Course</button>
+          <button class="btn tab" data-go="media">Média</button>
+          <button class="btn tab" data-go="fanatec">Fanatec</button>
+        </div>
+      </div>
+      <div class="ip-media">
+        <div class="scrub"><span>1:04</span><span class="tr"><i></i><u></u></span><span>3:20</span></div>
+        <div class="ctl">
+          <button class="rb on" data-tog aria-label="Aléatoire"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7h3c5 0 6 10 11 10h4M3 17h3c1.7 0 3-1 4-2.3M14 9.3C15 8 16.3 7 18 7h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+          <button class="rb" aria-label="Précédent"><svg class="ic" viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg></button>
+          <button class="rb big" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+          <button class="rb" aria-label="Suivant"><svg class="ic" viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+          <button class="rb" data-tog aria-label="Répéter"><svg class="ic" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/></svg></button>
+        </div>
+        <div class="vols">
+          <div class="vol" style="--v:70%"><span class="num">70</span><span class="col"></span><button class="rb"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/></svg></button><span class="cap">Général</span></div>
+          <div class="vol" style="--v:85%"><span class="num">85</span><span class="col"></span><button class="rb"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/></svg></button><span class="cap">Jeu</span></div>
+          <div class="vol" style="--v:40%"><span class="num">40</span><span class="col"></span><button class="rb"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/></svg></button><span class="cap">Musique</span></div>
+          <div class="vol" style="--v:0%"><span class="num" style="color:var(--text-3)">0</span><span class="col"></span><button class="rb on"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path d="M16 9l5 5M21 9l-5 5"/></svg></button><span class="cap">Discord</span></div>
+        </div>
+        <div class="bbx" style="flex:none;grid-template-rows:92px">
+          <button class="btn tab" data-go="course">Course</button>
+          <button class="btn tab on" data-go="media">Média</button>
+          <button class="btn tab" data-go="fanatec">Fanatec</button>
+        </div>
+      </div>
+      <div class="i-wait"><div class="ring"></div><b>En attente du jeu</b><p>La button box s'active dès que la télémétrie de Le Mans Ultimate arrive.</p></div>
+    </div>
+
+    <div class="ip ip-repos">
+      <div class="r-top"><span class="num" id="i-clock">14:32</span><span class="cap">Vendredi 20 nov.</span><span class="link"><span class="dotlive"></span>Maître</span></div>
+      <div class="card player">
+        <button class="lbl" id="open-vol">Volume</button>
+        <div class="p-row"><div class="cover"></div><div class="p-txt"><b>Route de nuit</b><em>Les Nocturnes</em></div></div>
+        <div class="prog"><span>1:04</span><span class="tr"><i></i><u></u></span><span>3:20</span></div>
+        <div class="pctl">
+          <button class="rb on" data-tog aria-label="Aléatoire"><svg class="ic" viewBox="0 0 24 24"><path d="M3 7h3c5 0 6 10 11 10h4M3 17h3c1.7 0 3-1 4-2.3M14 9.3C15 8 16.3 7 18 7h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+          <button class="rb" aria-label="Précédent"><svg class="ic" viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></svg></button>
+          <button class="rb big" aria-label="Pause"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+          <button class="rb" aria-label="Suivant"><svg class="ic" viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg></button>
+          <button class="rb" data-tog aria-label="Répéter"><svg class="ic" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/></svg></button>
+        </div>
+      </div>
+      <div class="pls">
+        <div class="pls-h"><span class="cap">Playlists</span><span class="swipe-hint">glisser ↔</span><span class="dots" id="pdots"><i class="on"></i><i></i><i></i></span><button class="allbtn" id="open-all">Toutes</button></div>
+        <div class="pls-vp" id="pvp"><div class="pls-track" id="ptrack"></div></div>
+      </div>
+    </div>
+
+    <div class="ip ip-wait">
+      <div class="ring"><span class="dotlive" style="width:22px;height:22px;background:var(--text-3)"></span></div>
+      <b>En attente du maître</b>
+      <p>Ouvrez Cockpit OS sur la tablette principale. Ce combiné se réveille tout seul dès qu'elle est connectée.</p>
+    </div>
+
+    <div class="over" id="o-vol"><div class="sheet">
+      <div class="sheet-h"><b>Volume</b><button class="rb" data-close aria-label="Fermer" style="width:76px;height:76px"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="vols">
+        <div class="vol" style="--v:70%"><span class="num">70</span><span class="col"></span><button class="rb"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/></svg></button><span class="cap">Général</span></div>
+        <div class="vol" style="--v:85%"><span class="num">85</span><span class="col"></span><button class="rb"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/></svg></button><span class="cap">Jeu</span></div>
+        <div class="vol" style="--v:40%"><span class="num">40</span><span class="col"></span><button class="rb"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/></svg></button><span class="cap">Musique</span></div>
+        <div class="vol" style="--v:0%"><span class="num" style="color:var(--text-3)">0</span><span class="col"></span><button class="rb on"><svg class="ic" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9z"/><path d="M16 9l5 5M21 9l-5 5"/></svg></button><span class="cap">Discord</span></div>
+      </div>
+    </div></div>
+    <div class="over" id="o-all"><div class="sheet">
+      <div class="sheet-h"><b>Toutes les playlists</b><button class="rb" data-close aria-label="Fermer" style="width:76px;height:76px"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="allgrid" id="allgrid"></div>
+    </div></div>
+
+  </div></div><span class="label-dev">iPad Air 2 · esclave · 768×1024 (échelle physique)</span></div>
+</div></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); }, $$ = function (s) { return [].slice.call(document.querySelectorAll(s)); };
+  var S_W = 2016, S_H = 1296, I_W = 1355.5, I_H = 1775.4, GAP = 60, view = 't';
+  var devS = $('#dev-s'), devI = $('#dev-i'), stage = $('#stage'), vp = $('#vp');
+  devI.style.left = ((S_W - I_W) / 2) + 'px';
+  function fit() {
+    var w = vp.clientWidth - 40, h = vp.clientHeight - 30, W = S_W, H;
+    devS.style.display = devI.style.display = '';
+    if (view === 't') { H = S_H + GAP + I_H; devI.style.top = (S_H + GAP) + 'px'; }
+    else if (view === 'ipad') { H = I_H; W = I_W; devS.style.display = 'none'; devI.style.top = '0px'; }
+    else { H = S_H; devI.style.display = 'none'; }
+    stage.style.width = S_W + 'px';
+    stage.style.transform = 'translateX(-50%) scale(' + Math.min(w / W, h / H) + ')';
+  }
+  addEventListener('resize', fit);
+  var body = document.body;
+  function setScene(sc) { ['course', 'nodata', 'repos', 'wait'].forEach(function (x) { body.classList.remove('scene-' + x); }); body.classList.add('scene-' + sc); }
+  $$('[data-scene]').forEach(function (b) { b.addEventListener('click', function () {
+    $$('[data-scene]').forEach(function (x) { x.classList.toggle('on', x === b); }); setScene(b.dataset.scene); $$('.over').forEach(function (o) { o.classList.remove('open'); });
+  }); });
+  $$('[data-view]').forEach(function (b) { b.addEventListener('click', function () {
+    $$('[data-view]').forEach(function (x) { x.classList.toggle('on', x === b); }); view = b.dataset.view; fit();
+  }); });
+  function setTab(t) {
+    ['course', 'media', 'fanatec'].forEach(function (x) { $('#s-screen').classList.remove('tab-' + x); $('#i-screen').classList.remove('tab-' + x); });
+    $('#s-screen').classList.add('tab-' + t); $('#i-screen').classList.add('tab-' + t);
+    $$('#s-tabs span').forEach(function (s) { s.classList.toggle('on', s.dataset.tab === t); });
+    $$('[data-go]').forEach(function (b) { b.classList.toggle('on', b.dataset.go === t); });
+    $$('[data-tabtool]').forEach(function (b) { b.classList.toggle('on', b.dataset.tabtool === t); });
+  }
+  $$('[data-go]').forEach(function (b) { b.addEventListener('click', function () { setTab(b.dataset.go); }); });
+  $$('#s-tabs span').forEach(function (s) { s.addEventListener('click', function () { setTab(s.dataset.tab); }); });
+  $$('[data-tabtool]').forEach(function (b) { b.addEventListener('click', function () { setTab(b.dataset.tabtool); }); });
+  setTab('course');
+
+  // Session : course / qualif (proposition 10)
+  $$('[data-stype]').forEach(function (b) { b.addEventListener('click', function () {
+    $$('[data-stype]').forEach(function (x) { x.classList.toggle('on', x === b); });
+    var q = b.dataset.stype === 'quali'; $('#s-screen').classList.toggle('q-mode', q);
+    $('#stype').textContent = q ? 'Qualification' : 'Course · 6 h'; $('#s-tl-cap').textContent = q ? 'Temps de qualif' : 'Temps restant';
+  }); });
+  // Drapeau (proposition 3), mode nuit (9)
+  $('#t-flag').addEventListener('click', function () { this.classList.toggle('on'); $('#s-screen').classList.toggle('flag-yellow'); });
+  function night() { var on = !body.classList.contains('night'); body.classList.toggle('night', on); $('#t-night').classList.toggle('on', on); $('#b-night').classList.toggle('on', on); }
+  $('#t-night').addEventListener('click', night); $('#b-night').addEventListener('click', night);
+  // Touches
+  $('#keys').addEventListener('click', function () { this.classList.toggle('on'); body.classList.toggle('keys-on'); });
+  $$('.btn[data-t]').forEach(function (b) { b.addEventListener('click', function () { b.classList.toggle(b.dataset.t); }); });
+  var WIP = ['mode 0', 'mode 1', 'mode 2', 'auto'], w = 0;
+  $$('.btn[data-cyc]').forEach(function (b) { b.addEventListener('click', function () { w = (w + 1) % 4; b.querySelector('small').textContent = WIP[w]; b.classList.toggle('on', w > 0); }); });
+  $$('[data-tog]').forEach(function (b) { b.addEventListener('click', function () { b.classList.toggle('on'); }); });
+
+  // Classement : 1er + vous ±5 (12 lignes), filtre par catégorie (proposition 1)
+  var TEAMS = ['Toyota Gazoo Racing', 'Ferrari AF Corse', 'Porsche Penske', 'Ferrari AF Corse', 'Cadillac Racing', 'Toyota Gazoo Racing', 'Alpine Endurance', 'BMW M Team WRT',
+    'Vous · Porsche Penske', 'Peugeot TotalEnergies', 'Lamborghini Iron Lynx', 'Aston Martin THOR', 'United Autosports', 'IDEC Sport', 'Inter Europol', 'Manthey Pure Rxcing', 'Heart of Racing', 'Iron Dames'];
+  var CLS = ['hy', 'hy', 'hy', 'hy', 'hy', 'hy', 'hy', 'hy', 'hy', 'hy', 'hy', 'hy', 'p2', 'p2', 'p2', 'gt3', 'gt3', 'gt3'];
+  var NUM = [8, 50, 5, 51, 2, 7, 36, 15, 6, 93, 63, 7, 22, 28, 34, 92, 27, 85];
+  var ALL = TEAMS.map(function (t, i) { return { p: i + 1, team: t, cls: CLS[i], n: NUM[i], gap: i === 0 ? 'Tête' : (i < 12 ? '+' + (i * 4.7).toFixed(1) : '+' + (i - 10) + ' T'), int: i === 0 ? '—' : '+' + (1 + (i * 7 % 5) * 0.8).toFixed(1), me: i === 8, pit: i === 5 }; });
+  var COL = { hy: 'var(--c-hy)', p2: 'var(--c-p2)', gt3: 'var(--c-gt3)' };
+  function row(r) { return '<div class="sr' + (r.me ? ' me' : '') + '"><span class="bar" style="background:' + COL[r.cls] + '"></span><span class="p">' + r.p + '</span><span class="n">#' + r.n + '</span><span class="nm">' + r.team + '</span><span class="g">' + r.gap + '</span><span class="i">' + r.int + '</span><span class="pit">' + (r.pit ? 'STAND' : '') + '</span></div>'; }
+  function renderStd(f) {
+    var list = ALL.filter(function (r) { return f === 'all' || r.cls === f || r.me; });
+    var mi = list.findIndex(function (r) { return r.me; }), out = [];
+    var a = Math.max(1, mi - 4), b = Math.min(list.length, a + 9); a = Math.max(1, b - 9);
+    out.push(list[0]); if (a > 1) out.push('sep'); out = out.concat(list.slice(a, b));
+    $('#std').innerHTML = '<div class="sr hd"><span></span><span>P</span><span>N°</span><span>Équipe</span><span style="text-align:right">Écart</span><span style="text-align:right">Int.</span><span></span></div>' +
+      out.map(function (r) { return r === 'sep' ? '<div class="sr sep">···</div>' : row(r); }).join('');
+  }
+  $$('.filt').forEach(function (b) { b.addEventListener('click', function () { $$('.filt').forEach(function (x) { x.classList.toggle('on', x === b); }); renderStd(b.dataset.f); }); });
+  renderStd('all');
+
+  // Mini-courbe des 10 derniers tours (proposition 5)
+  var LT = [209.2, 208.4, 208.1, 207.95, 208.6, 208.3, 209.0, 208.2, 208.05, 208.41], best = 207.95, pb = 207.95, ses = 207.95;
+  var pts = LT.map(function (v, i) { return [15 + i * 33, 90 - (209.4 - v) / 1.6 * 80]; });
+  $('#spark').innerHTML = '<polyline fill="none" stroke="var(--tick)" stroke-width="3" points="' + pts.map(function (p) { return p.join(','); }).join(' ') + '"/>' +
+    pts.map(function (p, i) { var v = LT[i], c = v === ses ? 'var(--purple)' : (v <= pb + 0.2 ? 'var(--green)' : 'var(--yellow)'); return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="7" fill="' + c + '"/>'; }).join('');
+
+  // Relais : toucher = détail (proposition 4)
+  $('#stint').addEventListener('click', function () { this.classList.toggle('det'); });
+
+  // Carte
+  var path = $('#trackpath'), L = path.getTotalLength(), cars = $('#cars'), css = getComputedStyle(document.documentElement);
+  var CARS = [[0.62, 'hy'], [0.585, 'hy'], [0.57, 'me'], [0.565, 'hy'], [0.45, 'hy'], [0.10, 'hy'], [0.30, 'hy'], [0.33, 'hy'], [0.80, 'p2'], [0.84, 'p2'], [0.70, 'gt3'], [0.93, 'gt3'], [0.2, 'gt3']];
+  CARS.forEach(function (c) {
+    var g = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    g.setAttribute('r', c[1] === 'me' ? 20 : 14);
+    g.setAttribute('fill', c[1] === 'me' ? '#f2f2f0' : 'var(--c-' + c[1] + ')');
+    if (c[1] === 'me') { g.setAttribute('stroke', '#0f0f0f'); g.setAttribute('stroke-width', 6); }
+    if (c[1] === 'gt3') { g.setAttribute('stroke', '#0f0f0f'); g.setAttribute('stroke-width', 4); }
+    c.el = g; cars.appendChild(g);
+  });
+  cars.appendChild(CARS[2].el);
+  function placeCars() { CARS.forEach(function (c, i) { c[0] = (c[0] + 0.0009 + (i % 3) * 0.00005) % 1; var p = path.getPointAtLength(c[0] * L); c.el.setAttribute('cx', p.x); c.el.setAttribute('cy', p.y); }); }
+  placeCars(); setInterval(placeCars, 100);
+
+  // Pneus : usure en 10 segments (proposition 6)
+
+  // Cadran de réglage (proposition 7) : la zone pneus est remplacée 2 s ; couleur par groupe
+  var GROUPS = { tc: ['TC', 'var(--blue)', 11], tcs: ['TC-SLIP', 'var(--blue)', 11], tcc: ['TC-CUT', 'var(--blue)', 11], abs: ['ABS', 'var(--green)', 11],
+    bb: ['BB', 'var(--red)', 70], bbm: ['BB-MIG', 'var(--red)', 6], arbf: ['ARB AV', 'var(--orange)', 10], arbr: ['ARB AR', 'var(--orange)', 10] };
+  var dialT = null;
+  function showDial(key, delta) {
+    var cell = $('[data-e="' + key + '"]'), numEl = cell.querySelector('.num'), g = GROUPS[key];
+    var v = parseFloat(numEl.textContent) + (key === 'bb' ? 0.2 * (delta || 1) : (delta || 1)); v = key === 'bb' ? v.toFixed(1) : String(Math.max(0, Math.round(v)));
+    numEl.textContent = v;   // en vrai : la nouvelle valeur arrive par la télémétrie
+    var zone = $('#zone'); zone.style.setProperty('--dc', g[1]);
+    $('#dial-l').textContent = g[0]; $('#dial-v').textContent = v;
+    var frac = key === 'bb' ? (parseFloat(v) - 40) / 30 : parseFloat(v) / g[2];
+    $('#dial-arc').setAttribute('stroke-dasharray', (471 * Math.max(0.02, Math.min(1, frac))).toFixed(0) + ' 628');
+    $('#dial-r').textContent = key === 'bb' ? '% avant · réglé au volant' : 'sur ' + g[2] + ' · réglé au volant';
+    zone.classList.add('show-dial'); cell.classList.add('flash');
+    clearTimeout(dialT); dialT = setTimeout(function () { zone.classList.remove('show-dial'); cell.classList.remove('flash'); }, 2000);
+  }
+  $$('#elec [data-e]').forEach(function (c) { c.addEventListener('click', function () { showDial(c.dataset.e, 1); }); });
+  $('#t-set').addEventListener('click', function () { showDial('tc', 1); });
+  window.showDial = showDial;
+
+  // Playlists : glissement
+  var PL = [['Coups de cœur', '#5b1fa8', '#2a0d52'], ['house 2026', '#2733e6', '#111a6e'], ['empire of the sun', '#f0a020', '#7a2a05'], ['Sim', '#e06ae0', '#7a2a8a'], ['house 2025', '#34507a', '#141f33'],
+    ['house 90\'s', '#6b4a2a', '#20140a'], ['disco', '#8a6a20', '#2a1e05'], ['phonk', '#2c3346', '#0c0f18'], ['Nocturnes', '#6a3df0', '#1b1340']];
+  var card = function (p) { return '<button class="pl" style="background:linear-gradient(135deg,' + p[1] + ',' + p[2] + ')"><span>' + p[0] + '</span></button>'; };
+  $('#ptrack').innerHTML = [0, 1, 2].map(function (k) { return '<div class="pls-page">' + PL.slice(k * 3, k * 3 + 3).map(card).join('') + '</div>'; }).join('');
+  var page = 0, pvp = $('#pvp'), track = $('#ptrack'), x0 = null;
+  function goPage(n) { page = Math.max(0, Math.min(2, n)); track.style.transform = 'translateX(' + (-100 * page) + '%)'; $$('#pdots i').forEach(function (d, i) { d.classList.toggle('on', i === page); }); }
+  pvp.addEventListener('pointerdown', function (e) { x0 = e.clientX; });
+  pvp.addEventListener('pointerup', function (e) { if (x0 === null) return; var dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 30) goPage(page + (dx < 0 ? 1 : -1)); });
+  window.goPlaylistPage = goPage;
+  $('#allgrid').innerHTML = PL.concat(PL.slice(0, 3)).map(card).join('');
+  $('#open-vol').addEventListener('click', function () { $('#o-vol').classList.add('open'); });
+  $('#open-all').addEventListener('click', function () { $('#o-all').classList.add('open'); });
+  $$('[data-close]').forEach(function (b) { b.addEventListener('click', function () { b.closest('.over').classList.remove('open'); }); });
+
+  // Batterie
+  var batt = 58; $('#batt-c').innerHTML = new Array(11).join('<i></i>');
+  function paintBatt() { var v = Math.round(batt); $('#batt-v').textContent = v; $$('#batt-c i').forEach(function (c, i) { c.className = i < Math.round(v / 10) ? 'on' : ''; }); $('#batt').classList.toggle('low', v < 10); }
+
+  // Données simulées (en vrai : toujours la télémétrie du jeu)
+  var tl = 3 * 3600 + 41 * 60 + 12, laps = 11.4, ve = 63, t = 0;
+  function tyres() {
+    $$('#tyres .ty').forEach(function (e, i) {
+      var v = Math.round(84 + Math.sin(t / 3 + i) * 10 + (i === 1 ? 5 : 0)); e.querySelector('.t .num').textContent = v;
+      e.classList.remove('cold', 'hot', 'ok'); e.classList.add(v > 95 ? 'hot' : v < 76 ? 'cold' : 'ok');
+    });
+  }
+  function tick() {
+    t++; tl--;
+    $('#s-tl').textContent = Math.floor(tl / 3600) + ':' + ('0' + Math.floor(tl % 3600 / 60)).slice(-2) + ':' + ('0' + tl % 60).slice(-2);
+    laps = Math.max(0, laps - 0.01); ve = Math.max(0, ve - 0.05);
+    $('#s-laps').textContent = laps.toFixed(1); $('#s-ve').textContent = Math.round(ve) + ' %';
+    batt = 40 + Math.sin(t / 4) * 30; paintBatt(); tyres();
+    var now = new Date(), c = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
+    $('#i-clock').textContent = $('#s-clock').textContent = c;
+  }
+  tick(); setInterval(tick, 1000);
+  fit();
+})();
+</script>
+</body>
+</html>

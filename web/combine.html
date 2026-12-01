@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Combiné — Cockpit OS</title>
+<!--
+  Combiné iPad (écran esclave vertical sous la Samsung) — chantier docs/ipad/ (JOURNAL-combine-ipad.md, TRANSITIONS.md).
+  Servi par GET /combine?token=<jeton> (core/app.py). Cible : iPad Air 2, iPadOS 15 (WebKit de Safari 15), Kiosk Browser.
+  Toutes les valeurs affichées viennent du jeu (télémétrie), jamais d'un compteur local.
+
+  DEUX MODES (S3, 2026-11-25) :
+    • MAÎTRE ABSENT : écran fixe tant qu'aucune Samsung n'est connectée ;
+    • ACTIF : un panneau par onglet + barre d'onglets EN BAS, toujours visible.
+  AJOUTER UN ONGLET : (1) une <section class="tabpanel" id="tab-XXX"> ci-dessous ; (2) un fichier js/combine-tab-XXX.js qui appelle
+  Combine.registerTab({ id: 'XXX', label: '…', order: n, … }) ; (3) une balise <script> pour ce fichier AVANT Combine.start().
+  La barre du bas se construit toute seule à partir du registre (js/combine-core.js).
+-->
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/css/combine.css?v=__APP_VERSION__">
+<link rel="stylesheet" href="/css/fanatec-panel.css?v=__APP_VERSION__">
+<script>window.AUTH_TOKEN = '__AUTH_TOKEN__';</script>
+</head>
+<body class="mode-wait">
+<div class="screen" id="screen">
+
+  <!-- ══ Mode MAÎTRE ABSENT ══ -->
+  <div class="ip ip-wait">
+    <div class="ring"><span class="dotlive"></span></div>
+    <b id="wait-t">En attente du maître</b>
+    <p id="wait-p">Ouvrez Cockpit OS sur la tablette principale. Ce combiné se réveille tout seul dès qu'elle est connectée.</p>
+  </div>
+
+  <!-- ══ Mode ACTIF : panneaux + barre d'onglets du bas ══ -->
+  <div class="app" id="app">
+    <div class="panels">
+
+      <!-- Onglet Média (S5) : recherche Deezer, playlists, pistes, lecteur, file d'attente (du serveur), volumes.
+           Les « vues » (.mv) s'empilent avec un bouton Retour ; le mini-lecteur reste en bas. js/combine-tab-media.js -->
+      <section class="tabpanel" id="tab-media">
+        <div class="m-top">
+          <button class="rb sm" id="m-back" hidden aria-label="Retour"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <label class="m-search">
+            <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>
+            <input id="m-q" type="search" placeholder="Rechercher dans Deezer" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+            <button class="m-x" id="m-x" type="button" hidden aria-label="Effacer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          </label>
+          <button class="m-pill" id="m-queue-btn" type="button">File</button>
+          <button class="m-pill" id="open-vol" type="button">Volume</button>
+        </div>
+
+        <div class="m-view" id="m-view">
+          <!-- Accueil : Flow + playlists -->
+          <div class="mv on" id="mv-home"><div class="m-grid" id="m-grid"><div class="m-empty">Chargement des playlists…</div></div></div>
+          <!-- Résultats de recherche -->
+          <div class="mv" id="mv-search">
+            <div class="m-chips" id="m-chips">
+              <button class="m-chip on" data-f="track">Titres</button><button class="m-chip" data-f="artist">Artistes</button><button class="m-chip" data-f="album">Albums</button><button class="m-chip" data-f="playlist">Playlists</button>
+            </div>
+            <div class="m-list" id="m-results"></div>
+          </div>
+          <!-- Pistes d'une playlist ou d'un album -->
+          <div class="mv" id="mv-tracks">
+            <div class="m-hero"><div class="m-hcv" id="m-hcv"></div><div class="m-htx"><b id="m-ht">—</b><em id="m-hm"></em><button class="m-pill big" id="m-playall" type="button">Tout lire</button></div></div>
+            <!-- Tri des pistes d'une playlist (C1), mêmes choix que l'onglet Deezer de la Samsung -->
+            <div class="m-sort" id="m-sort" role="group" aria-label="Trier les pistes" hidden>
+              <button type="button" class="m-sc" data-sort="default">Défaut</button>
+              <button type="button" class="m-sc" data-sort="recent">Ajouts récents</button>
+              <button type="button" class="m-sc" data-sort="title">Titre A-Z</button>
+              <button type="button" class="m-sc" data-sort="artist">Artiste A-Z</button>
+            </div>
+            <div class="m-list" id="m-tlist"></div>
+          </div>
+          <!-- Albums d'un artiste -->
+          <div class="mv" id="mv-albums"><div class="m-list" id="m-alist"></div></div>
+          <!-- Lecteur plein écran -->
+          <div class="mv" id="mv-player">
+            <div class="m-bigcv js-cover"></div>
+            <div class="m-bigtx"><b class="js-title">—</b><em class="js-artist"></em></div>
+            <div class="prog js-prog" id="m-seek"><span class="js-pos">0:00</span><span class="tr"><i></i><u></u></span><span class="js-dur">0:00</span></div>
+            <div class="pctl js-ctl"></div>
+          </div>
+          <!-- File d'attente (état du serveur) -->
+          <div class="mv" id="mv-queue">
+            <div class="m-qh"><span class="cap" id="m-qcount">File vide</span><button class="m-pill" id="m-qclear" type="button">Vider</button></div>
+            <div class="m-list" id="m-qlist"></div>
+          </div>
+        </div>
+
+        <!-- Mini-lecteur : toujours là (sauf lecteur plein écran et clavier ouvert) -->
+        <div class="m-mini" id="m-mini">
+          <div class="m-mbar"><i id="m-mfill"></i></div>
+          <button class="m-mmain" id="m-mopen" type="button" aria-label="Ouvrir le lecteur"><span class="m-cv js-cover"></span><span class="m-mtx"><b class="js-title">—</b><em class="js-artist"></em></span></button>
+          <div class="m-mctl" id="m-mctl"></div>
+        </div>
+      </section>
+
+      <!-- Onglet Course : pneus, électronique, button box ; écran d'attente animé quand le serveur est en ATTENTE -->
+      <section class="tabpanel" id="tab-course">
+        <div class="ip-race">
+          <div class="zone" id="zone">
+            <div class="tyres" id="tyres">
+              <div class="ty" data-k="fl"><div class="lb"><span class="cap">AVG · carcasse</span><span class="cap">Usure</span></div><div class="t"><span class="num">—</span><small>°C</small></div><div class="w"><span class="num">—<small>%</small></span></div></div>
+              <div class="ty" data-k="fr"><div class="lb"><span class="cap">AVD · carcasse</span><span class="cap">Usure</span></div><div class="t"><span class="num">—</span><small>°C</small></div><div class="w"><span class="num">—<small>%</small></span></div></div>
+              <div class="ty" data-k="rl"><div class="lb"><span class="cap">ARG · carcasse</span><span class="cap">Usure</span></div><div class="t"><span class="num">—</span><small>°C</small></div><div class="w"><span class="num">—<small>%</small></span></div></div>
+              <div class="ty" data-k="rr"><div class="lb"><span class="cap">ARD · carcasse</span><span class="cap">Usure</span></div><div class="t"><span class="num">—</span><small>°C</small></div><div class="w"><span class="num">—<small>%</small></span></div></div>
+            </div>
+            <div class="dial" id="dial">
+              <svg viewBox="0 0 250 250"><circle cx="125" cy="125" r="100" fill="none" stroke="var(--card2)" stroke-width="22" stroke-dasharray="471 628" transform="rotate(135 125 125)" stroke-linecap="round"/>
+                <circle id="dial-arc" cx="125" cy="125" r="100" fill="none" stroke="var(--dc)" stroke-width="22" stroke-dasharray="0 628" transform="rotate(135 125 125)" stroke-linecap="round"/></svg>
+              <div class="lab"><span class="cap" id="dial-l">TC</span><span class="num" id="dial-v">—</span><small id="dial-r">réglé au volant</small></div>
+            </div>
+          </div>
+          <div class="elec" id="elec">
+            <div data-e="abs" style="--gc:var(--green)"><span class="cap">ABS</span><span class="num">—</span></div>
+            <div data-e="bb" style="--gc:var(--red)"><span class="cap">BB</span><span class="num">—</span></div>
+            <div data-e="bbm" style="--gc:var(--red)"><span class="cap">BB-MIG</span><span class="num">—</span></div>
+            <div data-e="tc" style="--gc:var(--blue)"><span class="cap">TC</span><span class="num">—</span></div>
+            <div data-e="tcs" style="--gc:var(--blue)"><span class="cap">TC-SLIP</span><span class="num">—</span></div>
+            <div data-e="tcc" style="--gc:var(--blue)"><span class="cap">TC-CUT</span><span class="num">—</span></div>
+            <div data-e="arbf" style="--gc:var(--orange)"><span class="cap">ARB AV</span><span class="num">—</span></div>
+            <div data-e="arbr" style="--gc:var(--orange)"><span class="cap">ARB AR</span><span class="num">—</span></div>
+          </div>
+          <!-- Button box : affiche l'état réel du jeu et envoie la touche assignée (buttonbox_config.json) dès que le doigt
+               touche le bouton (data-b = identifiant du bouton ; Mode nuit reste local à l'iPad) -->
+          <div class="bbx" id="bbx">
+            <button class="btn" data-b="pit_limiter"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Limiteur stand<small>pit limit</small></button>
+            <button class="btn" data-b="headlights"><svg class="ic" viewBox="0 0 24 24"><path d="M14 6a6 6 0 0 1 0 12H11V6z"/><path d="M3 9h5M3 12h5M3 15h5"/></svg>Phares<small>&nbsp;</small></button>
+            <button class="btn" data-b="wipers"><svg class="ic" viewBox="0 0 24 24"><path d="M4 18a12 12 0 0 1 16 0"/><path d="M12 18 7 9"/></svg>Essuie-glace<small id="wip-l">—</small></button>
+            <button class="btn" data-b="pit_request"><svg class="ic" viewBox="0 0 24 24"><path d="M5 20V4h10l-2 4 2 4H5"/></svg>Demande d'arrêt<small>ce tour</small></button>
+            <button class="btn" data-b="ffb_reset"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/></svg>Reset FFB<small>volant</small></button>
+            <button class="btn" data-b="night" id="b-night"><svg class="ic" viewBox="0 0 24 24"><path d="M20 15A8 8 0 0 1 9 4a8 8 0 1 0 11 11z"/></svg>Mode nuit<small id="night-l">désactivé</small></button>
+            <button class="btn" data-b="ignition"><svg class="ic" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M12 7v4"/></svg>Contact<small>ignition</small></button>
+            <button class="btn" data-b="starter"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>Démarreur<small>starter</small></button>
+            <button class="btn" data-b="escape"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>Échap<small>menu du jeu</small></button>
+          </div>
+        </div>
+        <!-- Écran d'ATTENTE animé (seules la rotation et l'opacité bougent : iPad Air 2) -->
+        <div class="att" role="status" aria-live="polite">
+          <div class="att-ring"><span class="att-core"><i></i><i></i><i></i></span></div>
+          <b>En attente de SimHub</b>
+          <p>L'onglet Course s'affiche dès que la télémétrie du jeu arrive.</p>
+          <dl class="att-info">
+            <div><dt>Jeu</dt><dd id="att-game">--</dd></div>
+            <div><dt>Attente</dt><dd id="att-since">--</dd></div>
+            <div><dt>Circuit</dt><dd id="att-track">--</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- Onglet Fanatec (S6) : panneau partagé js/fanatec-panel.js (même que l'onglet Fanatec de l'app maître).
+           Deux affichages : base connectée = les 13 réglages ; sinon « Base non connectée ». -->
+      <section class="tabpanel" id="tab-fanatec"><div id="fp-ipad"></div></section>
+
+    </div>
+    <nav class="nav" id="nav" aria-label="Onglets"></nav>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <!-- Feuille Volume (onglet Média) -->
+  <div class="over" id="o-vol"><div class="sheet">
+    <div class="sheet-h"><b>Volume</b><button class="rb sm" data-close aria-label="Fermer"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="vols js-vols"></div>
+  </div></div>
+</div>
+<script src="/js/combine-core.js?v=__APP_VERSION__"></script>
+<script src="/js/combine-tab-media.js?v=__APP_VERSION__"></script>
+<script src="/js/combine-tab-course.js?v=__APP_VERSION__"></script>
+<script src="/js/fanatec-panel.js?v=__APP_VERSION__"></script>
+<script src="/js/combine-tab-fanatec.js?v=__APP_VERSION__"></script>
+<script>Combine.start();</script>
+</body>
+</html>

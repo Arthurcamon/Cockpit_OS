@@ -26,6 +26,7 @@ restauration en cas d'échec) ; « revenir au profil » ramène la base aux vale
 import asyncio
 import datetime
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -49,6 +50,41 @@ REOPEN_PERIOD_S = 2.0
 LIBRARY_REFRESH_S = 10.0       # relecture périodique des .pws (nouveau profil posé par l'app)
 TELEMETRY_MAX_AGE_S = 10.0     # au-delà, la voiture de la télémétrie n'est plus considérée comme actuelle
 PROFILE_LOAD_MIN_CHANGES = 2   # réglages changés dans un même cycle = chargement de profil
+APP_CHECK_PERIOD_S = 5.0       # la liste des processus n'est relue qu'à cette cadence
+# Audit FAN-04 : l'application Fanatec ne doit pas parler à la base en même temps que nous. Le nom exact de son
+# processus n'est pas connu (le spike cherchait « fana ») : liste de fragments de nom, modifiable sans toucher au code
+# (FANATEC_APP_PROCESSES="fanalab,autre"). Par défaut : avertissement seulement ; FANATEC_BLOCK_WRITES_IF_APP=1
+# refuse en plus toute écriture tant qu'elle tourne. Détection en lecture seule (psutil), rien n'est envoyé à la base.
+APP_PROCESS_FRAGMENTS = tuple(f.strip().lower() for f in os.environ.get('FANATEC_APP_PROCESSES', 'fanalab').split(',') if f.strip())
+BLOCK_WRITES_IF_APP = os.environ.get('FANATEC_BLOCK_WRITES_IF_APP', '').strip() == '1'
+# Audit FAN-02 : méthodes d'identification qui reposent sur la télémétrie (non authentifiée, voir SEC-01 reporté).
+TELEMETRY_METHODS = ('voiture', 'equipe')
+
+
+def fanatec_app_running() -> str:
+    """Nom du premier processus dont le nom contient un fragment de APP_PROCESS_FRAGMENTS, sinon ''."""
+    if not APP_PROCESS_FRAGMENTS:
+        return ''
+    try:
+        import psutil
+        for p in psutil.process_iter(['name']):
+            name = (p.info.get('name') or '').lower()
+            if any(f in name for f in APP_PROCESS_FRAGMENTS):
+                return p.info.get('name') or name
+    except Exception:                                  # noqa: BLE001 — détection facultative : jamais bloquante
+        return ''
+    return ''
+
+
+async def wait_min_gap(last_end: float) -> None:
+    """Attend jusqu'à ce que WRITE_MIN_GAP_S se soit écoulé depuis `last_end`. Audit FAN-07 : sous Windows,
+    asyncio.sleep peut revenir jusqu'à ≈ 15 ms trop tôt ; on revérifie donc l'horloge après chaque attente."""
+    while True:
+        remaining = WRITE_MIN_GAP_S - (time.monotonic() - last_end)
+        if remaining <= 0:
+            return
+        await asyncio.sleep(remaining)
+
 
 def car_from_telemetry(data: Optional[dict]) -> dict:
     """Identité de la voiture telle que la télémétrie la donne AUJOURD'HUI.
@@ -83,8 +119,11 @@ def car_from_telemetry(data: Optional[dict]) -> dict:
 
 
 class FanatecService:
-    def __init__(self, base: Optional[FanatecBase] = None, telemetry_source=None):
+    def __init__(self, base: Optional[FanatecBase] = None, telemetry_source=None, app_probe=None):
         self.base = base or FanatecBase()
+        self._app_probe = app_probe or fanatec_app_running   # -> nom du processus de l'app Fanatec, ou ''
+        self._app_name = ''
+        self._app_at = -APP_CHECK_PERIOD_S
         self._telemetry_source = telemetry_source      # fonction -> dernière trame (ou None)
         self._library = profiles_mod.Library()
         self._library_at = 0.0
@@ -121,12 +160,14 @@ class FanatecService:
         return {
             'type': 'fanatec.state',
             'base': {'status': self._status, 'name': 'Podium DD1', 'reason': self._reason},
-            'writable': self._status == 'connected' and not self._lock_reason,
+            'writable': self._status == 'connected' and not self._lock_reason and not self._app_block_reason(),
+            'app': {'running': bool(self._app_name), 'name': self._app_name, 'blocking': BLOCK_WRITES_IF_APP},
             'lock': {'active': bool(self._lock_reason), 'reason': self._lock_reason},
             'table': public_table(),
             'values': self._values,
             'profile': None if not prof else {
                 'file': prof.file, 'name': prof.name, 'method': res.method, 'level': res.level,
+                'source': 'telemetry' if res.method in TELEMETRY_METHODS else ('manual' if res.method == 'manuel' else 'base'),
                 'sharedCount': lib.cars_using(prof.file), 'values': prof.values,
             },
             'candidates': [{'file': f, 'name': lib.profiles[f].name, 'sharedCount': lib.cars_using(f)}
@@ -142,6 +183,20 @@ class FanatecService:
     @property
     def state(self) -> dict:
         return self._state
+
+    def _app_block_reason(self) -> str:
+        """Non vide = écritures refusées parce que l'application Fanatec tourne (option FANATEC_BLOCK_WRITES_IF_APP)."""
+        if BLOCK_WRITES_IF_APP and self._app_name:
+            return f"l'application Fanatec est ouverte ({self._app_name}) : fermez-la avant d'écrire"
+        return ''
+
+    def _needs_ack(self, ack) -> str:
+        """Audit FAN-02 : un profil identifié d'après la télémétrie ne s'écrit / ne s'applique qu'avec l'accord
+        explicite de la page, qui renvoie la méthode qu'elle a affichée. Vide = accord valable."""
+        method = self._resolution.method
+        if method in TELEMETRY_METHODS and ack != method:
+            return "profil identifié d'après la télémétrie (non authentifiée) : confirmation requise"
+        return ''
 
     # ── Cycle de lecture (dans un thread : les appels HID sont bloquants) ────
     def _reload_library(self) -> None:
@@ -201,6 +256,12 @@ class FanatecService:
             return self._cycle()
 
     def _cycle(self) -> dict:
+        if time.monotonic() - self._app_at >= APP_CHECK_PERIOD_S:
+            self._app_at = time.monotonic()
+            name = self._app_probe() or ''
+            if name != self._app_name:
+                logger.info(f"Application Fanatec {'détectée (' + name + ')' if name else 'fermée'}")
+            self._app_name = name
         self._car_now = car_from_telemetry(self._telemetry_source() if self._telemetry_source else None)
         if not self.base.is_open and not self._try_open():
             self._state = self._build_state()
@@ -273,6 +334,8 @@ class FanatecService:
             return self._result(cid, key, 'absent', "base Fanatec non détectée")
         if self._status != 'connected':
             return self._result(cid, key, 'readonly', "lecture seule : base non reconnue comme un Podium DD1")
+        if self._app_block_reason():
+            return self._result(cid, key, 'app-open', self._app_block_reason())
         if self._queue is None:
             return self._result(cid, key, 'refused', "service d'écriture non démarré")
         if self._queue.full():
@@ -296,6 +359,8 @@ class FanatecService:
                 return self._result(cid, key, 'locked', f"écritures bloquées : {self._lock_reason}")
             if self._status != 'connected':
                 return self._result(cid, key, 'absent', "base Fanatec non détectée")
+            if self._app_block_reason():
+                return self._result(cid, key, 'app-open', self._app_block_reason())
             try:
                 out = self.base.write_setting(s, value)
                 self._dirty_by_us = True               # une trame est partie : l'état n'est plus celui d'un chargement
@@ -328,7 +393,7 @@ class FanatecService:
     def _save_result(cid, status: str, message: str, **extra) -> dict:
         return {'type': 'fanatec.saveResult', 'id': cid, 'status': status, 'message': message, **extra}
 
-    def save_profile(self, file, keys, cid=None) -> dict:
+    def save_profile(self, file, keys, cid=None, ack=None) -> dict:
         """Écrit dans le .pws les réglages de la base qui en diffèrent. `keys` = les écarts que la page
         a montrés à l'utilisateur : si l'état a changé depuis, on refuse (on relit tout, on ne devine pas)."""
         with self._mutex:
@@ -336,9 +401,13 @@ class FanatecService:
                 return self._save_result(cid, 'locked', f"écritures bloquées : {self._lock_reason}")
             if self._status != 'connected':
                 return self._save_result(cid, 'absent', "base Fanatec non connectée")
+            if self._app_block_reason():
+                return self._save_result(cid, 'app-open', self._app_block_reason())
             prof = self._resolution.profile
             if not prof or not prof.path or not isinstance(file, str) or prof.file.lower() != file.lower():
                 return self._save_result(cid, 'refused', "le profil actif n'est plus celui affiché")
+            if self._needs_ack(ack):
+                return self._save_result(cid, 'confirm', self._needs_ack(ack))
             if not isinstance(keys, list) or not keys or not all(isinstance(k, str) for k in keys):
                 return self._save_result(cid, 'refused', "aucun écart à enregistrer")
             try:
@@ -377,15 +446,19 @@ class FanatecService:
             return self._save_result(cid, 'ok', f"{len(diffs)} réglage(s) enregistré(s) dans {prof.name}",
                                      changes=shown, backup=out['backup'], file=prof.file)
 
-    def submit_revert(self, file, cid=None) -> Optional[dict]:
+    def submit_revert(self, file, cid=None, ack=None) -> Optional[dict]:
         """« Revenir au profil » : mis dans la même file d'écriture (une seule tâche)."""
         prof = self._resolution.profile
         if self._lock_reason:
             return self._save_result(cid, 'locked', f"écritures bloquées : {self._lock_reason}", kind='revert')
         if self._status != 'connected':
             return self._save_result(cid, 'absent', "base Fanatec non connectée", kind='revert')
+        if self._app_block_reason():
+            return self._save_result(cid, 'app-open', self._app_block_reason(), kind='revert')
         if not prof or not isinstance(file, str) or prof.file.lower() != file.lower():
             return self._save_result(cid, 'refused', "le profil actif n'est plus celui affiché", kind='revert')
+        if self._needs_ack(ack):
+            return self._save_result(cid, 'confirm', self._needs_ack(ack), kind='revert')
         if self._queue is None or self._queue.full():
             return self._save_result(cid, 'queue-full', "trop d'opérations en attente", kind='revert')
         self._queue.put_nowait((cid, REVERT_KEY, prof.file, self._epoch))
@@ -441,9 +514,7 @@ class FanatecService:
             if self._lock_reason:
                 status, message = 'locked', f"écritures bloquées : {self._lock_reason}"
                 break
-            gap = WRITE_MIN_GAP_S - (time.monotonic() - last_end)
-            if gap > 0:
-                await asyncio.sleep(gap)
+            await wait_min_gap(last_end)
             res = await asyncio.to_thread(self._do_write, None, key, value)
             last_end = time.monotonic()
             await self.broadcast_json(res)
@@ -474,9 +545,7 @@ class FanatecService:
                 elif self._lock_reason:
                     res = self._result(cid, key, 'locked', f"écritures bloquées : {self._lock_reason}")
                 else:
-                    gap = WRITE_MIN_GAP_S - (time.monotonic() - last_end)
-                    if gap > 0:
-                        await asyncio.sleep(gap)
+                    await wait_min_gap(last_end)
                     res = await asyncio.to_thread(self._do_write, cid, key, value)
                 last_end = time.monotonic()
                 await self.broadcast_json(res)

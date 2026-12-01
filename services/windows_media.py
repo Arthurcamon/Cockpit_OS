@@ -131,7 +131,119 @@ class WindowsMediaService:
         Wrapper synchrone : lance _get_windows_state() dans une nouvelle
         boucle asyncio propre au thread executor.
         """
-        return asyncio.run(self._get_windows_state())
+        return asyncio.run(self._get_windows_state_bounded())
+
+    # Windows Media Session peut ne JAMAIS répondre (constaté : `MediaManager.
+    # request_async()` reste en attente indéfiniment quand le service média de
+    # Windows est bloqué). Sans délai maximal, la tâche de polling se figeait,
+    # et surtout la connexion WebSocket de la tablette : ses messages sont
+    # traités un par un, donc sa première demande d'état média bloquait TOUTES
+    # ses commandes suivantes (volume, lecture...). Le délai est posé DANS le
+    # thread : l'attente est annulée et le thread se termine, au lieu de
+    # s'accumuler jusqu'à épuiser le pool d'exécution partagé avec l'audio.
+    _STATE_TIMEOUT_S = 3.0
+    _COMMAND_TIMEOUT_S = 5.0
+    _timeout_logged = False
+
+    # Après un délai dépassé, on ne réinterroge Windows qu'au bout de ce temps :
+    # sinon chaque demande (polling 1x/s, ouverture de page) attendrait 3 s.
+    _RETRY_AFTER_TIMEOUT_S = 15.0
+    _unavailable_until = 0.0
+
+    def _unavailable_state(self) -> dict:
+        return {
+            "type": "media.state", "title": "", "artist": "", "album": "",
+            "status": "stopped", "duration": 0, "position": 0, "cover_b64": None,
+            "shuffle": False, "repeat": "none", "capabilities": {}, "player": "",
+            "source": "windows", "sessions": [], "error": "Windows Media Session ne répond pas",
+        }
+
+    # ── Repli CDP : Deezer piloté directement quand SMTC est en panne ─────
+    # Constaté : request_async() ne répond plus pour AUCUN programme alors que
+    # Deezer joue toujours. dzPlayer (CDP, port 9222) reste joignable : on y
+    # lit la piste et on y envoie les commandes pour que le lecteur de l'app
+    # continue de fonctionner pendant la panne de Windows.
+
+    _CDP_CALL_TIMEOUT_S = 5.0
+
+    async def _cdp_fallback_state(self, sessions: list | None = None) -> dict | None:
+        """État média lu via CDP, ou None si Deezer/CDP est indisponible ou sans piste."""
+        try:
+            from services.deezer_player import deezer_player_service
+            dz = await asyncio.wait_for(deezer_player_service.get_media_state(), self._CDP_CALL_TIMEOUT_S)
+        except Exception as e:
+            logger.debug(f"Repli CDP : lecture de l'état impossible ({type(e).__name__}) : {e}")
+            return None
+        if not dz:
+            return None
+        pic = dz.get("alb_picture") or ""
+        cover_url = f"https://cdn-images.dzcdn.net/images/cover/{pic}/500x500-000000-80-0-0.jpg" if pic else None
+        self._dz_shuffle_repeat_cache = {k: dz.get(k) for k in ("shuffle", "repeat")}
+        import time
+        self._dz_shuffle_repeat_cache_at = time.time()
+        return {
+            "type": "media.state",
+            "title": dz["title"], "artist": dz["artist"], "album": dz["album"],
+            "status": "playing" if dz["playing"] else "paused",
+            "duration": round(dz["duration"]), "position": round(dz["position"]),
+            "cover_b64": None, "cover_url": cover_url,
+            "shuffle": bool(dz["shuffle"]),
+            "repeat": {0: "none", 1: "track", 2: "list"}.get(dz["repeat"], "none"),
+            "capabilities": {"can_play": True, "can_pause": True, "can_next": True,
+                             "can_previous": True, "can_seek": True},
+            "player": "Deezer Desktop", "source": "deezer-cdp",
+            "sessions": sessions or [], "deezer_cdp_available": True,
+            "fallback": "Windows Media Session ne répond pas — contrôle direct de Deezer",
+        }
+
+    _cdp_fail_reason: str | None = None
+
+    async def _cdp_fallback_command(self, command: str, data: dict) -> dict | None:
+        """Exécute la commande via CDP puis renvoie le nouvel état ; None si impossible."""
+        self._cdp_fail_reason = None
+        try:
+            from services.deezer_player import deezer_player_service as dz
+            if command == "shuffle.toggle":
+                st = await asyncio.wait_for(dz.get_player_state(), self._CDP_CALL_TIMEOUT_S)
+                ok = st is not None and await asyncio.wait_for(
+                    dz.set_shuffle(not st.get("shuffle", False)), self._CDP_CALL_TIMEOUT_S) is not None
+            elif command == "repeat.cycle":
+                ok = await asyncio.wait_for(dz.cycle_repeat(), self._CDP_CALL_TIMEOUT_S) is not None
+            else:
+                ok = await asyncio.wait_for(
+                    dz.media_command(command, float(data.get("position", 0) or 0)),
+                    self._CDP_CALL_TIMEOUT_S)
+        except Exception as e:
+            self._cdp_fail_reason = f"{type(e).__name__} {e}".strip() or "délai dépassé"
+            logger.warning(f"Repli CDP : commande '{command}' impossible — {self._cdp_fail_reason}")
+            return None
+        if not ok:
+            self._cdp_fail_reason = dz.last_media_error or "refusée par Deezer"
+            logger.warning(f"Repli CDP : commande '{command}' refusée — {self._cdp_fail_reason}")
+            return None
+        await asyncio.sleep(0.3)
+        return await self._cdp_fallback_state()
+
+    async def _unavailable_or_cdp(self) -> dict:
+        return await self._cdp_fallback_state() or self._unavailable_state()
+
+    async def _get_windows_state_bounded(self) -> dict:
+        import time
+        if time.time() < self._unavailable_until:
+            return await self._unavailable_or_cdp()
+        try:
+            state = await asyncio.wait_for(self._get_windows_state(), self._STATE_TIMEOUT_S)
+            self._timeout_logged = False
+            return state
+        except asyncio.TimeoutError:
+            self._unavailable_until = time.time() + self._RETRY_AFTER_TIMEOUT_S
+            if not self._timeout_logged:      # une seule ligne de log, pas une par seconde
+                self._timeout_logged = True
+                logger.warning(
+                    f"Windows Media Session ne répond pas (> {self._STATE_TIMEOUT_S:.0f} s) — "
+                    "bascule sur le contrôle direct de Deezer (CDP) si disponible"
+                )
+            return await self._unavailable_or_cdp()
 
     # ── Lecture de l'état Windows (dans le thread) ────────────────────────
 
@@ -157,7 +269,7 @@ class WindowsMediaService:
             manager = await MediaManager.request_async()
         except Exception as e:
             logger.error(f"MediaManager.request_async() a échoué : {e}")
-            return {**base, "error": str(e)}
+            return await self._cdp_fallback_state() or {**base, "error": str(e)}
 
         # Liste légère de toutes les sessions (sync — pas de surcoût async)
         base["sessions"] = self._list_sessions_sync(manager, self._selected_source)
@@ -170,7 +282,10 @@ class WindowsMediaService:
 
         if not session:
             logger.debug("Aucune session média active")
-            return self._with_last_known_fallback(base)
+            # Deezer retire sa session SMTC en pause : CDP donne alors l'état exact
+            # (piste + « en pause »), mieux que le dernier état mémorisé.
+            return (await self._cdp_fallback_state(base.get("sessions"))
+                    or self._with_last_known_fallback(base))
 
         # Nom du lecteur source
         is_deezer = False
@@ -247,8 +362,11 @@ class WindowsMediaService:
                     # Vérifié à CHAQUE cycle (succès ou non) — voir le
                     # commentaire de _dz_cdp_available dans __init__ pour
                     # pourquoi ce n'est PAS déduit de dz_state ci-dessous.
-                    self._dz_cdp_available = await deezer_player_service.is_cdp_reachable()
-                    dz_state = await deezer_player_service.get_player_state()
+                    # Délais courts : le CDP ne doit JAMAIS retarder l'état média (le délai global
+                    # est de _STATE_TIMEOUT_S ; un port CDP fermé faisait tout échouer en > 3 s).
+                    self._dz_cdp_available = await asyncio.wait_for(
+                        deezer_player_service.is_cdp_reachable(), 1.0)
+                    dz_state = await asyncio.wait_for(deezer_player_service.get_player_state(), 1.5)
                     if dz_state is not None:
                         self._dz_shuffle_repeat_cache = dz_state
                         self._dz_shuffle_repeat_cache_at = now
@@ -517,7 +635,24 @@ class WindowsMediaService:
         Wrapper synchrone : lance _execute_windows_command() dans une nouvelle
         boucle asyncio propre au thread executor.
         """
-        return asyncio.run(self._execute_windows_command(command, data))
+        async def bounded():
+            import time
+            # SMTC déjà jugé en panne : ne pas attendre 5 s de plus, CDP d'abord.
+            if time.time() < self._unavailable_until:
+                via_cdp = await self._cdp_fallback_command(command, data)
+                if via_cdp is not None:
+                    return via_cdp
+            try:
+                return await asyncio.wait_for(self._execute_windows_command(command, data), self._COMMAND_TIMEOUT_S)
+            except asyncio.TimeoutError:
+                self._unavailable_until = time.time() + self._RETRY_AFTER_TIMEOUT_S
+                logger.warning(f"Commande média '{command}' abandonnée : Windows Media Session ne répond pas")
+                via_cdp = await self._cdp_fallback_command(command, data)
+                if via_cdp is not None:
+                    return via_cdp
+                why = f" — contrôle direct de Deezer impossible : {self._cdp_fail_reason}" if self._cdp_fail_reason else ""
+                return {"type": "error", "message": "Windows ne répond pas à la commande média" + why}
+        return asyncio.run(bounded())
 
     async def _execute_windows_command(self, command: str, data: dict) -> dict:
         try:
@@ -525,6 +660,10 @@ class WindowsMediaService:
             session = await self._get_best_session(manager)
 
             if not session:
+                # Deezer en pause n'a plus de session SMTC : la commande passe par CDP.
+                via_cdp = await self._cdp_fallback_command(command, data)
+                if via_cdp is not None:
+                    return via_cdp
                 return {**await self._get_windows_state(), "command_error": "Aucune session active"}
 
             if command == "play":

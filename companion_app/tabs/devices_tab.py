@@ -107,7 +107,13 @@ def _build_row(list_frame: ctk.CTkScrollableFrame, device: dict, do_kick) -> Non
 
     info = ctk.CTkFrame(row, fg_color="transparent")
     info.pack(side="left", fill="both", expand=True, padx=(14, 10), pady=10)
-    ctk.CTkLabel(info, text=device.get("ip", "?"), font=theme.font(14, "bold"), text_color=theme.TEXT_PRIMARY, anchor="w").pack(anchor="w")
+    if device.get("role") == "slave":
+        role = "iPad combiné"
+    elif device.get("announced") is False:
+        role = "non annoncé (compté maître)"   # page qui ne se déclare pas (ex. iPad resté sur l'app normale)
+    else:
+        role = "Écran maître"
+    ctk.CTkLabel(info, text=f"{device.get('ip', '?')} · {role}", font=theme.font(14, "bold"), text_color=theme.TEXT_PRIMARY, anchor="w").pack(anchor="w")
     ctk.CTkLabel(
         info, text=f"Connecté depuis {_format_duration(device.get('connected_seconds'))}",
         font=theme.font(11), text_color=theme.TEXT_TERTIARY, anchor="w",

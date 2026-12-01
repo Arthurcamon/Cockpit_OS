@@ -19,11 +19,13 @@ pendant lecture (détection des changements faits par l'app compagnon).
 import asyncio
 import json
 import os
+import re
 from pathlib import Path
 from typing import Optional
 
 import httpx
 
+from core.config_io import atomic_write_json, config_lock
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -106,31 +108,25 @@ def _write_cover_path_sync(app_id: str, cover_path: Optional[str]) -> None:
     + remplacement atomique (os.replace) pour ne jamais laisser
     shortcuts_config.json à moitié écrit si le processus est interrompu."""
     try:
-        with open(CONFIG_PATH, encoding="utf-8") as f:
-            data = json.load(f)
+        with config_lock(CONFIG_PATH):
+            with open(CONFIG_PATH, encoding="utf-8") as f:
+                data = json.load(f)
+
+            found = False
+            apps = data.get("apps", []) if isinstance(data, dict) else []
+            for app in apps if isinstance(apps, list) else []:
+                if isinstance(app, dict) and app.get("id") == app_id:
+                    app["cover_path"] = cover_path
+                    found = True
+                    break
+
+            if not found:
+                logger.debug(f"[SteamCovers] Entrée '{app_id}' disparue de la config — jaquette non enregistrée")
+                return
+
+            atomic_write_json(CONFIG_PATH, data)
     except (OSError, json.JSONDecodeError) as e:
-        logger.error(f"[SteamCovers] Impossible de relire {CONFIG_PATH} pour mettre à jour la jaquette : {e}")
-        return
-
-    found = False
-    for app in data.get("apps", []):
-        if app.get("id") == app_id:
-            app["cover_path"] = cover_path
-            found = True
-            break
-
-    if not found:
-        logger.debug(f"[SteamCovers] Entrée '{app_id}' disparue de la config — jaquette non enregistrée")
-        return
-
-    tmp_path = CONFIG_PATH.with_suffix(".tmp")
-    try:
-        with open(tmp_path, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-            f.write("\n")
-        os.replace(tmp_path, CONFIG_PATH)
-    except OSError as e:
-        logger.error(f"[SteamCovers] Échec d'écriture de {CONFIG_PATH} : {e}")
+        logger.error(f"[SteamCovers] Impossible de mettre à jour la jaquette dans {CONFIG_PATH} : {e}")
 
 
 async def fetch_missing_covers(games: list[dict]) -> None:
@@ -145,7 +141,7 @@ async def fetch_missing_covers(games: list[dict]) -> None:
         app_id = game.get("id")
         name = game.get("name") or ""
         key = (app_id, name)
-        if not app_id or not name or key in _attempted:
+        if not app_id or not name or key in _attempted or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(app_id)):
             continue
         _attempted.add(key)
 

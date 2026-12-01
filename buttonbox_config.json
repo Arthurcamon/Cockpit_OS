@@ -1,0 +1,13 @@
+{
+  "_aide": "Button box du combiné iPad (docs/ipad/). Une touche par bouton, telle qu'assignée dans les commandes de Le Mans Ultimate. Lettres / chiffres selon votre clavier (AZERTY compris) ; touches nommées : Esc, Enter, Space, Tab, F1…F12, up, down, left, right, num0…num9, shift, ctrl, alt ; combinaison : \"ctrl+H\". mode \"hold\" = la touche reste enfoncée tant que le doigt est posé (5 s au plus). Fichier relu automatiquement quand il change.",
+  "buttons": {
+    "pit_limiter": { "key": "L" },
+    "headlights":  { "key": "H" },
+    "wipers":      { "key": "W" },
+    "pit_request": { "key": "P" },
+    "ffb_reset":   { "key": "R" },
+    "ignition":    { "key": "I" },
+    "starter":     { "key": "S", "mode": "hold" },
+    "escape":      { "key": "Esc" }
+  }
+}

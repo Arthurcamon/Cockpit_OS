@@ -89,12 +89,87 @@ window.ShortcutsController = (function() {
       // l'image réelle, cf. shortcuts.css. Avant ce correctif, 17×17px codé
       // en dur ici faisait paraître les icônes extraites minuscules à côté
       // des glyphes SVG de 32px sur les tuiles Apps rapides.
-      return '<img class="icon-img" src="' + entry.icon_path + '" alt="" />';
+      var iconSrc = safeAssetPath(entry.icon_path);
+      if (iconSrc) return '<img class="icon-img" src="' + iconSrc + '" alt="" />';
     }
-    return (entry && entry.icon_class && APP_ICONS[entry.icon_class]) || fallbackSvg;
+    return (entry && typeof entry.icon_class === 'string' && Object.prototype.hasOwnProperty.call(APP_ICONS, entry.icon_class) && APP_ICONS[entry.icon_class]) || fallbackSvg;
   }
   function appIcon(app) {
     return resolveIconMarkup(app, ICONS.app);
+  }
+
+  // Audit XSS-01 : icon_path et cover_path viennent de shortcuts_config.json. Seuls les fichiers servis par le
+  // serveur sous /assets/ (caractères simples, sans « .. ») sont acceptés ; tout le reste retombe sur l'icône ou
+  // le dégradé de substitution. Les noms et identifiants ne passent plus jamais par du HTML : tuiles construites
+  // avec createElement / textContent, clic par addEventListener (plus d'attribut onclick concaténé).
+  var SAFE_ASSET_RE = /^\/assets\/[A-Za-z0-9_\-\/.]+$/;
+  function safeAssetPath(p) {
+    return (typeof p === 'string' && SAFE_ASSET_RE.test(p) && p.indexOf('..') === -1) ? p : null;
+  }
+  function makeSpan(className, text) {
+    var s = document.createElement('span');
+    s.className = className;
+    if (text !== undefined) s.textContent = text;
+    return s;
+  }
+  function buildAppTile(app) {
+    var label = app.name || app.id;
+    var btn = document.createElement('button');
+    btn.className = 'rc-app-tile';
+    btn.id = 'shortcuts-app-' + app.id;
+    btn.addEventListener('click', function() { ShortcutsController.launchApp(app.id, label); });
+    var icon = makeSpan('rc-app-tile__icon');
+    icon.innerHTML = appIcon(app);           // balisage fixe (SVG internes) ou <img> d'un chemin /assets/ validé
+    btn.appendChild(makeSpan('rc-app-tile__running-dot'));
+    btn.appendChild(icon);
+    btn.appendChild(makeSpan('rc-app-tile__name', label));
+    return btn;
+  }
+  function buildGameCard(game) {
+    var card = document.createElement('div');
+    card.className = 'rc-game-card';
+    card.id = 'game-card-' + game.id;
+    // Jaquette réelle (cover_path, récupérée par le serveur via l'API Steam) si valide, sinon dégradé de
+    // substitution déterministe — pas de repli intermédiaire sur icon_path (une icône .exe n'a pas le bon
+    // ratio pour cette vignette portrait).
+    var cover = safeAssetPath(game.cover_path);
+    if (cover) {
+      card.style.backgroundImage = "url('" + cover + "')";
+      card.classList.add('has-cover');
+    } else {
+      // la couleur de substitution est exposée en variables (--g1/--g2) ; le fond
+      // « verre sourd » est posé par nothing.css (repli : dégradé d'origine, shortcuts.css).
+      var c = paletteFor(game.id);
+      card.style.setProperty('--g1', c[0]);
+      card.style.setProperty('--g2', c[1]);
+      card.style.background = 'linear-gradient(155deg, ' + c[0] + ', ' + c[1] + ')';
+    }
+    card.addEventListener('click', function() { ShortcutsController.launchGame(game.id, game.name || ''); });
+    card.appendChild(makeSpan('state', 'En cours'));
+    // durée de session et bouton « Fermer » — visibles seulement sur la grande carte du jeu en cours.
+    var live = makeSpan('g-live');
+    live.appendChild(makeSpan('g-live__t', ''));
+    live.appendChild(makeSpan('g-live__l', 'de session'));
+    card.appendChild(live);
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'g-close';
+    closeBtn.textContent = 'Fermer';
+    closeBtn.addEventListener('click', function(e) { e.stopPropagation(); ShortcutsController.closeRunningGame(); });
+    card.appendChild(closeBtn);
+    card.appendChild(makeSpan('name', truncateName(game.name, 26)));
+    return card;
+  }
+  function buildSceneTile(sc) {
+    var btn = document.createElement('button');
+    btn.className = 'rc-macro-tile';
+    btn.id = 'scene-btn-' + sc.id;
+    btn.addEventListener('click', function() { ShortcutsController.runScene(sc.id, sc.name || ''); });
+    var icon = makeSpan('rc-macro-tile__icon');
+    icon.innerHTML = sceneIcon(sc);
+    btn.appendChild(icon);
+    btn.appendChild(makeSpan('rc-macro-tile__name', sc.name || ''));
+    return btn;
   }
   function sceneIcon(sc) {
     return resolveIconMarkup(sc, ICONS.scene);
@@ -266,21 +341,18 @@ window.ShortcutsController = (function() {
       }
     }
 
-    var html = '';
+    container.innerHTML = '';
     for (var s = 0; s < APPS_GRID_SLOTS; s++) {
       var slotApp = slots[s];
       if (!slotApp) {
-        html += '<div class="rc-app-tile rc-app-tile--empty" aria-hidden="true"></div>';
+        var empty = document.createElement('div');
+        empty.className = 'rc-app-tile rc-app-tile--empty';
+        empty.setAttribute('aria-hidden', 'true');
+        container.appendChild(empty);
         continue;
       }
-      var safeName = (slotApp.name || slotApp.id).replace(/'/g, "\\'");
-      html += '<button class="rc-app-tile" id="shortcuts-app-' + slotApp.id + '" onclick="ShortcutsController.launchApp(\'' + slotApp.id + '\', \'' + safeName + '\')">' +
-                '<span class="rc-app-tile__running-dot"></span>' +
-                '<span class="rc-app-tile__icon">' + appIcon(slotApp) + '</span>' +
-                '<span class="rc-app-tile__name">' + (slotApp.name || slotApp.id) + '</span>' +
-              '</button>';
+      container.appendChild(buildAppTile(slotApp));
     }
-    container.innerHTML = html;
 
     // Grille fixe à emplacement unique — plus de pagination pour les Apps
     // (toujours masquée, pageCount <= 1).
@@ -389,25 +461,22 @@ window.ShortcutsController = (function() {
     var pageCount = Math.max(1, Math.ceil(total / GAMES_PAGE_SIZE));
     gamesPage = Math.max(0, Math.min(gamesPage, pageCount - 1));
     var start = gamesPage * GAMES_PAGE_SIZE;
-    var pageGames = gamesList.slice(start, start + GAMES_PAGE_SIZE);
-
-    var html = '';
-    for (var i = 0; i < pageGames.length; i++) {
-      var game = pageGames[i];
-      var safeName = (game.name || '').replace(/'/g, "\\'");
-      // Jaquette réelle (cover_path, récupérée par le serveur via l'API
-      // Steam) si connue, sinon dégradé de substitution déterministe — pas
-      // de repli intermédiaire sur icon_path (une icône .exe n'a pas le
-      // bon ratio pour cette vignette portrait).
-      var bg = game.cover_path
-        ? 'background-image:url(\'' + game.cover_path + '\')'
-        : (function() { var c = paletteFor(game.id); return 'background:linear-gradient(155deg, ' + c[0] + ', ' + c[1] + ')'; })();
-      html += '<div class="rc-game-card" id="game-card-' + game.id + '" style="' + bg + '" onclick="ShortcutsController.launchGame(\'' + game.id + '\', \'' + safeName + '\')">' +
-                '<span class="name">' + truncateName(game.name, 18) + '</span>' +
-              '</div>';
+    // le jeu en cours passe en tête de liste (page 1) pour devenir la
+    // grande carte ; l'ordre des autres jeux ne change pas.
+    var ordered = gamesList.slice();
+    if (runningGameId) {
+      for (var r = 0; r < ordered.length; r++) {
+        if (ordered[r].id === runningGameId) { ordered.unshift(ordered.splice(r, 1)[0]); break; }
+      }
     }
-    container.innerHTML = html;
+    var pageGames = ordered.slice(start, start + GAMES_PAGE_SIZE);
+
+    container.innerHTML = '';
+    for (var i = 0; i < pageGames.length; i++) {
+      container.appendChild(buildGameCard(pageGames[i]));
+    }
     applyGameRunningMarker();
+    renderSession();
 
     if (direction) {
       container.classList.add('is-sliding-' + direction);
@@ -438,6 +507,7 @@ window.ShortcutsController = (function() {
   var gamesSwipeInited = false;
   var gamesSwipe = { active: false, moved: false, startX: 0, startY: 0, pointerId: null };
   var gamesSwipeConsumeNextClick = false;
+  var gamesSwipeConsumeTimer = null;
   var GAMES_SWIPE_THRESHOLD = 40; // px de déplacement horizontal avant de compter comme un swipe
 
   function gamesPageCount() {
@@ -490,6 +560,11 @@ window.ShortcutsController = (function() {
       // lancer le jeu sous le doigt à la fin d'un swipe) — intercepté par
       // le listener 'click' en phase de capture ci-dessous.
       gamesSwipeConsumeNextClick = true;
+      // Audit FUN-06 : après un glissement TACTILE le navigateur ne génère aucun clic ; sans remise à zéro
+      // le drapeau restait levé et avalait le tap suivant sur un jeu. Le clic « fantôme » d'un balayage à
+      // la souris arrive immédiatement après le relâchement : 350 ms suffisent à le consommer.
+      clearTimeout(gamesSwipeConsumeTimer);
+      gamesSwipeConsumeTimer = setTimeout(function() { gamesSwipeConsumeNextClick = false; }, 350);
 
       var pageCount = gamesPageCount();
       if (dx <= -GAMES_SWIPE_THRESHOLD && gamesPage < pageCount - 1) {
@@ -519,6 +594,26 @@ window.ShortcutsController = (function() {
   function launchGame(gameId, gameName) {
     var el = document.getElementById('game-card-' + gameId);
     if (el && el.classList.contains('is-loading')) return;
+
+    // Jeu DÉJÀ lancé sur le PC (vignette « En cours ») : un tap l'affiche au premier plan — le serveur
+    // retrouve sa fenêtre (POST /shortcuts/launch, voir _launch_app_by_id). Pas de « lancement en
+    // cours » : il n'y a rien à attendre, et aucun nouveau game.state ne viendrait l'effacer.
+    if (runningGameId === gameId) {
+      if (el) {
+        el.classList.add('is-pressed');
+        setTimeout(function() { el.classList.remove('is-pressed'); }, 600);
+      }
+      authFetch('/shortcuts/launch/' + encodeURIComponent(gameId), { method: 'POST' })
+        .then(function(res) {
+          if (!res.ok) throw new Error('Erreur affichage jeu');
+          return res.json();
+        })
+        .then(function(data) {
+          toast((data && data.message) || (gameName + ' mis au premier plan'), !!(data && data.action === 'focus_failed'));
+        })
+        .catch(function() { toast('Impossible d\'afficher ' + gameName, true); });
+      return;
+    }
 
     if (el) el.classList.add('is-pressed', 'is-loading');
 
@@ -559,8 +654,27 @@ window.ShortcutsController = (function() {
   }
 
   // --- Jeu réellement en cours sur le PC (message WebSocket "game.state") ---
+  // Durée de session (« 1 h 24 ») : calculée depuis l'heure de début envoyée par le serveur (game.state.started_at).
+  var sessionTimer = null;
+  function formatSession(seconds) {
+    var m = Math.max(0, Math.floor(seconds / 60));
+    var h = Math.floor(m / 60);
+    return h > 0 ? (h + ' h ' + (m % 60 < 10 ? '0' : '') + (m % 60)) : (m + ' min');
+  }
+  function renderSession() {
+    var txt = '—';
+    if (runningGame && typeof runningGame.started_at === 'number') {
+      txt = formatSession(Date.now() / 1000 - runningGame.started_at);
+    }
+    var live = document.querySelectorAll('.rc-game-card .g-live__t');
+    for (var i = 0; i < live.length; i++) { if (live[i].textContent !== txt) live[i].textContent = txt; }
+    var notchEl = document.getElementById('notchmenu-game-session');
+    if (notchEl && notchEl.textContent !== txt) notchEl.textContent = txt;
+  }
   function applyGameState(running) {
     runningGame = running || null;
+    clearInterval(sessionTimer);
+    sessionTimer = runningGame ? setInterval(renderSession, 20000) : null;
     if (runningGame && pendingLaunch && runningGame.id === pendingLaunch.id) {
       pendingLaunch = null;
       clearTimeout(pendingLaunchTimer);
@@ -569,9 +683,17 @@ window.ShortcutsController = (function() {
   }
 
   function renderGameState() {
+    renderSession();
+    var previousGameId = runningGameId;
     runningGameId = runningGame ? runningGame.id : null;
     State.steamRunning = runningGame ? { appId: runningGame.id, name: runningGame.name } : null;
-    applyGameRunningMarker();
+    // Le jeu en cours change : on redessine la page (il devient / cesse d'être la grande carte).
+    if (previousGameId !== runningGameId && gamesList.length) {
+      gamesPage = 0;
+      renderGamesPage();
+    } else {
+      applyGameRunningMarker();
+    }
     if (!window.UI || !UI.updateHeaderGame) return;
     if (pendingLaunch) {
       UI.updateHeaderGame({ status: 'launching', name: pendingLaunch.name });
@@ -580,6 +702,25 @@ window.ShortcutsController = (function() {
     } else {
       UI.updateHeaderGame({ status: 'idle' });
     }
+  }
+
+  // Fermeture du jeu en cours (carte du jeu + sur-menu de la notch) : confirmation globale puis POST /shortcuts/game/close.
+  function closeRunningGame() {
+    if (!runningGame) return;
+    var name = runningGame.name || 'Le jeu';
+    var run = function() {
+      authFetch('/shortcuts/game/close', { method: 'POST' })
+        .then(function(res) {
+          return res.json().then(function(b) { return { ok: res.ok, body: b }; }, function() { return { ok: res.ok, body: {} }; });
+        })
+        .then(function(r) {
+          var msg = (r.body && (r.body.message || r.body.detail)) || (r.ok ? 'Fermeture demandée' : 'Impossible de fermer le jeu');
+          if (window.UI && UI.showToast) UI.showToast(msg, r.ok ? 'info' : 'error', 4000); else toast(msg, !r.ok);
+        })
+        .catch(function() { if (window.UI && UI.showToast) UI.showToast('Impossible de fermer le jeu', 'error', 4000); });
+    };
+    if (window.CockpitConfirm) window.CockpitConfirm('Fermer le jeu ?', name + ' sera fermé sur le PC.', 'Fermer le jeu', run);
+    else confirmGenericAction(null, 'Fermer le jeu ?', name + ' sera fermé sur le PC.', run);
   }
 
   // --- 3. ACTIONS SYSTÈME & MODALES ---
@@ -643,9 +784,16 @@ window.ShortcutsController = (function() {
     }
   }
 
+  // Textes alignés sur la maquette (« Éteindre le PC ? » + une phrase de conséquence).
+  var SYSTEM_ACTION_HINTS = {
+    shutdown: 'Toutes les applications seront fermées.',
+    restart: 'Toutes les applications seront fermées.',
+    logoff: 'Votre session sera fermée.',
+    lock: 'Le PC sera verrouillé.'
+  };
   function confirmSystemAction(evt, action, title) {
     currentActionModal = action;
-    confirmGenericAction(evt, 'Confirmer ' + title + ' ?', null, function() {
+    confirmGenericAction(evt, title + ' ?', SYSTEM_ACTION_HINTS[action] || null, function() {
       handleSystemAction(action);
     });
   }
@@ -670,14 +818,17 @@ window.ShortcutsController = (function() {
       })
       .catch(function(err) {
         console.warn('[Shortcuts] Error fetching scenes:', err);
-        renderScenes([
-          { id: 'race_mode', name: 'Mode Course', description: 'SimHub + CrewChief + Casque' },
-          { id: 'cinema_mode', name: 'Mode Cinéma', description: 'Mute Micro + Luminosité 30%' },
-          { id: 'work_mode', name: 'Mode Travail', description: 'VSCode + Chrome + Calme' },
-          { id: 'night_mode', name: 'Mode Nuit', description: 'Luminosité min + Vol 40%' }
-        ]);
+        // Audit FUN-03 : jamais de macros inventées (convention « aucune donnée inventée ») — un message
+        // d'erreur honnête avec « Réessayer », comme pour les jeux.
+        container.innerHTML = '<div class="rc-status-msg"><span>Erreur de chargement des macros</span>' +
+          '<button class="pill-btn" onclick="ShortcutsController.fetchScenes()">Réessayer</button></div>';
       });
   }
+
+  // Pagination des macros (réponse R3) : 4 par page (une rangée), points sous la grille s'il y a plus de 4 macros.
+  var MACROS_PAGE_SIZE = 4;
+  var scenesList = [];
+  var scenesPage = 0;
 
   function renderScenes(scenes) {
     var container = document.getElementById('shortcuts-scenes-list');
@@ -685,20 +836,30 @@ window.ShortcutsController = (function() {
 
     if (!scenes || scenes.length === 0) {
       container.innerHTML = '<div class="rc-status-msg">Aucune macro disponible</div>';
+      renderPager('shortcuts-macros-pager', 0, 0, function() {});
       return;
     }
+    scenesList = scenes;
+    scenesPage = 0;
+    renderScenesPage();
+  }
 
-    var html = '';
-    for (var i = 0; i < scenes.length; i++) {
-      var sc = scenes[i];
-      var safeName = (sc.name || '').replace(/'/g, "\\'");
-      html += '<button class="rc-macro-tile" id="scene-btn-' + sc.id + '" onclick="ShortcutsController.runScene(\'' + sc.id + '\', \'' + safeName + '\')">' +
-                '<span class="rc-macro-tile__icon">' + sceneIcon(sc) + '</span>' +
-                '<span class="rc-macro-tile__name">' + sc.name + '</span>' +
-              '</button>';
+  function renderScenesPage() {
+    var container = document.getElementById('shortcuts-scenes-list');
+    if (!container) return;
+    var pageCount = Math.max(1, Math.ceil(scenesList.length / MACROS_PAGE_SIZE));
+    scenesPage = Math.max(0, Math.min(scenesPage, pageCount - 1));
+    var start = scenesPage * MACROS_PAGE_SIZE;
+    container.innerHTML = '';
+    var pageScenes = scenesList.slice(start, start + MACROS_PAGE_SIZE);
+    for (var i = 0; i < pageScenes.length; i++) {
+      container.appendChild(buildSceneTile(pageScenes[i]));
     }
-    container.innerHTML = html;
     applyActiveScene();
+    renderPager('shortcuts-macros-pager', pageCount, scenesPage, function(page) {
+      scenesPage = page;
+      renderScenesPage();
+    });
   }
 
   function applyActiveScene() {
@@ -756,6 +917,7 @@ window.ShortcutsController = (function() {
     onDeactivate: onDeactivate,
     applyRunningStatus: applyRunningStatus,
     applyGameState: applyGameState,
+    closeRunningGame: closeRunningGame,
     fetchApps: fetchApps,
     launchApp: launchApp,
     fetchGames: fetchGames,

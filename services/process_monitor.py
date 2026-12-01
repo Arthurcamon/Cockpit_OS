@@ -165,7 +165,7 @@ class ProcessMonitorService:
     async def refresh_state(self) -> dict:
         if not PSUTIL_AVAILABLE:
             return {"type": "apps.state", "error": "psutil non installé côté serveur", "apps": []}
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         state = await loop.run_in_executor(None, self._read_state_sync)
         self._cached_state = state
         return state

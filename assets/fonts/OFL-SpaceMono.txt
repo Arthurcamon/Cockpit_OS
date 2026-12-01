@@ -1,0 +1,8 @@
+Police de la direction 8 « Nothing » embarquée dans Cockpit OS (web/css/nothing-tokens.css)
+
+SpaceMono-400-latin.woff2
+  Copyright 2016 Google Inc. All Rights Reserved. (Space Mono, Colophon Foundry)
+  Extraite de la maquette docs/nothing/Cockpit-OS_direction-8_Nothing.html (base64).
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+Texte complet de la licence : https://openfontlicense.org (copie identique dans OFL.txt).

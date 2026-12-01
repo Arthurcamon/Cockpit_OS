@@ -13,19 +13,106 @@
   <meta name="description" content="Cockpit OS — Interface multimédia tactile" />
   <title>Cockpit OS</title>
   <link rel="stylesheet" href="/css/fonts.css?v=__APP_VERSION__" />
-  <link rel="stylesheet" href="/css/design-tokens.css?v=__APP_VERSION__" />
-  <link rel="stylesheet" href="/css/style.css?v=__APP_VERSION__" />
-  <link rel="stylesheet" href="/css/shortcuts.css?v=__APP_VERSION__" />
-  <link rel="stylesheet" href="/css/setup.css?v=__APP_VERSION__" />
-  <link rel="stylesheet" href="/css/deezer.css?v=__APP_VERSION__" />
+  <!-- Design Nothing (direction 8), feuille unique (docs/nothing/JOURNAL-portage-Nothing.md, fusion F1). -->
+  <link rel="stylesheet" href="/css/nothing.css?v=__APP_VERSION__" />
+  <link rel="stylesheet" href="/css/fanatec-panel.css?v=__APP_VERSION__" />
+  <!-- Écrans de course (Cockpit, Endurance, lanceur Automobile) : feuilles à part, jamais modifiées. -->
   <link rel="stylesheet" href="/css/dashboard.css?v=__APP_VERSION__" />
   <link rel="stylesheet" href="/css/endurance-tokens.css?v=__APP_VERSION__" />
   <link rel="stylesheet" href="/css/endurance.css?v=__APP_VERSION__" />
   <link rel="stylesheet" href="/css/automobile.css?v=__APP_VERSION__" />
-  <link rel="stylesheet" href="/css/remote.css?v=__APP_VERSION__" />
-  <link rel="stylesheet" href="/css/fanatec.css?v=__APP_VERSION__" />
 </head>
 <body>
+  <!-- ══ Sprite d'icônes : symboles <symbol id="i-…">, invisibles.
+       Usage : <svg class="ox-ic"><use href="#i-grid"/></svg>. 
+       Retrait : supprimer ce bloc jusqu'à « fin du sprite ». -->
+<svg id="icon-sprite" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+<defs>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/></symbol>
+<symbol id="i-setup" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx=".8"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+<symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5l3-3M9.5 2.5h5M12 2.5v3.5"/></symbol>
+<symbol id="i-remote" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></symbol>
+<symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10.5l6.5.8M20.5 10.5l-6.5.8M12 14.5V21"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h4M15 8l4 4-4 4M19 12H9"/></symbol>
+<symbol id="i-restart" viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-3-6.2M20 4v4h-4"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.8a8 8 0 1011.4 0"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14" stroke-width="2.2"/><path d="M19 5L9 12l10 7z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14" stroke-width="2.2"/><path d="M5 5l10 7-10 7z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3c5 0 6 10 11 10h4M3 17h3c1.7 0 2.9-.8 3.9-2M14 8.2c.9-.7 1.9-1.2 3-1.2h4M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 3l3 3-3 3M4 11V9a3 3 0 013-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 01-3 3H4"/></symbol>
+<symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14-4.5L4 9M4 4v5h5M4 13a8 8 0 0014 4.5l2-2.5M20 20v-5h-5"/></symbol>
+<symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0119 0M5.5 12.5a9.5 9.5 0 0113 0M8.7 16a5 5 0 016.6 0"/><circle cx="12" cy="19.2" r="1" fill="currentColor"/></symbol>
+<symbol id="i-bt" viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-grip" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g></symbol>
+<symbol id="i-pad" viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="5"/><path d="M7 10v4M5 12h4"/><circle cx="16" cy="11" r=".9" fill="currentColor"/><circle cx="18.2" cy="13" r=".9" fill="currentColor"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2M7 8v8M11 5v14M15 8v8M19 10v4"/></symbol>
+<symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18c1.5 0 2-1 1.5-2.2-.6-1.4.3-2.8 1.8-2.8H18a3 3 0 003-3C21 7 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1.2" fill="currentColor"/><circle cx="15.5" cy="8" r="1.2" fill="currentColor"/></symbol>
+<symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="1.6"/><rect x="13" y="3" width="8" height="6" rx="1.6"/><rect x="3" y="15" width="8" height="6" rx="1.6"/><rect x="13" y="11" width="8" height="10" rx="1.6"/></symbol>
+<symbol id="i-notch" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="4"/><path d="M7.5 12h4"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.2"/></symbol><symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7 14h10" stroke-width="2"/></symbol><symbol id="i-pedal" viewBox="0 0 24 24"><path d="M8 3h8l1.5 14h-11z"/><path d="M5 21h14M9.5 8h5M9 12h6"/></symbol><symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+<symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 10a4 4 0 0 1 0 8z"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-map" viewBox="0 0 24 24"><path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+<symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16l1.5-5.5A2 2 0 0 1 8.4 9h7.2a2 2 0 0 1 1.9 1.5L19 16"/><rect x="3" y="16" width="18" height="4" rx="1.5"/><path d="M7 18h.01M17 18h.01"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+<symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></symbol>
+<symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+<symbol id="i-coffee" viewBox="0 0 24 24"><path d="M5 8h12v6a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5z"/><path d="M17 9h2a2.5 2.5 0 0 1 0 5h-2M8 3v2M12 3v2"/></symbol>
+<symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M8 21h8M9 3l3 3 3-3"/></symbol>
+<!-- A7 (Nothing) : icône de secours unique des apps sans logo, alerte, effacer, flèches haut / bas -->
+<symbol id="i-app" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5M12 17.5h.01"/></symbol>
+<symbol id="i-backspace" viewBox="0 0 24 24"><path d="M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z"/><path d="M11.5 9.5l5 5M16.5 9.5l-5 5"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+</defs>
+</svg>
+  <!-- fin du sprite -->
+
   <script>
     window.APP_VERSION = "__APP_VERSION__";
     window.AUTH_TOKEN = "__AUTH_TOKEN__";
@@ -61,60 +148,35 @@
       <span class="tab-nav__indicator" aria-hidden="true"></span>
       <span class="tab-nav__bar" aria-hidden="true"></span>
       <button class="tab-nav__btn" data-tab="shortcuts">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="3" width="7" height="7" rx="1.5"/>
-          <rect x="14" y="3" width="7" height="7" rx="1.5"/>
-          <rect x="14" y="14" width="7" height="7" rx="1.5"/>
-          <rect x="3" y="14" width="7" height="7" rx="1.5"/>
-        </svg>
+        <svg class="ox-ic" aria-hidden="true"><use href="#i-grid"/></svg>
         <span class="tab-nav__label">Raccourcis</span>
       </button>
       <button class="tab-nav__btn" data-tab="setup">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3.2"/>
-          <path d="M12 2.5v3M12 18.5v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2.5 12h3M18.5 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>
-        </svg>
+        <svg class="ox-ic" aria-hidden="true"><use href="#i-setup"/></svg>
         <span class="tab-nav__label">Setup</span>
       </button>
       <button class="tab-nav__btn" data-tab="deezer">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 18V5l12-2v13"/>
-          <circle cx="6" cy="18" r="3"/>
-          <circle cx="18" cy="16" r="3"/>
-        </svg>
+        <svg class="ox-ic" aria-hidden="true"><use href="#i-music"/></svg>
         <span class="tab-nav__label">Deezer</span>
       </button>
 
       <!-- Onglet "Automobile" : vrai onglet, ouvre un lanceur Cockpit / Endurance -->
       <button class="tab-nav__btn" data-tab="automobile">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="13" r="8"/>
-          <path d="M12 9v4l2.5 2.5"/>
-          <path d="M12 2v3"/>
-          <path d="M10 2h4"/>
-        </svg>
+        <svg class="ox-ic" aria-hidden="true"><use href="#i-car"/></svg>
         <span class="tab-nav__label">Automobile</span>
       </button>
 
       <!-- Onglet "Remote" : souris + clavier déportés (pavé tactile + clavier
            AZERTY virtuel), voir web/tabs/remote.html. -->
       <button class="tab-nav__btn" data-tab="remote">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="6" width="18" height="14" rx="2"/>
-          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-          <path d="M7 12h.01M12 12h.01M17 12h.01M9 16h6"/>
-        </svg>
+        <svg class="ox-ic" aria-hidden="true"><use href="#i-remote"/></svg>
         <span class="tab-nav__label">Remote</span>
       </button>
 
       <!-- Onglet "Fanatec" : Option A (point d'entrée simple), voir
            web/tabs/fanatec.html. -->
       <button class="tab-nav__btn" data-tab="fanatec">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="8.5"/>
-          <circle cx="12" cy="12" r="2.5"/>
-          <path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/>
-        </svg>
+        <svg class="ox-ic" aria-hidden="true"><use href="#i-wheel"/></svg>
         <span class="tab-nav__label">Fanatec</span>
       </button>
       </div>
@@ -124,6 +186,7 @@
     <div class="app-main">
       <header class="header">
         <div class="header__left">
+          <button type="button" class="header__back" id="header-back" aria-label="Retour" hidden><svg class="ox-ic" aria-hidden="true"><use href="#i-back"/></svg></button>
           <span class="header__app-name">Cockpit OS</span>
           <span class="header__sep">/</span>
           <span class="header__crumb" id="header-crumb">Raccourcis</span>
@@ -141,7 +204,7 @@
         <div class="notch notch--idle" id="header-notch">
           <div class="notch__inner">
             <div class="notch__half notch__half--music" id="notch-music" data-state="idle">
-              <span class="notch__thumb" id="notch-cover-placeholder">♪</span>
+              <span class="notch__thumb" id="notch-cover-placeholder"><svg class="ox-ic" aria-hidden="true"><use href="#i-music"/></svg></span>
               <img class="notch__cover" id="notch-cover" src="" alt="" style="display:none;" onerror="this.style.display='none'" />
               <span class="notch__text">
                 <span class="notch__title" id="notch-title">Aucune lecture</span>
@@ -173,6 +236,13 @@
             <div class="header__time" id="clock">--:--</div>
             <div class="header__date" id="header-date">—</div>
           </div>
+          <!-- bouton Alimentation (feuille #ox-power-sheet, js/shell.js) -->
+          <button class="ox-roundbtn ox-glass ox-g1" id="header-settings-btn" type="button" aria-label="Réglages">
+            <svg class="ox-ic" aria-hidden="true"><use href="#i-gear"/></svg>
+          </button>
+          <button class="ox-roundbtn ox-glass ox-g1" id="header-power-btn" type="button" aria-label="Alimentation du PC" aria-haspopup="dialog" aria-controls="ox-power-sheet">
+            <svg class="ox-ic" aria-hidden="true"><use href="#i-power"/></svg>
+          </button>
         </div>
       </header>
 
@@ -197,7 +267,7 @@
           <div class="notch-menu__music-info" id="notchmenu-music-info">
             <div class="notch-menu__cover" id="notchmenu-cover-box">
               <img class="notch-menu__cover-img" id="notchmenu-cover" alt="" style="display:none;" onerror="this.style.display='none'" />
-              <span class="notch-menu__cover-note" id="notchmenu-cover-placeholder">♪</span>
+              <span class="notch-menu__cover-note" id="notchmenu-cover-placeholder"><svg class="ox-ic" aria-hidden="true"><use href="#i-music"/></svg></span>
             </div>
             <div class="notch-menu__title" id="notchmenu-title">Aucune lecture en cours</div>
             <div class="notch-menu__artist" id="notchmenu-artist">—</div>
@@ -315,6 +385,11 @@
           <!-- Chargé depuis /tabs/remote.html -->
         </section>
 
+        <!-- Onglet Réglages : ouvert par le bouton d'engrenage du header, pas de bouton de rail -->
+        <section id="tab-settings" class="tab-panel">
+          <!-- Chargé depuis /tabs/settings.html -->
+        </section>
+
         <!-- Onglet Fanatec (Option A) -->
         <section id="tab-fanatec" class="tab-panel">
           <!-- Chargé depuis /tabs/fanatec.html -->
@@ -332,6 +407,50 @@
     </svg>
   </button>
 
+  <!-- ══ feuille « Alimentation du PC » + confirmation globale ══
+       Hors des onglets (sinon invisibles depuis un autre onglet). Même composant
+       visuel que les autres modales (.modal-overlay / .modal-card). Logique :
+       js/shell.js → POST /shortcuts/system/{action} (même route que le bloc
+       « Actions système » de Raccourcis). -->
+  <div class="modal-overlay ox-sheet" id="ox-power-sheet" role="dialog" aria-modal="true" aria-labelledby="ox-power-title" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-card__header">
+        <div class="modal-card__heading">
+          <div class="modal-card__title" id="ox-power-title">Alimentation du PC</div>
+        </div>
+      </div>
+      <div class="modal-card__body">
+        <div class="ox-pwr">
+          <button class="ox-pbtn" type="button" data-power="lock" data-confirm="Verrouiller le PC ?|Le PC sera verrouillé."><svg class="ox-ic" aria-hidden="true"><use href="#i-lock"/></svg>Verrouiller</button>
+          <button class="ox-pbtn" type="button" data-power="sleep" data-confirm="Mettre en veille ?|Le PC sera mis en veille."><svg class="ox-ic" aria-hidden="true"><use href="#i-moon"/></svg>Veille</button>
+          <button class="ox-pbtn" type="button" data-power="logoff" data-confirm="Fermer la session ?|Les applications ouvertes seront fermées."><svg class="ox-ic" aria-hidden="true"><use href="#i-logout"/></svg>Fermer la session</button>
+          <button class="ox-pbtn" type="button" data-power="restart" data-confirm="Redémarrer le PC ?|Les applications ouvertes seront fermées."><svg class="ox-ic" aria-hidden="true"><use href="#i-restart"/></svg>Redémarrer</button>
+          <button class="ox-pbtn ox-pbtn--danger" type="button" data-power="shutdown" data-confirm="Éteindre le PC ?|Toutes les applications seront fermées."><svg class="ox-ic" aria-hidden="true"><use href="#i-power"/></svg>Éteindre</button>
+        </div>
+      </div>
+      <div class="modal-card__footer ox-center">
+        <button class="btn" type="button" data-ox-close>Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay ox-confirm" id="ox-confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="ox-confirm-title" aria-describedby="ox-confirm-text" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-card__header">
+        <div class="modal-card__heading">
+          <div class="modal-card__title" id="ox-confirm-title">Confirmer ?</div>
+        </div>
+      </div>
+      <div class="modal-card__body">
+        <p class="ox-modal-text" id="ox-confirm-text"></p>
+      </div>
+      <div class="modal-card__footer">
+        <button class="btn" type="button" data-ox-close>Annuler</button>
+        <button class="btn btn--danger" type="button" id="ox-confirm-btn">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
   </div><!-- /#app-shell -->
 
   <script src="/js/shortcuts.js?v=__APP_VERSION__"></script>
@@ -348,5 +467,11 @@
   <script src="/js/app-ui-network.js?v=__APP_VERSION__"></script>
   <script src="/js/notch-menu.js?v=__APP_VERSION__"></script>
   <script src="/js/app.js?v=__APP_VERSION__"></script>
+  <!-- feuille Alimentation + confirmation globale. -->
+  <script src="/js/shell.js?v=__APP_VERSION__"></script>
+  <script src="/js/settings.js?v=__APP_VERSION__"></script>
+  <script src="/js/settings-buttonbox.js?v=__APP_VERSION__"></script>
+  <script src="/js/fanatec-panel.js?v=__APP_VERSION__"></script>
+  <script src="/js/fanatec-tab.js?v=__APP_VERSION__"></script>
 </body>
 </html>

@@ -1,0 +1,354 @@
+COCKPIT OS — FONCTIONNALITÉS PAR ONGLET
+=======================================
+
+Ce document liste uniquement CE QUE L'APPLICATION FAIT : les informations
+affichées, les actions possibles et les différents états à prévoir. Il ne
+dit volontairement rien de la mise en page, de la disposition, des
+couleurs, des formes ou du style : tout cela est à proposer librement.
+
+
+CONTEXTE D'USAGE
+----------------
+Cockpit OS est une application tactile qui tourne sur une tablette Android
+(Samsung Galaxy Tab A8, écran 1920×1200, utilisée en paysage). La tablette
+est posée à côté d'un PC Windows (bureau ou cockpit de simulation de
+course) et sert de télécommande et d'écran de contrôle pour ce PC.
+
+- Utilisation au doigt uniquement, souvent à bout de bras, parfois en
+  pleine partie de jeu ou de course : les actions fréquentes doivent être
+  rapides à atteindre et à toucher, les informations lisibles d'un coup
+  d'œil.
+- Aucun défilement souhaité dans la plupart des écrans (exception
+  possible : longues listes de musique).
+- La tablette reste allumée en permanence ; le PC peut être éteint,
+  redémarré ou momentanément injoignable.
+- Langue de l'interface : français.
+
+L'application compte 6 onglets principaux : Raccourcis, Setup, Deezer,
+Automobile, Remote, Fanatec. L'onglet Automobile donne accès à deux
+tableaux de bord supplémentaires, Cockpit et Endurance, qui s'affichent en
+plein écran.
+
+
+FONCTIONS PRÉSENTES SUR TOUS LES ÉCRANS
+---------------------------------------
+Navigation
+- Passer d'un onglet à l'autre à tout moment.
+- Savoir sur quel onglet on se trouve.
+- Nom de l'application : « Cockpit OS ».
+
+Heure et date
+- Heure actuelle (heures:minutes) et date du jour (ex. « Jeudi 1 octobre »).
+
+État de la connexion au PC
+- 3 états : connecté, connexion / reconnexion en cours (avec le délai avant
+  le prochain essai, ex. « Reconnexion dans 8 s »), déconnecté.
+- Quand le PC est injoignable plus de quelques secondes : signaler
+  clairement « PC injoignable », indiquer que les commandes sont en pause
+  et que la reconnexion est automatique, proposer un bouton « Réessayer ».
+  Pendant ce temps, le contenu des onglets ne doit plus être actionnable
+  (un appui ne partirait nulle part) ; la navigation entre onglets reste
+  possible.
+
+Accès permanent à la musique et au jeu en cours
+Un résumé toujours visible, quel que soit l'onglet, avec deux parties :
+- Musique en cours : pochette, titre, artiste, et un indicateur animé
+  quand la musique joue réellement. États : aucune lecture / en pause /
+  en lecture.
+- Jeu en cours : nom du jeu. États : aucun jeu / lancement en cours / jeu
+  en cours d'exécution (détecté réellement sur le PC).
+- Toucher ce résumé ouvre un panneau de contrôle détaillé :
+  - Musique : grande pochette, titre, artiste, barre de progression
+    (temps écoulé / durée totale, on peut toucher ou faire glisser pour
+    avancer/reculer), boutons aléatoire, précédent, lecture/pause,
+    suivant, répétition (3 modes : désactivée, toute la liste, un seul
+    titre), volume général du PC avec bouton muet.
+    Quand rien n'est en lecture, ces commandes sont visiblement inactives.
+  - Jeu : nom du jeu, statut (inactif / lancement / en cours), temps de
+    jeu de la session et temps total (prévu, pas encore alimenté), bouton
+    « Fermer le jeu » (la fermeture à distance n'existe pas encore : le
+    bouton affiche pour l'instant un message expliquant qu'il faut fermer
+    le jeu depuis le PC).
+  - Le panneau se ferme par un bouton dédié ou en touchant à l'extérieur.
+
+Notifications
+- Messages courts et temporaires pour confirmer une action ou signaler une
+  erreur (ex. « Lancement de Firefox… », « Échec du démarrage de… »).
+  Deux natures : information et erreur.
+
+Confirmations
+- Toute action sensible ou irréversible (éteindre le PC, redémarrer,
+  fermer la session, fermer une application) demande une confirmation
+  explicite : question claire, conséquence expliquée, boutons Annuler /
+  Confirmer.
+
+
+ONGLET « RACCOURCIS »
+---------------------
+Rôle : agir sur le PC en un geste. C'est l'onglet affiché au démarrage.
+Contient 4 ensembles de fonctions.
+
+1. Apps rapides
+- Jusqu'à 8 applications choisies par l'utilisateur (configurées depuis
+  une application compagnon sur le PC), chacune avec sa vraie icône et son
+  nom. Les emplacements sont fixes : un emplacement vide reste vide.
+- Toucher une app la lance sur le PC (ou ramène sa fenêtre au premier plan
+  si elle est déjà ouverte).
+- Indicateur « déjà ouverte sur le PC » pour chaque app, mis à jour en
+  continu.
+- État « lancement en cours » pendant la demande.
+- Messages : « Aucune application configurée », chargement, erreur.
+
+2. Macros
+- Jusqu'à 4 macros (séquences d'actions préparées par l'utilisateur, ex.
+  « Mode course » = lancer SimHub, attendre 5 s, lancer le jeu).
+- Toucher une macro l'exécute ; la dernière macro activée reste signalée
+  comme « active » jusqu'à ce qu'une autre soit lancée.
+- États : chargement, en cours d'exécution, aucune macro disponible.
+
+3. Jeux
+- Bibliothèque de jeux choisis par l'utilisateur, avec la jaquette
+  officielle du jeu (récupérée automatiquement) ou, à défaut, un visuel
+  de remplacement propre à chaque jeu, et le nom du jeu.
+- Plusieurs pages de jeux si la liste est longue (environ 3 jeux à la
+  fois) : navigation par balayage du doigt et indicateur de page.
+- Toucher un jeu le lance. États par jeu : normal / lancement en cours /
+  en cours d'exécution sur le PC.
+- Messages : aucun jeu configuré, erreur de chargement avec « Réessayer ».
+
+4. Actions système
+- Verrouiller, Mettre en veille : action immédiate.
+- Fermer la session, Redémarrer : sensibles (confirmation).
+- Éteindre : la plus sensible (confirmation, doit se distinguer des
+  autres pour éviter un appui accidentel).
+- Les actions sensibles doivent être hiérarchisées par gravité.
+
+
+ONGLET « SETUP »
+----------------
+Rôle : surveiller et piloter l'état du PC.
+
+1. Système (supervision en temps réel, rafraîchi chaque seconde)
+Une entrée par composant, chacune avec un mini-historique d'utilisation
+(courbe des dernières secondes), un pourcentage d'utilisation et une ligne
+de détail :
+- Processeur : utilisation %, fréquence (ex. « 43 % · 2,30 GHz »).
+- Mémoire : utilisée / totale (ex. « 12,2 / 15,7 Go (77 %) »).
+- Chaque disque (C:, D:, E:…) : type (SSD / HDD) et activité.
+- Réseau Wi-Fi : débit descendant / montant (Mbit/s). Cette ligne
+  n'apparaît que sur un PC doté d'une carte Wi-Fi.
+- Carte graphique : nom, utilisation %, température.
+Toucher un composant ouvre sa vue détaillée (retoucher ou « Retour » la
+ferme), mise à jour en direct :
+- Grand graphique d'utilisation sur la dernière minute.
+- Statistiques : utilisation, et selon le composant vitesse actuelle,
+  nombre de processus, nombre de threads, durée de fonctionnement du PC.
+- Caractéristiques techniques (processeur) : vitesse de base, nombre de
+  cœurs, processeurs logiques, virtualisation, caches L2 / L3.
+
+2. Applications ouvertes
+- Une fiche par application ayant une fenêtre ouverte sur le PC : vraie
+  icône de l'application, nom, consommation CPU (%), mémoire (Mo), disque
+  (Mo/s), réseau (non disponible pour l'instant : afficher « — »).
+- Bouton « Fermer l'app » sur chaque fiche (avec confirmation, données non
+  enregistrées perdues).
+- Liste triée par ordre alphabétique (stable, ne doit pas bouger toute
+  seule), rafraîchie toutes les 2 secondes, paginée (environ 6 par page)
+  avec balayage du doigt et indicateur de page.
+- Message si aucune application détectée.
+
+3. Mixeur de volume
+- Une ligne par application qui émet du son sur le PC : icône, nom, bouton
+  muet (l'état muet doit être visible), curseur de volume 0-100 % avec la
+  valeur affichée.
+- Les changements faits sur le PC se reflètent en temps réel.
+- Sans la bibliothèque pycaw (voir README), le serveur affiche des sessions
+  d'exemple et non l'audio réel du PC.
+
+4. Réseau
+- Wi-Fi : activé / désactivé, nom du réseau connecté ou raison de
+  l'absence de réseau. Bluetooth : activé / désactivé, nombre d'appareils
+  connectés.
+- Appui court : activer / désactiver.
+- Appui long : panneau détaillé (l'existence de l'appui long doit être
+  suggérée à l'utilisateur) avec, pour chacun :
+  - Interrupteur activé / désactivé.
+  - Wi-Fi : liste des réseaux à proximité avec force du signal (3 niveaux)
+    et réseau connecté signalé ; toucher un réseau pour s'y connecter.
+  - Bluetooth : liste des appareils déjà appairés, connecté / déconnecté ;
+    toucher un appareil pour le connecter / déconnecter.
+  - États vides à prévoir : Wi-Fi indisponible (adaptateur introuvable),
+    Wi-Fi désactivé, réseaux non détectables (services de localisation
+    Windows désactivés : expliquer comment les activer), aucun réseau
+    détecté, Bluetooth désactivé, aucun appareil connu.
+
+
+ONGLET « DEEZER »
+-----------------
+Rôle : parcourir sa bibliothèque Deezer et lancer la lecture dans
+l'application Deezer du PC.
+
+Accueil
+- Titre « Ma Musique » et bouton pour actualiser la liste des playlists.
+- Avertissement (uniquement si détecté) : Deezer est ouvert sur le PC mais
+  pas via le raccourci dédié, donc la lecture précise, l'aléatoire et la
+  répétition ne fonctionneront pas ; expliquer comment y remédier.
+- « Mon Flow » : lance le mix personnalisé infini de Deezer.
+- « Mes Playlists » : couverture, nom, nombre de pistes.
+  - Tri : modifiées récemment, écoutées récemment, alphabétique, nombre de
+    pistes décroissant.
+  - Vue réduite (quelques playlists) ou « Tout afficher » / « Réduire ».
+  - En vue complète, chaque playlist propose « Lire » (lecture immédiate
+    sans l'ouvrir) et « Ouvrir » (voir ses morceaux).
+
+Recherche
+- Champ de recherche avec bouton d'effacement ; recherche automatique
+  pendant la frappe.
+- Filtres : Titre, Artiste, Album, Playlist.
+- Résultats selon le filtre : image, titre, sous-titre (artiste, nombre
+  d'albums, nombre de pistes…). Toucher un titre le lance ; un artiste,
+  un album ou une playlist s'ouvre.
+- Vider la recherche ramène à l'accueil.
+
+Détail d'une playlist ou d'un album
+- Couverture, titre, informations (nombre de pistes ou artiste).
+- « Lire tout ».
+- Tri des morceaux : ordre par défaut, ajoutés récemment, titre A-Z,
+  artiste A-Z.
+- Liste des morceaux (peut dépasser 1 000 titres) ; le morceau en cours de
+  lecture est signalé. Toucher un morceau le lance et enchaîne la suite.
+
+Détail d'un artiste
+- Photo et nom de l'artiste, liste de ses albums (toucher un album
+  l'ouvre).
+
+Navigation
+- Fil d'Ariane du parcours (Accueil > Artiste > Album…) avec retour en
+  arrière à n'importe quel niveau, et bouton Retour / Fermer.
+
+États
+- Chargements (playlists, morceaux, albums, résultats), listes vides
+  (« Aucune playlist trouvée », « Aucun résultat »…), erreurs de lecture.
+
+
+ONGLET « AUTOMOBILE »
+---------------------
+Rôle : point d'entrée vers deux tableaux de bord qui s'ouvrent en plein
+écran (le reste de l'interface est alors masqué).
+- Choix entre « Cockpit » (navigation, lecture en cours, statistiques) et
+  « Endurance » (tableau de bord de course temps réel).
+- En plein écran : un moyen de sortir et revenir au choix.
+
+Tableau de bord « COCKPIT » (esprit infodivertissement de voiture)
+Note : à ce jour, seule la musique est branchée sur des données réelles ;
+la navigation et les statistiques affichent des données de démonstration.
+- Navigation GPS : carte avec l'itinéraire et la position, statut
+  « guidage actif », prochaine instruction (distance + nom de rue), durée
+  restante, distance restante, heure d'arrivée estimée.
+- Lecture en cours : pochette, titre, artiste, progression (temps écoulé /
+  durée, toucher pour se déplacer), précédent, lecture/pause, suivant.
+- Statistiques véhicule : vitesse (km/h), batterie (%), autonomie (km).
+
+Tableau de bord « ENDURANCE » (course de simulation, données temps réel
+issues de SimHub, plusieurs mises à jour par seconde)
+Pilotage
+- Rapport engagé (très grande lisibilité requise), régime moteur.
+- Vitesse (km/h).
+- Pression sur l'accélérateur et le frein (0-100 %).
+- Delta : écart avec le meilleur tour de la session (en avance / en
+  retard).
+- Temps des 3 secteurs du tour en cours, chacun qualifié : record de la
+  piste, meilleur personnel de la session, ou normal ; remise à zéro à
+  chaque nouveau tour.
+- Température de la piste et de l'air.
+Voyants du véhicule (affichage + activation au toucher)
+- Phares, essuie-glaces (avec leur mode : 1, 2, auto), limiteur de
+  vitesse des stands, moteur allumé, DRS (disponible / activé).
+Session
+- Temps de course restant (HH:MM:SS), position, numéro du tour, heure dans
+  le jeu.
+Musique et son (accès secondaire pendant la course)
+- Lecteur complet : pochette, source (ex. Deezer), titre, artiste,
+  progression, aléatoire, précédent, lecture/pause, suivant, répétition,
+  volume général.
+- Mixeur de course à 4 canaux : Général, Jeu, Musique, Discord — chacun
+  avec muet et volume.
+Réglages électroniques de la voiture (à ce jour : affichage seulement ;
+la modification depuis la tablette n'est pas réalisée)
+- TC, TC Cut, TC Slip, barre antiroulis avant, ABS, répartition de
+  freinage (BB Bias), migration de freinage (BB Migr), barre antiroulis
+  arrière : valeur actuelle.
+- Rappel permanent en lecture seule des valeurs principales : TC / TC Cut
+  / TC Slip, antiroulis avant + arrière, ABS, répartition, migration.
+Commandes de cockpit (« button box »)
+- Phares, appel de phares, contact, démarreur, essuie-glaces, limiteur
+  stand, changement de vue caméra (avec la vue actuelle), Échap, Quitter.
+Pneus et freins (4 roues : avant gauche/droit, arrière gauche/droit)
+- Type de gomme (H, M, S, Pluie, Intermédiaire), température du pneu,
+  température du frein (avec seuils froid / optimal / chaud), pression
+  (PSI), usure (%).
+Carburant
+- Litres restants et niveau, énergie restante, temps de course tenable
+  avec le carburant actuel, litres à ajouter pour finir, consommation du
+  dernier tour, consommation moyenne des 5 derniers tours.
+Classement
+- Position, numéro de voiture et marque, pilote, écart au leader, écart
+  avec la voiture devant. La ligne du joueur doit ressortir.
+  (Numéro, marque et écart avec la voiture devant ne sont pas encore
+  disponibles et s'affichent « -- ».)
+Résumé des tours
+- Tour prédit, dernier tour, meilleur tour.
+Batterie hybride
+- Charge (%), puissance en régénération et en déploiement (kW). Alerte
+  quand la charge est critique (< 10 %) ou pleine (> 95 %).
+États
+- Télémétrie en direct ou hors ligne (aucune donnée reçue).
+
+
+ONGLET « REMOTE »
+-----------------
+Rôle : utiliser la tablette comme souris et clavier du PC.
+- Indicateur de connexion propre à cette fonction (connexion,
+  connecté, indisponible, déconnecté).
+- Pavé tactile : glisser = déplacer le curseur, toucher = clic gauche,
+  appui long = clic droit, deux doigts = défilement. Un rappel de ces
+  gestes doit être disponible. Retour visuel pendant le contact.
+- Raccourcis en un geste : Alt+Tab, touche Windows, Échap, capture
+  d'écran, Ctrl+Alt+Suppr, fermer la fenêtre, afficher le bureau.
+- Clavier AZERTY complet toujours disponible : lettres, chiffres et
+  symboles (avec leur second caractère via Maj), accents français,
+  Retour arrière, Entrée, Verr. Maj (état persistant visible), Maj, Ctrl,
+  Alt, Alt Gr, Windows (maintenus tant que le doigt est posé, pour faire
+  des combinaisons), Espace, flèches gauche / haut / bas / droite.
+
+
+ONGLET « FANATEC »
+------------------
+Rôle : point d'entrée vers le réglage du volant de simulation Fanatec.
+La lecture et le réglage de la base Podium DD1 se font dans le tableau de
+bord Endurance, page « Fanatec » (13 réglages, un pas à la fois, vérifiés par
+relecture ; enregistrement dans le profil et retour au profil avec
+confirmation). La base n'est jamais écrite en dehors d'une liste blanche de
+trames (voir fanatec/hid_base.py).
+- Rappel de l'état de connexion au PC (la tablette ne communique pas
+  directement avec le volant).
+- Bouton « Ouvrir l'app Fanatec » : ouvre l'application mobile officielle
+  Fanatec (réglages sans fil, télémétrie), ou sa fiche Play Store si elle
+  n'est pas installée.
+- Section « À venir » : pointe vers l'intégration réalisée dans Endurance >
+  Fanatec (voir ci-dessus). Écrire dans la base reste volontairement limité
+  (protocole non officiel) ; l'application Fanatec ouverte en même temps est
+  signalée par un avertissement.
+
+
+FONCTIONS ENVISAGÉES (NON DÉVELOPPÉES)
+--------------------------------------
+À titre d'information, pistes évoquées pour de futures versions :
+- Contrôle d'OBS Studio (enregistrement, streaming, scènes, clip des
+  30 dernières secondes).
+- Profils automatiques : appliquer une macro quand un jeu démarre.
+- Performances en jeu (FPS, temps d'image, température GPU).
+- Discord (micro / son coupés, qui parle).
+- Notifications du PC relayées sur la tablette.
+- Météo / agenda.
+- Version téléphone de l'application.

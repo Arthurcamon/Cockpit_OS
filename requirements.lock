@@ -1,0 +1,38 @@
+# Versions de référence du serveur (audit MNT-06) — `pip install -r requirements.lock` pour reproduire cet environnement.
+# Source : environnement de test de l'audit (Python 3.12, `pip freeze` du 31/10/2026). Ce n'est PAS un relevé de ton
+# environnement habituel : si tu veux figer celui-ci, lance `pip freeze > requirements.lock` dans ton venv.
+# Non figés ici (absents de cet environnement) : les paquets Windows (requirements-windows.txt) et l'app compagnon
+# (companion_app/requirements.txt). `requirements.txt` garde ses bornes minimales `>=`.
+annotated-doc==0.0.5
+annotated-types==0.8.0
+anyio==4.15.1
+certifi==2026.10.23
+click==8.5.0
+fastapi==0.162.0
+h11==0.16.0
+httpcore==1.0.9
+httptools==0.9.0
+httpx==0.28.1
+icoextract==0.3.1
+idna==3.20
+opentelemetry-api==1.45.1
+pefile==2024.8.26
+pillow==13.0.0
+psutil==7.2.2
+pydantic==2.14.1
+pydantic_core==2.50.1
+python-dotenv==1.2.4
+python-multipart==0.0.32
+PyYAML==6.0.3
+starlette==1.10.0
+typing-inspection==0.4.4
+typing_extensions==4.16.0
+uvicorn==0.54.0
+watchfiles==1.3.0
+websockets==17.3
+
+# Outils de test uniquement (tests/requirements-dev.txt)
+greenlet==3.5.6
+playwright==1.64.1
+pyee==14.0.0
+ruff==0.17.2

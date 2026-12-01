@@ -11,11 +11,13 @@ si absent/invalide, AVANT `accept()`. Ne pas retirer cette vérification.
 
 import asyncio
 import json
+import math
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from core.logger import get_logger
-from config import settings
+from config import settings  # noqa: F401
+from core.security import token_ok
 from services.remote_input import remote_input_service, PYNPUT_AVAILABLE
 
 logger = get_logger(__name__)
@@ -33,7 +35,7 @@ _IDLE_RELEASE_TIMEOUT_S = 15.0
 
 @router.websocket("/ws/remote")
 async def websocket_remote_endpoint(websocket: WebSocket):
-    if websocket.query_params.get("token") != settings.AUTH_TOKEN:
+    if not token_ok(websocket.query_params.get("token")):
         await websocket.close(code=1008)
         return
 
@@ -80,8 +82,8 @@ async def websocket_remote_endpoint(websocket: WebSocket):
 
 def _dispatch(msg: dict) -> None:
     """Actions rapides (mouvement, clic, molette, touche seule) : appelées
-    directement, comme core/websocket.py::_handle_game_action le fait déjà
-    pour pyautogui — ce sont de simples appels ctypes, pas d'E/S bloquante.
+    directement — ce sont de simples appels ctypes, pas d'E/S bloquante
+    (core/websocket.py::_handle_game_action passe, lui, par un thread).
     Seul `run_shortcut` (plusieurs touches, délais entre étapes) passe par un
     thread, voir plus bas."""
     t = msg.get("type")
@@ -90,8 +92,10 @@ def _dispatch(msg: dict) -> None:
         remote_input_service.move(_num(msg.get("dx")), _num(msg.get("dy")))
 
     elif t == "mouse.click":
-        button = "right" if msg.get("button") == "right" else "left"
-        remote_input_service.click(button)
+        button = msg.get("button") if msg.get("button") in ("right", "middle") else "left"
+        # Le clic reste enfoncé ~60 ms (voir remote_input._CLICK_HOLD_S) : dans un
+        # thread, pour ne pas figer la boucle asyncio (et les mouvements suivants).
+        _run_in_thread(remote_input_service.click, button)
 
     elif t == "mouse.scroll":
         remote_input_service.scroll(int(_num(msg.get("dy"))))
@@ -114,18 +118,40 @@ def _dispatch(msg: dict) -> None:
         if isinstance(name, str) and name:
             remote_input_service.modifier_up(name)
 
+    elif t == "ping":
+        pass    # signe de vie envoyé pendant un Alt+Tab maintenu : réarme le filet d'inactivité (voir plus haut)
+
     elif t == "shortcut":
         name = msg.get("name")
         if isinstance(name, str) and name:
             # Délais entre étapes (~30ms x jusqu'à 6, voir remote_input.py) :
             # ne doit pas geler la boucle asyncio pendant ce temps.
-            asyncio.get_event_loop().run_in_executor(
-                None, remote_input_service.run_shortcut, name
-            )
+            _run_in_thread(remote_input_service.run_shortcut, name)
+
+
+def _run_in_thread(func, *args) -> None:
+    """Exécute `func` dans un thread SANS attendre, en lisant son exception (sinon elle n'est jamais journalisée)."""
+    future = asyncio.get_running_loop().run_in_executor(None, func, *args)
+
+    def _log(fut):
+        if not fut.cancelled() and fut.exception() is not None:
+            logger.warning(f"Remote : {getattr(func, '__name__', func)} a échoué : {fut.exception()!r}")
+    future.add_done_callback(_log)
+
+
+# Plus grand déplacement accepté en un message (pixels / crans de molette) : au-delà, la valeur est absurde.
+_MAX_STEP = 10000.0
 
 
 def _num(v) -> float:
-    try:
-        return float(v)
-    except (TypeError, ValueError):
+    """Nombre fini et borné, sinon 0. `json.loads` accepte NaN / Infinity, que `int()` refuse en levant une
+    exception qui fermait toute la connexion Remote (audit ASY-07)."""
+    if isinstance(v, bool):
         return 0.0
+    try:
+        f = float(v)
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    if not math.isfinite(f):
+        return 0.0
+    return max(-_MAX_STEP, min(_MAX_STEP, f))

@@ -1,15 +1,14 @@
 """
 Cockpit OS — App compagnon PC (fenêtre principale).
 
-Les 5 onglets du plan sont tous implémentés (étapes 6-10). Comportement
+Les 5 onglets (Serveur, Apps & Jeux, Macros, Appareils connectés, Diagnostic) sont implémentés. Comportement
 system tray (étape 11) : fermer la fenêtre (✕) la minimise dans le tray
 au lieu de quitter — seul "Quitter" depuis le menu du tray ferme
 réellement l'app (voir companion_app/tray.py pour la confirmation avant
 d'arrêter le serveur).
 
 Un unique ServerController est créé ici et partagé entre tous les onglets
-qui en ont besoin (Serveur pour le piloter, Performance pour lire le PID
-du process qu'il gère) et le TrayIcon — personne d'autre ne doit créer son
+qui en ont besoin (Serveur pour le piloter) et le TrayIcon — personne d'autre ne doit créer son
 propre ServerController, sous peine de piloter/lire un process différent
 de celui réellement affiché dans l'onglet Serveur.
 """
@@ -24,17 +23,14 @@ from companion_app.server_control import ServerController
 from companion_app.tray import TrayIcon
 from companion_app.tabs import (
     server_tab,
-    performance_tab,
     apps_games_tab,
     macros_tab,
     devices_tab,
+    diagnostic_tab,
 )
 
-# Ordre des onglets = ordre du volet B du plan (Serveur, Apps & Jeux,
-# Macros, Appareils connectés, Performance) — Performance placé en dernier
-# dans le TabView malgré son numéro d'étape (7) plus bas que Apps & Jeux
-# (8)/Macros (9)/Appareils (10) : l'ORDRE D'AFFICHAGE suit le plan, pas
-# l'ordre d'implémentation. Chaque build_fn a la signature (parent,
+# Ordre des onglets : Serveur, Apps & Jeux, Macros, Appareils connectés
+# (l'onglet Performance a été retiré le 2026-11-17). Chaque build_fn a la signature (parent,
 # controller) — même les onglets qui n'utilisent pas encore le
 # ServerController (Apps & Jeux, Macros), pour une signature uniforme.
 TABS = [
@@ -42,7 +38,7 @@ TABS = [
     ("Apps & Jeux", apps_games_tab.build),
     ("Macros", macros_tab.build),
     ("Appareils connectés", devices_tab.build),
-    ("Performance", performance_tab.build),
+    ("Diagnostic", diagnostic_tab.build),     # S7 : état de course, forcer, bascules
 ]
 
 def _restyle_tab_buttons(tabview: ctk.CTkTabview) -> None:
@@ -65,7 +61,7 @@ class CompanionApp(ctk.CTk, TkinterDnD.DnDWrapper):
     TkinterDnD._require (voir onglet Apps & Jeux, étape 8, seul
     utilisateur du drag-and-drop pour l'instant)."""
 
-    def __init__(self):
+    def __init__(self, controller: ServerController | None = None, startup: bool = False):
         super().__init__()
         self.TkdndVersion = TkinterDnD._require(self)
 
@@ -82,7 +78,8 @@ class CompanionApp(ctk.CTk, TkinterDnD.DnDWrapper):
         self.minsize(980, 860)
         self.configure(fg_color=theme.BG_APP)
 
-        self.server_controller = ServerController()
+        # Contrôleur déjà créé (et serveur déjà lancé) par main.py en démarrage Windows ; sinon un neuf.
+        self.server_controller = controller or ServerController()
         # Reprise en main d'une instance orpheline (voir ServerController.
         # reclaim_external_instance) AVANT de construire les onglets/le tray
         # — server_tab.py lit controller.state/log_queue via ses propres
@@ -92,7 +89,7 @@ class CompanionApp(ctk.CTk, TkinterDnD.DnDWrapper):
         # self.tray_icon = TrayIcon(...) plus bas) — il faut donc que
         # l'état "running" soit déjà en place avant cet instant pour que le
         # menu du tray affiche "Arrêter le serveur" dès le départ.
-        if self.server_controller.reclaim_external_instance():
+        if not self.server_controller.is_running and self.server_controller.reclaim_external_instance():
             self.server_controller.start()
         self._build_layout()
 
@@ -110,6 +107,10 @@ class CompanionApp(ctk.CTk, TkinterDnD.DnDWrapper):
         # de masquer la fenêtre dans le tray : l'app ne doit pas continuer à
         # tourner en arrière-plan après un clic sur la croix.
         self.protocol("WM_DELETE_WINDOW", lambda: self.tray_icon.quit_app())
+
+        # Démarrage avec Windows : fenêtre cachée, l'app vit dans le tray (« Afficher » la rouvre).
+        if startup:
+            self.withdraw()
 
     def _build_layout(self) -> None:
         self.grid_columnconfigure(0, weight=1)
@@ -178,7 +179,7 @@ class CompanionApp(ctk.CTk, TkinterDnD.DnDWrapper):
         _restyle_tab_buttons(tabview)
 
 
-def run() -> None:
+def run(controller: ServerController | None = None, startup: bool = False) -> None:
     theme.apply_theme()
-    app = CompanionApp()
+    app = CompanionApp(controller=controller, startup=startup)
     app.mainloop()

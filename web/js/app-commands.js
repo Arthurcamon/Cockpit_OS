@@ -56,6 +56,35 @@ var Media = {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
+// File d'attente musicale — gérée par le SERVEUR (S4, services/deezer_queue.py) et partagée avec l'iPad.
+// Le navigateur n'en garde aucune copie : il envoie des demandes et suit `queue.state` (State.queue).
+// « Suivant » / « Précédent » restent de simples Media.command : le serveur passe par la file quand elle est active.
+// ═══════════════════════════════════════════════════════════════════════════
+
+var Queue = {
+  // Piste compacte envoyée au serveur (une liste de 2 000 pistes Deezer complètes pèserait plus d'un méga-octet).
+  compact: function(t) {
+    var artist = t.artist && typeof t.artist === 'object' ? t.artist.name : t.artist;
+    var album = t.album && typeof t.album === 'object' ? t.album : null;
+    return { id: t.id, title: t.title || '', artist: artist || '', cover: t.cover || (album && (album.cover_small || album.cover)) || '', duration: t.duration || 0 };
+  },
+  // Remplace la file par `tracks` (dans l'ordre affiché) et joue la piste `index`.
+  play: function(tracks, index, source) {
+    var list = [];
+    for (var i = 0; i < tracks.length && i < 2000; i++) if (tracks[i] && tracks[i].id) list.push(Queue.compact(tracks[i]));
+    if (!list.length) return;
+    send({ type: 'queue.play', tracks: list, index: index || 0, source: source || null });
+  },
+  jump: function(index) { send({ type: 'queue.jump', index: index }); },
+  add: function(tracks, position) { send({ type: 'queue.add', tracks: tracks.map(Queue.compact), position: position || 'end' }); },
+  remove: function(index) { send({ type: 'queue.remove', index: index }); },
+  move: function(from, to) { send({ type: 'queue.move', from: from, to: to }); },
+  clear: function() { send({ type: 'queue.clear' }); },
+  // Identifiant de la piste en cours dans la file (ou null si la file est inactive)
+  currentId: function() { return State.queue && State.queue.active && State.queue.current ? State.queue.current.id : null; }
+};
+
+// ═══════════════════════════════════════════════════════════════════════════
 // Commandes Deezer
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -67,37 +96,6 @@ var Deezer = {
     if (playlistId != null) msg.playlist_id = playlistId;
     if (albumId != null) msg.album_id = albumId;
     if (index !== undefined && index !== null) msg.index = index;
-    console.log("[Deezer] Envoi de deezer.play via WebSocket :", msg);
-    send(msg);
-  },
-  playTrackIsolated: function(trackId, title) {
-    var queueTrackIds = [];
-    if (State.customQueueActive && State.customQueue && State.customQueue.length > 0) {
-      if (State.customQueue[State.customQueueIndex] && String(State.customQueue[State.customQueueIndex].id) === String(trackId)) {
-        var slice = State.customQueue.slice(State.customQueueIndex, State.customQueueIndex + 100);
-        queueTrackIds = slice.map(function(t) { return t.id; });
-      } else {
-        var idx = State.customQueue.findIndex(function(t) { return String(t.id) === String(trackId); });
-        if (idx !== -1) {
-          State.customQueueIndex = idx;
-          var slice = State.customQueue.slice(idx, idx + 100);
-          queueTrackIds = slice.map(function(t) { return t.id; });
-        } else {
-          queueTrackIds = [trackId];
-        }
-      }
-    } else {
-      queueTrackIds = [trackId];
-    }
-
-    var msg = {
-      type: 'deezer.play',
-      track_id: trackId,
-      title: title,
-      source: 'queue_isolated',
-      queue_track_ids: queueTrackIds
-    };
-    console.log("[Deezer] Envoi de deezer.play (isolé avec liste de queue) :", msg);
     send(msg);
   },
   playFlow: function() {
@@ -145,7 +143,6 @@ var Deezer = {
       if (State.currentView === 'tracks' && State.tracksContext && String(State.tracksContext.playlistId) === String(playlistId)) {
         var cached = State.playlistTracksCache[playlistId];
         if (cached && cached.tracks && cached.tracks.length > 0) {
-          console.log("[Cache client] Rendu différé depuis le cache pour la playlist", playlistId);
           UI.renderTracks(cached.tracks, { playlistId: playlistId });
         }
 

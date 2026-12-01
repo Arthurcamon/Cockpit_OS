@@ -1,0 +1,9 @@
+Liste de fonction à ajouté dans l'app déjà exitante:
+1- le bouton wifi ne fonctionne pas, tu peux le déasctivé et affiché une notification si cliqué qui dit qu'il sera implémenté plus tard.
+2- dans les volumes de l'onglet setup, met le premier comme le volume principale. Si il y as plus de 4 volumes en même temps, fait de la pgination.
+3- Dans le compagnons, le sélecteur "au démarage de Windows", ce n'est pas que pour le compagnon mais aussi pour le serveur. et fait en sorte qu'il se lance plus vite au démarage.
+4- Dans le compagnons, tu peux dégagé la l'onglet Performance.
+5- adapte dans le compagnon le placement des app avec la nouvelle disposition.
+6- ajoute un raccourcis ou si je clique sur l'affiche de la musique dans la Notch, cela met met dans un lecteur avec la liste de lecture et autre. C'est comme dans la maquette Nothing_OS.
+7- ajoute en bandeau en bas de l'onglet Deezer l'accès à ce lecteur.
+8- dans l'onglet remote, la majorité des boutons sur la droite sont déjà géré par la partie curseur. Je veux juste que tu garde les 2 cliques et trouve quoi mettre à cette endroit d'utile et en lien. (dans le pavé tactile, garde juste les fonction de clique gauche et défilement et du curseur).

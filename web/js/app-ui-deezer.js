@@ -26,8 +26,6 @@ UI.renderPlaylists = function(playlists) {
     State.playlistSortMode = sortSelectEl.value;
   }
 
-  console.log("[Deezer] Tri des playlists en cours. Mode =", State.playlistSortMode);
-
   try {
     if (State.playlistSortMode === 'opened') {
       // Tri par date de dernière ouverture (dz_playlist_history)
@@ -101,10 +99,8 @@ UI.renderPlaylists = function(playlists) {
   // grand vide sous une seule ligne, cf. retour utilisateur 2026-09-05)
   var playlistsToRender = playlists;
   if (!State.playlistsExpanded) {
-    playlistsToRender = playlists.slice(0, 10);
+    playlistsToRender = playlists.slice(0, 8);
   }
-
-  console.log("[Deezer] Rendu des playlists : expanded =", State.playlistsExpanded, "nb_rendu =", playlistsToRender.length, "sur total =", playlists.length);
 
   grid.innerHTML = '';
 
@@ -184,7 +180,7 @@ UI.renderPlaylists = function(playlists) {
   // Synchroniser le bouton d'affichage (Tout afficher vs Afficher moins)
   var toggleBtn = el('dz-toggle-playlists');
   if (toggleBtn) {
-    if (playlists.length <= 10) {
+    if (playlists.length <= 8) {
       toggleBtn.style.display = 'none';
     } else {
       toggleBtn.style.display = 'block';
@@ -216,7 +212,6 @@ UI.renderTracks = function(tracks, context) {
       }
     }
     if (isIdentical && contextMatches) {
-      console.log("[Deezer] Liste de morceaux identique détectée, évitement d'un re-rendu inutile.");
       return;
     }
   }
@@ -291,15 +286,9 @@ UI.renderTracksOnly = function(tracks, context) {
   var playAllBtn = el('dz-play-all');
   if (playAllBtn && tracks[0]) {
     playAllBtn.onclick = function() {
-      console.log("[Queue] 'Lire tout' cliqué. Initialisation de la file avec " + tracks.length + " morceaux.");
-      State.customQueue = tracks.slice();
-      State.customQueueIndex = 0;
-      State.customQueueActive = true;
-      State.queueTransitionTriggered = false;
-      State.lastPlayInitiatedAt = Date.now();
-
       highlightActiveTrackInUI(tracks[0].id);
-      Deezer.playTrackIsolated(tracks[0].id, tracks[0].title);
+      Queue.play(tracks, 0, { type: playlistId !== null ? 'playlist' : (albumId !== null ? 'album' : 'liste'), id: playlistId !== null ? playlistId : albumId });
+      if (typeof openPlayerView === 'function') openPlayerView();
     };
   }
 
@@ -315,8 +304,8 @@ UI.renderTracksOnly = function(tracks, context) {
 
   // Déterminer le morceau à mettre en surbrillance lors du rendu
   var activeTrackId = null;
-  if (State.customQueueActive && State.customQueue && State.customQueue[State.customQueueIndex]) {
-    activeTrackId = State.customQueue[State.customQueueIndex].id;
+  if (Queue.currentId() !== null) {
+    activeTrackId = Queue.currentId();
   } else if (State.mediaState && State.mediaState.track_id) {
     activeTrackId = State.mediaState.track_id;
   }
@@ -371,15 +360,8 @@ UI.renderTracksOnly = function(tracks, context) {
 
       (function(trackIdx, trackObj) {
         item.addEventListener('click', function() {
-          console.log("[Queue] Morceau cliqué à l'index " + trackIdx + ". Initialisation de la file avec " + tracks.length + " morceaux.");
-          State.customQueue = tracks.slice();
-          State.customQueueIndex = trackIdx;
-          State.customQueueActive = true;
-          State.queueTransitionTriggered = false;
-          State.lastPlayInitiatedAt = Date.now();
-
           highlightActiveTrackInUI(trackObj.id);
-          Deezer.playTrackIsolated(trackObj.id, trackObj.title);
+          Queue.play(tracks, trackIdx, { type: playlistId !== null ? 'playlist' : (albumId !== null ? 'album' : 'liste'), id: playlistId !== null ? playlistId : albumId });
         });
       })(i, track);
 
@@ -404,7 +386,6 @@ UI.renderTracksOnly = function(tracks, context) {
     }
 
     if (targetIndex !== -1 && targetIndex >= index) {
-      console.log("[LazyLoad] Rendu forcé des pistes jusqu'à l'index " + targetIndex + " pour trouver le morceau actif.");
       while (index <= targetIndex && index < tracks.length) {
         renderNextChunk();
       }
@@ -478,6 +459,7 @@ UI.renderSearchResults = function(results, filter) {
   var title = el('dz-search-title');
   if (!list) return;
 
+  list.setAttribute('data-filter', filter || 'track');
   if (title) title.textContent = results.length + ' résultat' + (results.length > 1 ? 's' : '');
 
   if (!results.length) {
@@ -546,7 +528,7 @@ function createCard(options) {
     '<div class="card__cover">' +
       (cover
         ? '<img src="' + esc(cover) + '" alt="' + esc(title) + '" loading="lazy" />'
-        : '<div class="card__cover-placeholder">♪</div>'
+        : '<div class="card__cover-placeholder"><svg class="ox-ic" aria-hidden="true"><use href="#i-music"/></svg></div>'
       ) +
       '<div class="card__play-overlay">' +
         '<div class="card__play-btn">' +
@@ -569,25 +551,26 @@ function createResultItem(item, filter) {
   var cover = '', title = '', sub = '', onClick = function() {};
 
   if (filter === 'track') {
-    cover = item.album ? item.album.cover_small : '';
+    // Pochettes « medium » : les vignettes « small » (56 px) sont affichées à 72 px (liste) ou 230 px (grille) = floues.
+    cover = item.album ? (item.album.cover_medium || item.album.cover_small || '') : '';
     title = item.title || '';
     var artistName = item.artist ? item.artist.name : null;
     var albumTitle = item.album ? item.album.title : null;
     sub = [artistName, albumTitle].filter(Boolean).join(' • ');
     onClick = function() { Deezer.playTrack(item.id, item.title); };
   } else if (filter === 'artist') {
-    cover = item.picture_small || item.picture || '';
+    cover = item.picture_medium || item.picture_small || item.picture || '';
     title = item.name || '';
     sub = item.nb_album ? item.nb_album + ' albums' : '';
     onClick = function() { Deezer.openArtist(item.id, item.name, item.picture_medium); };
   } else if (filter === 'album') {
-    cover = item.cover_small || item.cover || '';
+    cover = item.cover_medium || item.cover_small || item.cover || '';
     title = item.title || '';
     sub = (item.artist ? item.artist.name : null) || '';
     var artistNameAlbum = item.artist ? item.artist.name : '';
     onClick = function() { Deezer.openAlbum(item.id, item.title, item.cover_medium, artistNameAlbum); };
   } else if (filter === 'playlist') {
-    cover = item.picture_small || '';
+    cover = item.picture_medium || item.picture_small || '';
     title = item.title || '';
     sub = item.nb_tracks ? item.nb_tracks + ' pistes' : '';
     onClick = function() { Deezer.openPlaylist(item.id, item.title, item.picture_medium, sub); };
@@ -596,7 +579,7 @@ function createResultItem(item, filter) {
   div.innerHTML =
     (cover
       ? '<img class="result-item__img" src="' + esc(cover) + '" alt="' + esc(title) + '" loading="lazy" />'
-      : '<div class="result-item__img result-item__img--placeholder">♪</div>'
+      : '<div class="result-item__img result-item__img--placeholder"><svg class="ox-ic" aria-hidden="true"><use href="#i-music"/></svg></div>'
     ) +
     '<div class="result-item__info">' +
       '<p class="result-item__title">' + esc(title) + '</p>' +
@@ -609,3 +592,28 @@ function createResultItem(item, filter) {
   div.addEventListener('click', onClick);
   return div;
 }
+
+// ── « À suivre » du lecteur plein écran : prochains titres de la file de lecture de l'app ─────────────
+UI.renderPlayerQueue = function() {
+  var box = el('dzp-queue-box');
+  var list = el('dzp-queue');
+  if (!box || !list) return;
+  var q = (State.queue && State.queue.active && State.queue.upcoming) ? State.queue.upcoming : [];       // 4 suivantes, envoyées par le serveur
+  var key = q.map(function(t) { return t.id; }).join(',');
+  box.hidden = !q.length;
+  if (list.getAttribute('data-key') === key) return;
+  list.setAttribute('data-key', key);
+  list.innerHTML = '';
+  q.forEach(function(t) {
+    var cover = t.cover || '';
+    var artist = t.artist || '';
+    var row = document.createElement('div');
+    row.className = 'result-item dz-player__q-item';
+    row.innerHTML =
+      (cover ? '<img class="result-item__img" src="' + esc(cover) + '" alt="" loading="lazy" />'
+             : '<div class="result-item__img result-item__img--placeholder"><svg class="ox-ic" aria-hidden="true"><use href="#i-music"/></svg></div>') +
+      '<div class="result-item__info"><p class="result-item__title">' + esc(t.title || '') + '</p>' +
+      (artist ? '<p class="result-item__sub">' + esc(artist) + '</p>' : '') + '</div>';
+    list.appendChild(row);
+  });
+};

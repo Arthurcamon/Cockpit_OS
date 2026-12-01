@@ -1,0 +1,36 @@
+# Outillage qualité (audit lot J, constats MNT-07 / TST-01). Ne change rien au fonctionnement du serveur.
+#   ruff check .                                   -> analyse statique
+#   python tests/run_quality.py                    -> ruff + tests d'audit (équivalent d'une CI locale)
+#   python -m pytest tests/audit/pytest_suites.py  -> les mêmes suites d'audit, une par test pytest
+
+[tool.ruff]
+target-version = "py312"
+line-length = 200
+extend-exclude = ["archive", "reference", "docs", "fanatec_spike", "assets", "web", "tests/.output"]
+
+[tool.ruff.lint]
+# Jeu de règles volontairement restreint : bugs probables seulement (le jeu par défaut produit ~440 remarques de style).
+#   F = pyflakes (noms indéfinis, imports et variables inutilisés), E9 = erreurs de syntaxe, PLE = erreurs pylint,
+#   B = bugbear (pièges), ASYNC = appels bloquants dans une coroutine.
+select = ["F", "E9", "PLE", "B", "ASYNC"]
+ignore = [
+    "B905",     # zip() sans strict= : style, zip() de longueurs égales dans le code
+    "B008",     # appel de fonction en argument par défaut : idiome FastAPI (Depends)
+    "B904",     # raise ... from : style
+    "B007",     # variable de boucle inutilisée : style
+    "B023",     # fermeture dans une boucle : ces cas sont revus à la main
+    "ASYNC109", # paramètre « timeout » dans une coroutine : API interne (services/deezer_player.py)
+    "ASYNC220", # Popen dans une coroutine : lancement non bloquant (core/shortcuts.py, services/deezer_player.py)
+    "ASYNC240", # Path.exists()/stat() dans une coroutine : accès disque très court (services/steam_covers.py)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Les tests sont des scripts exécutés (import après sys.path/sandbox, noms réutilisés) : seuls les vrais bugs comptent.
+"tests/**" = ["E402", "F401", "B018", "B011", "ASYNC", "B"]
+
+[tool.pytest.ini_options]
+# Les scripts de tests existants (tests/test_*.py, tests/audit/test_*.py) ne sont PAS des tests pytest : ils s'exécutent à l'import.
+# pytest ne collecte donc que l'enveloppe tests/audit/pytest_suites.py, qui les lance chacun en sous-processus.
+testpaths = ["tests/audit"]
+python_files = ["pytest_*.py"]
+markers = ["slow: tests avec navigateur Edge (plusieurs minutes)"]

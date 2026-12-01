@@ -3,10 +3,6 @@ Cockpit OS — Point d'entrée principal
 Lance le serveur FastAPI et initialise tous les services.
 """
 
-import asyncio
-import signal
-import sys
-
 import uvicorn
 
 from config import settings
@@ -16,18 +12,26 @@ from core.app import create_app
 logger = get_logger(__name__)
 
 
-def handle_shutdown(signum, frame):
-    """Gestion propre de l'arrêt (Ctrl+C ou signal système)."""
-    logger.info("Signal d'arrêt reçu. Fermeture de Cockpit OS...")
-    sys.exit(0)
+def build_config(app) -> uvicorn.Config:
+    """Configuration d'Uvicorn (séparée de main() pour pouvoir être vérifiée sans lancer le serveur)."""
+    return uvicorn.Config(
+        app=app,
+        host=settings.HOST,
+        port=settings.PORT,
+        log_level="info" if not settings.DEBUG else "debug",
+        # Pings WebSocket de protocole (le navigateur répond tout seul, sans code côté page) : une connexion
+        # morte (tablette en veille, Wi-Fi coupé sans fermeture du socket) est retirée au lieu de rester
+        # comptée comme client — ce qui maintenait les sondages média/audio/jeu et le netsh du Wi-Fi pour
+        # personne (audit ASY-04). Le délai large (WS_PING_TIMEOUT) tolère un appel Windows qui occupe la boucle.
+        # Pas de rechargement automatique : il n'agit que via uvicorn.run() avec une chaîne d'import, jamais avec
+        # Server.run() (audit ASY-05) ; Ctrl+C et l'arrêt système sont gérés par Uvicorn lui-même.
+        ws_ping_interval=settings.WS_PING_INTERVAL,
+        ws_ping_timeout=settings.WS_PING_TIMEOUT,
+    )
 
 
 def main():
     """Point d'entrée principal de Cockpit OS."""
-    # Gestion des signaux d'arrêt
-    signal.signal(signal.SIGINT, handle_shutdown)
-    signal.signal(signal.SIGTERM, handle_shutdown)
-
     logger.info("=" * 50)
     logger.info("  Cockpit OS — Démarrage")
     logger.info(f"  Serveur : http://{settings.HOST}:{settings.PORT}")
@@ -40,20 +44,7 @@ def main():
     app = create_app()
 
     # Configuration du serveur uvicorn
-    config = uvicorn.Config(
-        app=app,
-        host=settings.HOST,
-        port=settings.PORT,
-        log_level="info" if not settings.DEBUG else "debug",
-        reload=settings.DEBUG,
-        # Désactive les pings automatiques WebSocket côté uvicorn.
-        # Les winsdk IAsyncOperation peuvent occuper l'event loop quelques
-        # centaines de ms — avec un ping_timeout court cela provoque des
-        # déconnexions "keepalive ping timeout" qui empêchent les contrôles
-        # de fonctionner. On gère la reconnexion côté frontend.
-        ws_ping_interval=None,
-        ws_ping_timeout=None,
-    )
+    config = build_config(app)
 
     server = uvicorn.Server(config)
 

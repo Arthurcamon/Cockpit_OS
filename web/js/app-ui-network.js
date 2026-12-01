@@ -22,8 +22,9 @@ var NET_ICONS = {
   location: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>'
 };
 
-function netEmptyStateHtml(icon, title, sub) {
-  return '<div class="empty-state"><div class="ic">' + NET_ICONS[icon] + '</div>' +
+// err : vrai pour une panne (adaptateur absent, état inconnu) — classe is-error, pastille rouge sous Nothing (A3).
+function netEmptyStateHtml(icon, title, sub, err) {
+  return '<div class="empty-state' + (err ? ' is-error' : '') + '"><div class="ic">' + NET_ICONS[icon] + '</div>' +
     '<div class="t">' + esc(title) + '</div><div class="s">' + esc(sub) + '</div></div>';
 }
 
@@ -46,7 +47,7 @@ function renderWifiOverlayColumn(state) {
   if (!list) return;
 
   if (!state || state.error) {
-    list.innerHTML = netEmptyStateHtml('wifi', 'Wi-Fi indisponible', (state && state.error) || 'Adaptateur introuvable');
+    list.innerHTML = netEmptyStateHtml('wifi', 'Wi-Fi indisponible', (state && state.error) || 'Adaptateur introuvable', true);
     return;
   }
   if (!enabled) {
@@ -90,6 +91,11 @@ function renderBluetoothOverlayColumn(bt) {
   if (sw) sw.classList.toggle('on', enabled);
   if (!list) return;
 
+  if (bt && bt.unavailable) {
+    list.innerHTML = netEmptyStateHtml('bluetooth', 'Bluetooth indisponible', bt.reason || 'État du Bluetooth inconnu', true);
+    return;
+  }
+
   if (!enabled) {
     list.innerHTML = netEmptyStateHtml('bluetooth', 'Bluetooth désactivé', 'Activez le Bluetooth pour voir les appareils appairés.');
     return;
@@ -124,6 +130,8 @@ UI.updateSetupWifi = function(state) {
   if (card) {
     var enabled = !!(state && state.enabled);
     card.classList.toggle('on', enabled);
+    card.classList.toggle('is-disabled', WIFI_DISABLED);
+    card.setAttribute('aria-disabled', WIFI_DISABLED ? 'true' : 'false');
     var sub = card.querySelector('.s');
     var stateEl = card.querySelector('.state');
     if (!state || state.error) {
@@ -153,15 +161,27 @@ UI.updateSetupBluetooth = function(audioState) {
     var sub = card.querySelector('.s');
     var stateEl = card.querySelector('.state');
     var devices = (bt && bt.devices) || [];
-    if (sub) sub.textContent = enabled ? (devices.length ? devices.length + ' appareil' + (devices.length > 1 ? 's' : '') : 'Aucun appareil') : '';
-    if (stateEl) stateEl.textContent = enabled ? 'Activé' : 'Désactivé';
+    if (bt && bt.unavailable) {
+      card.classList.remove('on');
+      if (sub) sub.textContent = 'Indisponible';
+      if (stateEl) stateEl.textContent = '—';
+    } else {
+      if (sub) sub.textContent = enabled ? (devices.length ? devices.length + ' appareil' + (devices.length > 1 ? 's' : '') : 'Aucun appareil') : '';
+      if (stateEl) stateEl.textContent = enabled ? 'Activé' : 'Désactivé';
+    }
   }
   renderBluetoothOverlayColumn(bt);
   initNetCards();
 };
 
 // ── Actions ──────────────────────────────────────────────────────────────
+// Wi-Fi : la bascule ne fonctionne pas encore. La tuile est grisée (is-disabled) et une notification
+// l'explique ; pour réactiver, supprimer WIFI_DISABLED et la classe posée dans updateSetupWifi.
+var WIFI_DISABLED = true;
+UI.wifiNotReady = function() { UI.showToast('Le Wi-Fi sera disponible dans une prochaine version.', 'info'); };
+
 UI.toggleWifiPower = function(enabled) {
+  if (WIFI_DISABLED) { UI.wifiNotReady(); return; }
   send({ type: 'wifi.command', command: 'wifi.toggle', enabled: enabled });
   UI.showToast('Wi-Fi ' + (enabled ? 'activé' : 'désactivé'), 'info');
 };
@@ -201,6 +221,7 @@ function initNetCards() {
     card.addEventListener('pointerdown', function() {
       longPressed = false;
       clearTimer();
+      if (WIFI_DISABLED && card === wifiCard) return;
       pressTimer = setTimeout(function() {
         longPressed = true;
         UI.openNetOverlay();

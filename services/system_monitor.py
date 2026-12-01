@@ -29,6 +29,9 @@ IS_WINDOWS = platform.system() == "Windows"
 # service étant interrogé ~1x/s dès qu'un client est connecté, l'absence
 # de ce flag se traduisait par une invite de commandes vide qui flashait
 # en continu pendant toute la connexion.
+# Délai de la commande WMI groupée : 3,2 à 4,1 s mesurés sur le PC de jeu (audit FUN-01) ; marge ×2,5.
+_WMI_TIMEOUT_S = 10
+
 _CREATE_NO_WINDOW = subprocess.CREATE_NO_WINDOW if IS_WINDOWS else 0
 
 try:
@@ -95,6 +98,7 @@ class SystemMonitorService:
         self._disk_percent_by_letter: dict[str, float] = {}
         self._last_wmi_check_at = 0.0
         self._wmi_lookup_in_flight = False
+        self._wmi_failure_logged = False
 
         # Specs CPU figées (ne changent jamais en cours de session, donc
         # jamais réécrasées une fois lues avec succès — voir _maybe_refresh_
@@ -212,7 +216,7 @@ class SystemMonitorService:
                 )
                 res = subprocess.run(
                     ["powershell", "-NoProfile", "-Command", ps_cmd],
-                    capture_output=True, encoding="utf-8", errors="replace", timeout=3,
+                    capture_output=True, encoding="utf-8", errors="replace", timeout=_WMI_TIMEOUT_S,
                     creationflags=_CREATE_NO_WINDOW,
                 )
                 if res.returncode == 0 and res.stdout.strip():
@@ -258,7 +262,12 @@ class SystemMonitorService:
                     if disk_map:
                         self._disk_percent_by_letter = disk_map
             except Exception as e:
-                logger.debug(f"Lecture stats WMI indisponible : {e}")
+                # Une seule alerte visible (puis debug) : le détail CPU / threads / disque restera vide tant que ça échoue.
+                if not self._wmi_failure_logged:
+                    self._wmi_failure_logged = True
+                    logger.warning(f"Lecture stats WMI indisponible (détail CPU, threads et activité disque vides) : {e}")
+                else:
+                    logger.debug(f"Lecture stats WMI indisponible : {e}")
             finally:
                 self._wmi_lookup_in_flight = False
 
@@ -341,11 +350,11 @@ class SystemMonitorService:
 
         # Lancés ici (boucle asyncio principale) et non depuis _read_state_sync :
         # ce dernier tourne dans un thread d'executor sans event loop propre,
-        # où asyncio.get_event_loop() lève une RuntimeError.
+        # où il n'y a pas de boucle en cours (get_running_loop lèverait une RuntimeError).
         self._start_disk_media_lookup()
         self._maybe_refresh_wmi_stats()
 
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
         state = await loop.run_in_executor(None, self._read_state_sync)
         self._cached_state = state
         return state

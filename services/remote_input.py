@@ -11,8 +11,8 @@ CHOIX DE LIBRAIRIE — pynput plutôt que pyautogui :
   le curseur atteint un coin de l'écran — un comportement voulu pour arrêter
   un script qui dérape, mais qui casserait le pavé tactile dès que le doigt
   pousse le curseur dans un coin, et qu'on ne peut désactiver que
-  globalement (`pyautogui.FAILSAFE = False`), affectant aussi
-  core/websocket.py::_handle_game_action qui utilise déjà pyautogui ailleurs.
+  globalement (`pyautogui.FAILSAFE = False`). Depuis le lot F de l'audit,
+  core/websocket.py::_handle_game_action (Échap / Quitter) passe lui aussi par ce service.
   pynput expose directement `mouse.Controller().move(dx, dy)` — un delta
   relatif, exactement ce que le pavé tactile envoie, sans repasser par un
   calcul de position absolue — et un clavier à état réel (`press`/`release`
@@ -50,6 +50,24 @@ except ImportError as e:
 # empirique basse (30 ms), imperceptible mais suffisante en pratique (usage
 # similaire dans les scripts AutoHotkey/AutoIt pour ce même problème.
 _STEP_DELAY_S = 0.03
+
+# Durée pendant laquelle un clic reste ENFONCÉ. Un clic « appui + relâchement » envoyé
+# d'un seul geste (comme pynput.click) dure quelques microsecondes : beaucoup de jeux
+# (Le Mans Ultimate...) lisent l'état de la souris UNE fois par image, et ne voient
+# alors jamais le bouton enfoncé — le clic est perdu. Une vraie souris maintient le
+# bouton ~50-100 ms. 60 ms = au moins 3 images à 60 i/s, imperceptible dans les menus.
+_CLICK_HOLD_S = 0.06
+
+
+def _sleep_at_least(seconds: float) -> None:
+    """time.sleep() sur Windows peut durer jusqu'à ~15 ms de MOINS que demandé (résolution du minuteur) :
+    un clic « 60 ms » faisait parfois 47 ms. On boucle sur une horloge monotone pour garantir la durée."""
+    deadline = time.monotonic() + seconds
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return
+        time.sleep(min(remaining, 0.005))
 
 # Touches nommées non imprimables du clavier virtuel (voir web/js/remote.js) —
 # tap = appui+relâchement immédiat, une seule touche.
@@ -89,7 +107,7 @@ class RemoteInputService:
     Service unique (une seule souris/un seul clavier réels à piloter) —
     instancié une fois, partagé par toutes les connexions /ws/remote.
     Mouvements/clics/molette et taps de touche sont directs (appels ctypes
-    quasi instantanés, comme pyautogui.press dans core/websocket.py) ; les
+    quasi instantanés) ; les
     raccourcis à plusieurs touches passent par un thread (les délais entre
     étapes ne doivent pas bloquer la boucle asyncio — même logique que
     services/windows_audio.py::_run_windows_audio_command_sync).
@@ -100,6 +118,7 @@ class RemoteInputService:
         self._keyboard = pynput_keyboard.Controller() if PYNPUT_AVAILABLE else None
         self._held: set = set()  # touches nommées actuellement maintenues (key.down sans key.up reçu)
         self._lock = threading.Lock()
+        self._click_lock = threading.Lock()  # un clic = appui, attente, relâchement : jamais deux clics entremêlés
 
     # ── Souris ───────────────────────────────────────────────────────────────
 
@@ -112,13 +131,22 @@ class RemoteInputService:
             logger.debug(f"remote mouse.move: {e}")
 
     def click(self, button: str) -> None:
+        """Clic maintenu _CLICK_HOLD_S (voir plus haut). BLOQUANT pendant ce délai : à appeler
+        depuis un thread (core/remote.py le fait via run_in_executor), jamais depuis la boucle asyncio."""
         if not PYNPUT_AVAILABLE:
             return
-        btn = pynput_mouse.Button.right if button == "right" else pynput_mouse.Button.left
-        try:
-            self._mouse.click(btn, 1)
-        except Exception as e:
-            logger.debug(f"remote mouse.click: {e}")
+        btn = {"right": pynput_mouse.Button.right, "middle": pynput_mouse.Button.middle}.get(button, pynput_mouse.Button.left)
+        with self._click_lock:
+            try:
+                self._mouse.press(btn)
+                _sleep_at_least(_CLICK_HOLD_S)
+            except Exception as e:
+                logger.debug(f"remote mouse.press: {e}")
+            finally:
+                try:
+                    self._mouse.release(btn)       # toujours relâché, même si l'appui a échoué
+                except Exception as e:
+                    logger.debug(f"remote mouse.release: {e}")
 
     def scroll(self, dy: int) -> None:
         if not PYNPUT_AVAILABLE:
@@ -235,6 +263,10 @@ class RemoteInputService:
                 self._combo(Key.alt, Key.f4)
             elif name == "show_desktop":
                 self._combo(Key.cmd, KeyCode.from_char("d"))
+            elif name == "copy":
+                self._combo(Key.ctrl, KeyCode.from_char("c"))
+            elif name == "paste":
+                self._combo(Key.ctrl, KeyCode.from_char("v"))
         except Exception as e:
             logger.warning(f"remote shortcut {name}: {e}")
 

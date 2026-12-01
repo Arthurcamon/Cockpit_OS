@@ -1,43 +1,9 @@
 /**
- * Cockpit OS — Fondations partagées : polyfills, config, état global, utilitaires DOM.
+ * Cockpit OS — Fondations partagées : config, état global, utilitaires DOM.
  * Doit être chargé en premier (tous les autres fichiers app-*.js en dépendent).
  */
 
 'use strict';
-
-// ═══════════════════════════════════════════════════════════════════════════
-// Polyfills de compatibilité iPad 2 (Safari iOS 9.3.5)
-// ═══════════════════════════════════════════════════════════════════════════
-
-if (window.NodeList && !NodeList.prototype.forEach) {
-  NodeList.prototype.forEach = Array.prototype.forEach;
-}
-
-if (!Element.prototype.matches) {
-  Element.prototype.matches =
-    Element.prototype.matchesSelector ||
-    Element.prototype.mozMatchesSelector ||
-    Element.prototype.msMatchesSelector ||
-    Element.prototype.oMatchesSelector ||
-    Element.prototype.webkitMatchesSelector ||
-    function(s) {
-      var matches = (this.document || this.ownerDocument).querySelectorAll(s);
-      var i = matches.length;
-      while (--i >= 0 && matches.item(i) !== this) {}
-      return i > -1;
-    };
-}
-
-if (!Element.prototype.closest) {
-  Element.prototype.closest = function(s) {
-    var el = this;
-    do {
-      if (Element.prototype.matches.call(el, s)) return el;
-      el = el.parentElement || el.parentNode;
-    } while (el !== null && el.nodeType === 1);
-    return null;
-  };
-}
 
 function createThrottled(fn, delay) {
   var lastCall = 0;
@@ -71,13 +37,42 @@ function createThrottled(fn, delay) {
 var APP_CANVAS_WIDTH = 1920;
 var APP_CANVAS_HEIGHT = 1200;
 
+// Clavier à l'écran (C3, 2026-11-26) : certains navigateurs (kiosque Android) RÉDUISENT la fenêtre quand le clavier
+// s'ouvre ; toute l'app rétrécissait alors dans l'espace restant. Tant qu'un champ de saisie a le focus et que seule la
+// hauteur a nettement diminué, on garde la taille sans clavier ; l'app est seulement remontée si le champ saisi serait caché.
+var APP_KEYBOARD_MIN_PX = 120;   // en dessous, ce n'est pas un clavier (barre du navigateur, etc.)
+var APP_FIELD_MARGIN_PX = 16;    // espace gardé entre le champ saisi et le clavier
+var appFullSize = null;          // dernière taille de fenêtre sans clavier {w, h}
+
+function appTypingField() {
+  var a = document.activeElement;
+  if (!a || a.getAttribute('inputmode') === 'none' || a.readOnly) return null;
+  if (a.isContentEditable || a.tagName === 'TEXTAREA') return a;
+  if (a.tagName === 'INPUT' && /^(text|search|password|email|number|url|tel)$/.test(a.type)) return a;
+  return null;
+}
+
 function applyAppScale() {
   var shell = document.getElementById('app-shell');
   if (!shell) return;
-  var scale = Math.min(window.innerWidth / APP_CANVAS_WIDTH, window.innerHeight / APP_CANVAS_HEIGHT);
-  var offsetX = (window.innerWidth - APP_CANVAS_WIDTH * scale) / 2;
-  var offsetY = (window.innerHeight - APP_CANVAS_HEIGHT * scale) / 2;
+  var w = window.innerWidth, h = window.innerHeight;
+  var field = appTypingField();
+  var keyboard = !!(field && appFullSize && w === appFullSize.w && appFullSize.h - h >= APP_KEYBOARD_MIN_PX);
+  if (!keyboard) appFullSize = { w: w, h: h };
+  var fullH = appFullSize.h;
+  var scale = Math.min(w / APP_CANVAS_WIDTH, fullH / APP_CANVAS_HEIGHT);
+  var offsetX = (w - APP_CANVAS_WIDTH * scale) / 2;
+  var offsetY = (fullH - APP_CANVAS_HEIGHT * scale) / 2;
   shell.style.transform = 'translate(' + offsetX + 'px, ' + offsetY + 'px) scale(' + scale + ')';
+  if (keyboard) {
+    var box = field.getBoundingClientRect();                       // mesuré avec la transformation ci-dessus
+    var hidden = box.bottom + APP_FIELD_MARGIN_PX - h;
+    if (hidden > 0) {
+      var lift = Math.min(hidden, Math.max(0, box.top - APP_FIELD_MARGIN_PX));   // le haut du champ reste visible
+      shell.style.transform = 'translate(' + offsetX + 'px, ' + (offsetY - lift) + 'px) scale(' + scale + ')';
+    }
+  }
+  document.documentElement.classList.toggle('kb-open', keyboard);
 }
 
 // Même principe que _APP_META (services/process_monitor.py) — noms alignés
@@ -156,13 +151,9 @@ var State = {
   tracksContext: {},
   allPlaylists: [],
   playlistsExpanded: false,
-  customQueue: null,
-  customQueueIndex: 0,
-  customQueueActive: false,
-  queueTransitionTriggered: false,
-  lastPlayInitiatedAt: 0,
-  lastRecoveryAttemptAt: 0,
-  lastQueueNavigationAt: 0,
+  // File d'attente musicale : SUR LE SERVEUR depuis S4 (services/deezer_queue.py). Dernier `queue.state` reçu :
+  // { active, index, total, current, upcoming[4], version, source } — jamais de copie locale de la liste.
+  queue: null,
   playPlaylistInstantlyOnArrival: null,
   playlistSortMode: 'recent',
 };
@@ -212,8 +203,12 @@ function setImg(id, src) {
 // Icône d'application : vraie icône extraite de l'exécutable par le serveur
 // (iconUrl, services/app_icons.py) si disponible, sinon emoji de repli.
 // Ne touche au DOM que si quelque chose a changé (appelée à chaque tick).
+// A7 (Nothing) : une seule icône de secours au trait pour toute app sans logo (avant : un emoji choisi par
+// le serveur ou par app-ui-audio.js). Le 3e paramètre est gardé pour compatibilité mais n'est plus affiché.
+var APP_FALLBACK_ICON = '<svg class="ox-ic app-fallback-ic" aria-hidden="true"><use href="#i-app"/></svg>';
 function renderAppIcon(container, iconUrl, fallbackEmoji) {
   if (!container) return;
+  fallbackEmoji = APP_FALLBACK_ICON;
   var img = container.firstElementChild;
   if (iconUrl) {
     if (img && img.tagName === 'IMG' && img.getAttribute('src') === iconUrl) return;
@@ -222,10 +217,10 @@ function renderAppIcon(container, iconUrl, fallbackEmoji) {
     img.className = 'app-icon-img';
     img.alt = '';
     img.src = iconUrl;
-    img.onerror = function() { container.textContent = fallbackEmoji || ''; };
+    img.onerror = function() { container.innerHTML = fallbackEmoji; };
     container.appendChild(img);
-  } else if (container.textContent !== (fallbackEmoji || '') || img) {
-    container.textContent = fallbackEmoji || '';
+  } else if (img || !container.querySelector('.app-fallback-ic')) {
+    container.innerHTML = fallbackEmoji;
   }
 }
 
@@ -234,7 +229,8 @@ function esc(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function formatTime(seconds) {
@@ -262,3 +258,6 @@ function debounce(fn, delay) {
 // puis réappliquée au redimensionnement (rotation tablette, fenêtre PC).
 applyAppScale();
 window.addEventListener('resize', createThrottled(applyAppScale, 100));
+// changement de champ pendant que le clavier est ouvert, ou fermeture : on recalcule
+document.addEventListener('focusin', function() { setTimeout(applyAppScale, 60); });
+document.addEventListener('focusout', function() { setTimeout(applyAppScale, 60); });

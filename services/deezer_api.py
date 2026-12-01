@@ -79,6 +79,15 @@ class DeezerAPIClient:
         self._client.headers.update({"Authorization": f"Bearer {token}"})
 
 
+def _id(value: Any) -> int | None:
+    """Identifiant Deezer (entier positif) ou None : jamais de texte libre dans le chemin de l'API."""
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 else None
+
+
 class DeezerAPIService:
     """
     Service Deezer de haut niveau.
@@ -125,6 +134,9 @@ class DeezerAPIService:
         correspond à DEEZER_USER_ID (playlist personnelle et modifiable).
         Gère la pagination pour agréger toutes les playlists disponibles.
         """
+        if not str(self._user_id or "").strip():
+            logger.warning("[Deezer API] Aucun identifiant Deezer configuré (variable DEEZER_USER_ID ou fichier .deezer_user_id) : playlists personnelles indisponibles")
+            return []
         path = f"/user/{self._user_id}/playlists"
         playlists = []
         visited_paths = set()
@@ -189,6 +201,7 @@ class DeezerAPIService:
         L'endpoint `/playlist/{id}/tracks` fournit `time_add` (timestamp Unix
         de l'ajout du morceau à la playlist), utilisé pour trier côté UI.
         """
+        playlist_id = _id(playlist_id)
         if not playlist_id:
             return [], False
 
@@ -224,12 +237,14 @@ class DeezerAPIService:
 
     async def get_artist(self, artist_id: Any) -> dict:
         """Récupère les informations d'un artiste."""
+        artist_id = _id(artist_id)
         if not artist_id:
             return {}
         return await self._client.get(f"/artist/{artist_id}")
 
     async def get_artist_albums(self, artist_id: Any) -> list[dict]:
         """Récupère les albums d'un artiste."""
+        artist_id = _id(artist_id)
         if not artist_id:
             return []
         data = await self._client.get(f"/artist/{artist_id}/albums")
@@ -237,6 +252,7 @@ class DeezerAPIService:
 
     async def get_artist_top_tracks(self, artist_id: Any, limit: int = 10) -> list[dict]:
         """Récupère les meilleures pistes d'un artiste."""
+        artist_id = _id(artist_id)
         if not artist_id:
             return []
         data = await self._client.get(
@@ -249,12 +265,14 @@ class DeezerAPIService:
 
     async def get_album(self, album_id: Any) -> dict:
         """Récupère les informations d'un album."""
+        album_id = _id(album_id)
         if not album_id:
             return {}
         return await self._client.get(f"/album/{album_id}")
 
     async def get_album_tracks(self, album_id: Any) -> list[dict]:
         """Récupère les pistes d'un album."""
+        album_id = _id(album_id)
         if not album_id:
             return []
         data = await self._client.get(f"/album/{album_id}/tracks")
@@ -264,6 +282,7 @@ class DeezerAPIService:
 
     async def get_track(self, track_id: Any) -> dict:
         """Récupère les informations d'une piste (dont la pochette)."""
+        track_id = _id(track_id)
         if not track_id:
             return {}
         return await self._client.get(f"/track/{track_id}")

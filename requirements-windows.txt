@@ -1,0 +1,13 @@
+# Dépendances Windows du serveur (installer avec : pip install -r requirements-windows.txt)
+# Sans elles le serveur démarre en mode simulation (données d'exemple).
+#
+# winsdk   : Windows Media Session (contrôle Firefox, Spotify, Deezer…) — pas de wheel pour Python 3.13/3.14 (audit DEP-01)
+# pycaw    : volume et applications audio Windows
+# comtypes : requis par pycaw
+# pynput   : souris/clavier déportés (onglet Remote, services/remote_input.py)
+# hidapi   : base Fanatec Podium DD1 (module fanatec/, fournit `import hid`)
+winsdk
+pycaw
+comtypes
+pynput
+hidapi

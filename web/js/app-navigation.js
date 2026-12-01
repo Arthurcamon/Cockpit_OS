@@ -29,7 +29,10 @@ function showView(viewName) {
   initSheetWillChangeListeners();
 
   if (isSheet) {
-    // C'est une sheet : promotion de calque de composition avant glissement
+    // Page pleine (ex-feuille) : les autres vues s'effacent, une seule page à la fois.
+    document.querySelectorAll('.deezer-view').forEach(function(v) {
+      if (v.id !== 'view-' + viewName) v.classList.remove('deezer-view--active');
+    });
     var target = el('view-' + viewName);
     if (target) {
       target.style.willChange = 'transform';
@@ -85,6 +88,32 @@ function showView(viewName) {
   updateBackButtonVisibility();
 }
 
+// ── Titre et bouton retour du header (maquette : sous-vues de Deezer) ─────
+var DZ_VIEW_TITLES = { search: 'Résultats', albums: 'Artiste', player: 'Lecture' };
+function dzViewTitle(view) {
+  if (view === 'tracks') return (State.tracksContext && State.tracksContext.albumId != null) ? 'Album' : 'Playlist';
+  return DZ_VIEW_TITLES[view] || '';
+}
+// Appelée au changement de vue Deezer ET au changement d'onglet (app.js showTab).
+function updateDeezerHeader(tabName) {
+  var tab = tabName || State.currentTab || '';
+  var back = el('header-back');
+  var crumb = el('header-crumb');
+  var sub = (tab === 'deezer' && State.currentView && State.currentView !== 'playlists') ? State.currentView : '';
+  if (back) back.hidden = !sub;
+  if (crumb && tab === 'deezer') crumb.textContent = sub ? dzViewTitle(sub) : ((typeof TAB_CRUMB_LABELS !== 'undefined' && TAB_CRUMB_LABELS.deezer) || 'Deezer');
+  var layout = document.querySelector('#tab-deezer .deezer-layout-container-modern');
+  if (layout) layout.setAttribute('data-dz', State.currentView || 'playlists');
+}
+
+// Lecteur plein écran : empile une entrée dans le fil pour que « Retour » revienne à la vue précédente.
+function openPlayerView() {
+  if (!el('view-player')) return;
+  if (State.currentView !== 'player') pushBreadcrumb('Lecture en cours', 'player');
+  showView('player');
+  if (UI.renderPlayerQueue) UI.renderPlayerQueue();
+}
+
 function pushBreadcrumb(label, view, data) {
   State.breadcrumb.push({ label: label, view: view, data: data });
   renderBreadcrumb();
@@ -95,7 +124,9 @@ function goBack() {
     State.breadcrumb.pop();
     var prev = State.breadcrumb[State.breadcrumb.length - 1];
     renderBreadcrumb();
-    showView(prev.view);
+    var input0 = el('dz-search-input');
+    // retour sur l'accueil alors qu'une recherche est saisie : on revient aux résultats (maquette)
+    showView(prev.view === 'playlists' && input0 && input0.value.trim() ? 'search' : prev.view);
   } else if (State.currentView !== 'playlists') {
     showView('playlists');
     var input = el('dz-search-input');
@@ -106,6 +137,7 @@ function goBack() {
 }
 
 function updateBackButtonVisibility() {
+  updateDeezerHeader();
   var btn = el('dz-back-btn');
   var navBar = el('dz-navigation-bar');
   if (btn) {

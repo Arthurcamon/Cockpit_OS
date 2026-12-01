@@ -23,6 +23,8 @@ function connectWS() {
     State.reconnectCount = 0;
     UI.setStatus('connected', 'Connecté au PC');
     UI.setOffline(false);
+    // Cette app est l'écran maître (combiné iPad = esclave, voir docs/ipad/) ; annonce envoyée en premier.
+    send({ type: 'device.hello', role: 'master' });
     // Demande de l'état initial au démarrage
     send({ type: 'media.state.request' });
     send({ type: 'audio.state.request' });
@@ -92,166 +94,23 @@ function syncSubscriptions() {
   send({ type: 'subscribe', topics: topics });
 }
 
+// État « course » décidé par le serveur (core/race_state.py, docs/ipad/TRANSITIONS.md). Au passage ATTENTE → LIVE
+// (« switch » vrai : front montant ET bascules automatiques activées dans Réglages), la Samsung ouvre Endurance
+// depuis n'importe quel onglet. Un message sans « switch » (instantané, passage en ATTENTE, réglage désactivé) ne
+// change jamais d'écran : si on quitte Endurance pendant LIVE, elle ne se rouvre pas toute seule.
+function onRaceState(data) {
+  State.raceState = data;
+  if (data.switch) {
+    // Un écran de veille de Réglages éventuellement affiché ne doit pas couvrir la course
+    if (window.CockpitSettings && typeof window.CockpitSettings.hideIdle === 'function') window.CockpitSettings.hideIdle();
+    if (State.activeTab !== 'endurance' && typeof enterAutomobileFullscreen === 'function') enterAutomobileFullscreen('endurance');
+  }
+  if (window.CockpitSettings && typeof window.CockpitSettings.syncControls === 'function') window.CockpitSettings.syncControls();
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Gestion des messages entrants
 // ═══════════════════════════════════════════════════════════════════════════
-
-function handleCustomQueueState(state) {
-  if (!State.customQueueActive || !State.customQueue || !State.customQueue.length) {
-    return;
-  }
-
-  // BUG FIX: Période de grâce de 3 secondes déplacée au tout début de la fonction.
-  // Pendant les 3 secondes qui suivent le lancement d'un morceau, on ignore totalement la vérification des titres de la file.
-  // Cela évite que l'ancien titre (qui transite encore) ne soit détecté à tort comme un morceau "suivant" ou "inattendu".
-  if (Date.now() - State.lastPlayInitiatedAt <= 3000) {
-    console.log("[Queue] État de la file ignoré, dans la période de grâce post-lancement (" + (Date.now() - State.lastPlayInitiatedAt) + "ms)");
-    return;
-  }
-
-  var expectedTrack = State.customQueue[State.customQueueIndex];
-  if (!expectedTrack) {
-    console.log("[Queue] Aucun morceau attendu à l'index", State.customQueueIndex);
-    State.customQueueActive = false;
-    return;
-  }
-
-  var currentTitle = (state.title || '').trim().toLowerCase();
-  var expectedTitle = (expectedTrack.title || '').trim().toLowerCase();
-
-  var nextTrack = State.customQueue[State.customQueueIndex + 1];
-  var nextTitle = nextTrack ? (nextTrack.title || '').trim().toLowerCase() : '';
-
-  // Vérification de la correspondance du titre pour éviter de dévier vers un mix automatique ou désactiver par erreur
-  if (currentTitle && expectedTitle) {
-    var isCurrentMatch = currentTitle === expectedTitle || currentTitle.indexOf(expectedTitle) !== -1 || expectedTitle.indexOf(currentTitle) !== -1;
-
-    if (isCurrentMatch) {
-      // Le morceau en cours correspond au morceau attendu. On réinitialise l'état de tentative de reprise.
-      if (State.lastRecoveryAttemptAt > 0) {
-        console.log("[Queue] Titre attendu retrouvé ('" + state.title + "'). Reprise réussie.");
-        State.lastRecoveryAttemptAt = 0;
-      }
-    } else {
-      // Ce n'est pas le morceau attendu. Est-ce le morceau suivant prévu dans notre file ?
-      var isNextMatch = nextTitle && (currentTitle === nextTitle || currentTitle.indexOf(nextTitle) !== -1 || nextTitle.indexOf(currentTitle) !== -1);
-
-      if (isNextMatch) {
-        // C'est le morceau suivant ! Deezer a enchaîné directement ou nous avons manqué la fin précise du morceau.
-        console.log("[Queue] Détection du morceau suivant en lecture ('" + state.title + "'). Recalage de l'index de la file.");
-        State.customQueueIndex++;
-        State.queueTransitionTriggered = false;
-        State.lastPlayInitiatedAt = Date.now();
-        State.lastRecoveryAttemptAt = 0;
-        highlightActiveTrackInUI(nextTrack.id);
-      } else {
-        // Titre inattendu ! Ni le morceau actuel ni le morceau suivant.
-        // Puisque nous sommes en dehors des 3 secondes de grâce, on traite le mismatch
-
-        // Si on a déjà tenté une reprise récemment et que le titre externe persiste, on considère que l'utilisateur a changé de morceau
-        if (State.lastRecoveryAttemptAt > 0 && Date.now() - State.lastRecoveryAttemptAt < 10000) {
-          console.log("[Queue] Mismatch persistant après tentative de reprise (Reçu: '" + state.title + "', Attendu: '" + expectedTrack.title + "'). Désactivation définitive de la file Cockpit.");
-          State.customQueueActive = false;
-          State.lastRecoveryAttemptAt = 0;
-          return;
-        }
-
-        // Première détection d'écart : on tente une reprise immédiate en lançant le morceau suivant
-        console.log("[Queue] Titre inattendu détecté (Reçu: '" + state.title + "', Attendu: '" + expectedTrack.title + "'). Tentative de reprise de la file avec le morceau suivant.");
-        State.lastRecoveryAttemptAt = Date.now();
-        playNextQueueTrack();
-        return;
-      }
-    }
-  }
-
-  // Détection de fin de piste pour enchaîner
-  if (!State.queueTransitionTriggered) {
-    var isFinished = false;
-
-    // A) Statut arrêté ou terminé
-    if (state.status === 'stopped' || state.status === 'ended') {
-      isFinished = true;
-    }
-    // B) Position >= durée - 2 secondes (avec durée > 0)
-    else if (state.duration > 0 && state.position >= state.duration - 2) {
-      isFinished = true;
-    }
-
-    if (isFinished) {
-      State.queueTransitionTriggered = true;
-      console.log("[Queue] Fin de piste détectée pour '" + expectedTrack.title + "' (position=" + state.position + "/" + state.duration + ", status=" + state.status + "). Enchaînement automatique.");
-      playNextQueueTrack();
-    }
-  }
-}
-
-function playNextQueueTrack() {
-  if (!State.customQueueActive || !State.customQueue) return;
-
-  // PROTECTION ANTI-DOUBLE-APPEL (limite à un appel par 500ms)
-  var now = Date.now();
-  if (State.lastQueueNavigationAt && (now - State.lastQueueNavigationAt < 500)) {
-    console.log("[Queue] playNextQueueTrack() ignoré pour éviter un double-déclenchement.");
-    return;
-  }
-  State.lastQueueNavigationAt = now;
-
-  State.customQueueIndex++;
-  if (State.customQueueIndex >= State.customQueue.length) {
-    console.log("[Queue] Fin de la file d'attente personnalisée.");
-    State.customQueueActive = false;
-    return;
-  }
-
-  var nextTrack = State.customQueue[State.customQueueIndex];
-  console.log("[Queue] Enchaînement morceau suivant (" + (State.customQueueIndex + 1) + "/" + State.customQueue.length + ") : " + nextTrack.title);
-
-  State.queueTransitionTriggered = false;
-  State.lastPlayInitiatedAt = Date.now();
-
-  highlightActiveTrackInUI(nextTrack.id);
-  Deezer.playTrackIsolated(nextTrack.id, nextTrack.title);
-}
-
-function playPreviousQueueTrack() {
-  console.log("[Queue] playPreviousQueueTrack() appelée. State.customQueueActive =", State.customQueueActive, "Index actuel =", State.customQueueIndex);
-  if (!State.customQueueActive || !State.customQueue) {
-    console.log("[Queue] Retour prématuré : file inactive ou inexistante.");
-    return;
-  }
-
-  // PROTECTION ANTI-DOUBLE-APPEL (limite à un appel par 500ms)
-  var now = Date.now();
-  if (State.lastQueueNavigationAt && (now - State.lastQueueNavigationAt < 500)) {
-    console.log("[Queue] playPreviousQueueTrack() ignoré pour éviter un double-déclenchement.");
-    return;
-  }
-  State.lastQueueNavigationAt = now;
-
-  var oldIndex = State.customQueueIndex;
-  if (State.customQueueIndex <= 0) {
-    console.log("[Queue] Premier morceau déjà atteint. Relance le premier morceau.");
-    State.customQueueIndex = 0;
-  } else {
-    State.customQueueIndex--;
-  }
-  console.log("[Queue] Index décrémenté de " + oldIndex + " à " + State.customQueueIndex);
-
-  var prevTrack = State.customQueue[State.customQueueIndex];
-  if (!prevTrack) {
-    console.warn("[Queue] Morceau précédent introuvable à l'index " + State.customQueueIndex);
-    return;
-  }
-
-  console.log("[Queue] Recul morceau précédent (" + (State.customQueueIndex + 1) + "/" + State.customQueue.length + ") : " + prevTrack.title);
-
-  State.queueTransitionTriggered = false;
-  State.lastPlayInitiatedAt = Date.now();
-
-  highlightActiveTrackInUI(prevTrack.id);
-  Deezer.playTrackIsolated(prevTrack.id, prevTrack.title);
-}
 
 function highlightActiveTrackInUI(trackId) {
   var list = el('dz-tracks-list');
@@ -299,6 +158,18 @@ function handleMessage(data) {
 
   switch (data.type) {
 
+    case 'race.state':
+      onRaceState(data);
+      break;
+
+    // C4 : réglage des touches de la button box (Réglages)
+    case 'buttonbox.settings':
+      if (window.ButtonBoxSettings) window.ButtonBoxSettings.onSettings(data);
+      break;
+    case 'buttonbox.set.result':
+      if (window.ButtonBoxSettings) window.ButtonBoxSettings.onResult(data);
+      break;
+
     case 'media.state':
       State.mediaState = data;
       UI.updateMediaPlayer(data);
@@ -306,7 +177,13 @@ function handleMessage(data) {
       UI.updateDashboardMedia(data);
       UI.updateDeezerMedia(data);
       UI.renderSessionPicker(data.sessions || []);
-      handleCustomQueueState(data);
+      break;
+
+    case 'queue.state':
+      // File d'attente du serveur : piste en cours (surbrillance dans la liste) et « À suivre » du lecteur plein écran
+      State.queue = data;
+      if (data.active && data.current) highlightActiveTrackInUI(data.current.id);
+      if (UI.renderPlayerQueue) UI.renderPlayerQueue();
       break;
 
     case 'audio.state':
@@ -374,13 +251,7 @@ function handleMessage(data) {
         State.playPlaylistInstantlyOnArrival = null;
         if (tracks.length > 0) {
           console.log("[Queue] Lecture instantanée de la playlist " + playlistId + " : " + tracks.length + " morceaux.");
-          State.customQueue = tracks.slice();
-          State.customQueueIndex = 0;
-          State.customQueueActive = true;
-          State.queueTransitionTriggered = false;
-          State.lastPlayInitiatedAt = Date.now();
-
-          Deezer.playTrackIsolated(tracks[0].id, tracks[0].title);
+          Queue.play(tracks, 0, { type: 'playlist', id: playlistId });
           UI.showToast("Lecture de " + tracks[0].title, "info");
         } else {
           UI.showToast("La playlist est vide", "error");
@@ -433,7 +304,7 @@ function handleMessage(data) {
       break;
 
     case 'deezer.player.launched':
-      UI.showToast('▶ ' + (data.title || 'Piste') + ' lancé dans Deezer Desktop');
+      UI.showToast((data.title || 'Piste') + ' lancé dans Deezer Desktop');
       break;
 
     case 'deezer.player.error':
@@ -506,12 +377,13 @@ function handleMessage(data) {
 
         if (data.pid) {
           var appSlider = document.querySelector('.audio-app-slider-modern[data-pid="' + data.pid + '"]');
-          if (appSlider && document.activeElement !== appSlider) {
+          if (appSlider && document.activeElement !== appSlider && !(window.isAppSliderHeld && window.isAppSliderHeld(appSlider))) {
             appSlider.value = appVol;
             var wrapper = appSlider.closest('.app-item-slider-wrapper');
             if (wrapper) {
               var valLabel = wrapper.querySelector('.audio-app-value-modern');
-              if (valLabel) valLabel.textContent = appVol + '%';
+              if (valLabel) valLabel.textContent = appVol;
+              setChannelLevel(appSlider, appVol);
             }
             appSlider.style.setProperty('background', sliderFillBackground(appVol), 'important');
           }
