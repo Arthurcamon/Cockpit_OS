@@ -507,3 +507,8 @@ Accord « Oui, C4, à jour ». Sauvegarde : `archive/avant_C4_2026-11-26/` (dont
 **À savoir :** tout le travail postérieur au 2026-10-07 n'est dans aucun commit de ce dépôt ; état sur GitHub non vérifié. **Garder `../cockpit-os_2.0 - Copie`** tant que l'historique n'est pas sauvegardé ailleurs.
 **Annuler :** remplacer `.git` par `archive/git_avant_reparation_2026-12-01/git`.
 
+## GitHub remis à jour — 2026-12-01 ✅
+À la demande de l'utilisateur (la version de ce PC est la bonne, GitHub était périmé) : commit `eab7e71` de tout le travail, envoyé sur `main` et `master` par **envoi simple** (les anciennes versions restent dans l'historique ; rien d'effacé). Remplace la mention « aucun commit, aucun envoi » ci-dessus. `master` suit désormais `origin/main`.
+**Le dépôt est public.** Restent sur le PC (`.gitignore`) : `archive/`, `data/`, `docs/Audit/`, `docs/nothing/outils/shots/`, le relevé `SimHub-property-catalog*.json`. Secrets recherchés avant l'envoi (jeton de l'app, clés, mots de passe) : aucun trouvé. **`DLL_Simhub` n'est dans aucun dépôt.**
+**Sur un autre PC :** passer par `git pull` / `git clone`, pas par une copie du dossier. En cas de modifications locales sur ce PC-là, les mettre de côté avant.
+
