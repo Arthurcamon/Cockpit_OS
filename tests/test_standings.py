@@ -32,6 +32,10 @@ r = standings.build(opp(), "Race")
 check([e["name"] for e in r] == ["A Alpha", "B Bravo", "C Charlie", "D Delta"], "course : ordre du jeu")
 check(r[1]["gapLeader"] == 3.2 and r[1]["gapNext"] == 3.2 and r[2]["lapsBehindLeader"] == 4 and r[3]["lapsBehindLeader"] == 1, f"écarts et tours de retard ({[(e['gapLeader'], e['lapsBehindLeader']) for e in r]})")
 
+# 1er tour : l'ordre du jeu et les écarts se contredisent → pas d'intervalle plutôt que « +0,0 »
+r = standings.build(opp(gapToLeader=[0.0, 3.2, 1.1, 12.0], currentLapPrecise=[1.60, 1.50, 1.48, 1.45]), "Race")
+check([e["gapNext"] for e in r] == [None, 3.2, None, 10.9], f"écart négatif avec la voiture devant : vide ({[e['gapNext'] for e in r]})")
+
 # ── Données absentes ou abîmées ──
 check(standings.build({}, "Race") is None and standings.build({"driverName": "pas du json"}, "Race") is None, "aucune liste : None (on garde l'ancienne source)")
 r = standings.build({"driverName": json.dumps(["Seul", "Parti"]), "isConnected": json.dumps([True, False])}, "Practice")

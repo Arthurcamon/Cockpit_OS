@@ -29,7 +29,7 @@
 | C3 | Samsung : le clavier ne rétrécit plus l'app | ✅ faite, à essayer | 2026-11-26 |
 | C4 | Touches de la button box réglables depuis la Samsung | ✅ faite, à essayer | 2026-11-26 |
 
-**Prochaine action (2026-12-04) :** redémarrer Cockpit OS, recharger la Samsung, essayer le nouveau dash en jeu (ESSAIS-A-FAIRE) ; puis phase 6 (zone d'état de l'iPad) sur accord. Rien n'est commité.
+**Prochaine action (2026-12-04) :** commiter (sur demande) ; essayer sur les vraies tablettes ; phase 7 : séances réelles et seuils (pneus 50 %, réserve 0,5 tour, pluie 15 %, trafic 3 s). À décider : mémoriser la consommation par voiture et circuit.
 
 ## Phase 0 — 2026-11-20
 - Analyse du code seulement : **aucun fichier de l'app modifié**.
@@ -707,3 +707,27 @@ Accord « Oui, phase 5 ». Sauvegarde : `archive/avant_phase5_2026-12-04/` (anci
 - **Écart à la conception :** mentions « tour lent » / « sortie des stands » du trafic en essais non faites (donnée non exploitée) : le rang est affiché.
 - **Tests :** nouveau `tests/test_lmu_dash.py` ; `test_endurance_r2.py` et `r3.py` (ancien dash) retirés dans la sauvegarde ; `s2`, `r3b`, `diag_probe` adaptés.
 - **Vérifications phase 5 :** suite complète jeu fermé → **26 suites OK sur 26**. Captures contrôlées (données fictives). **Rien d'essayé en jeu ni sur la tablette.**
+
+### Premier essai du nouveau dash — 2026-12-04, course à Paul Ricard 3A (relevé `18h53m48`)
+- L'ingénieur arrive dans les trames et ses messages s'enchaînent (pluie, dégâts légers, crevaisons) ; classement à 38, drapeau jaune, bloc d'alerte corrects. Aucune page de tablette connectée pendant la mesure (dash vu depuis le PC).
+- **Défauts à corriger (accord demandé) :** 1) « Chargement du tracé… » reste affiché sur la carte (règle CSS `has-map` oubliée à la reconstruction) ; 2) ligne circuit / température coupée dans l'en-tête ; 3) au 1er tour, intervalles « +0,0 » quand l'ordre du jeu et les écarts se contredisent (afficher « -- ») ; 4) « Pneu AVD, ARD crevé » au lieu du pluriel.
+- **Limites :** sans tour chronométré, pas d'écarts de trafic ni d'alerte carburant (11,8 L et 14 % d'énergie à bord au 1er tour, aucun avertissement).
+- **Corrigé (accord « Oui, corrige ») :** les quatre défauts. Sauvegarde : `archive/avant_correctifs_dash_2026-12-04/`. Un premier passage avait cassé `endurance.js` (saut de ligne réel dans une chaîne), réparé aussitôt (`node --check`, `test_lmu_dash`). `test_lmu_dash`, `standings`, `engineer` OK ; suite complète pas repassée (jeu ouvert). Intervalles et pluriel : actifs après redémarrage du serveur. Non commité.
+- **2026-12-04 : retour de l'utilisateur après redémarrage et rechargement : « Tout est bon ».**
+
+## Phase 6 — zone d'état de l'iPad — 2026-12-04 (codée, à essayer)
+Accord « Oui, phase 6 ». Sauvegarde : `archive/avant_phase6_2026-12-04/`.
+- Pneus (température, barre de gomme restante) autour d'une case centrale propre à la séance : course (tours à bord, litres, conso, arrêt prévu), essais (conso, usure), qualification (tours possibles, suffisant / juste, pneus à température, températures en vert).
+- Dégâts : schéma et liste 10 s à l'apparition ou l'aggravation, puis pneus avec « Dégâts · toucher » ; toucher bascule ; disparaît après réparation. Cadran de réglage, électronique et button box inchangés.
+- Flux allégé de l'iPad : carburant, dégâts, arrêt estimé, ingénieur, batterie, gomme (`core/telemetry.py`).
+- **Fichiers :** `web/combine.html`, `web/css/combine.css`, `web/js/combine-tab-course.js`, `core/telemetry.py`, `tests/test_combine_state.py`.
+- **Choix par défaut :** températures de pneu en Outfit comme la maquette (et non plus en points) ; plage « à température » = 76 à 95 °C (les seuils bleu / rouge existants), pas la température idéale de la gomme.
+- **Vérifications phase 6 :** suite complète jeu fermé → **27 suites OK sur 27** (comprend les correctifs du dash). **Rien d'essayé sur l'iPad ni en jeu.**
+
+### Premier essai de la phase 6 — 2026-12-04 (relevé `19h26m21`)
+- Flux et nouvelle zone vérifiés avec des données réelles depuis une page ouverte sur le PC : schéma et liste des dégâts corrects.
+- La page iPad ouverte chez l'utilisateur était encore **l'ancienne** (non rechargée) ; toujours des pages sur le PC (fenêtre 1162 × 1185), **aucune tablette** vue par le serveur.
+- À surveiller : au tour 2, « tours retenus 0 » (premier tour observé + stands), donc ni consommation ni plan ; la zone carburant affiche alors des litres seulement.
+- L'outil de capture se bloque quand le jeu tourne.
+- **2026-12-04 : après rechargement de la page iPad, l'utilisateur confirme « Tout est bon »** (page ouverte sur le PC ; l'iPad lui-même reste à essayer).
+

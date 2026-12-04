@@ -43,6 +43,8 @@
       e.classList.toggle('hot', c !== null && c > 95);
       setNum(wEl, w === null ? '—' : String(w));
       wBox.classList.toggle('low', w !== null && w < 75);
+      e.classList.toggle('worn', w !== null && w < 75);
+      e.querySelector('.bar i').style.width = (w === null ? 0 : Math.max(0, Math.min(100, w))) + '%';
     });
   }
 
@@ -136,17 +138,127 @@
   });
   applyNight();
 
+  // ═══ Zone d'état (phase 6) : case centrale selon la séance, dégâts ═══
+  var DAMAGE_MS = 10000, DAMAGE_MIN = 0.02, TEMP_LOW = 76, TEMP_HIGH = 95;
+  var CORNERS = [['FL', 'AVG'], ['FR', 'AVD'], ['RL', 'ARG'], ['RR', 'ARD']];
+  var damageTimer = null, damageLevel = 0, damaged = false;
+  function comma(v, n) { return v.toFixed(n).replace('.', ','); }
+  function tag(id, text, kind) {
+    var e = $('#' + id);
+    e.hidden = !text;
+    if (text) { e.textContent = text; e.className = 'tag' + (kind ? ' ' + kind : ''); }
+  }
+  function txt(id, text) { var e = $('#' + id); if (e.textContent !== text) e.textContent = text; }
+
+  function inRange(tires) {
+    var k, n = 0;
+    if (!tires) return false;
+    for (k in tires) {
+      if (!tires[k] || !num(tires[k].carcassTemp)) return false;
+      var c = celsius(tires[k].carcassTemp);
+      if (c < TEMP_LOW || c > TEMP_HIGH) return false;
+      n++;
+    }
+    return n === 4;
+  }
+
+  function paintMid(d) {
+    var eng = d.engineer || {}, v = eng.values || {}, f = d.fuel || {}, view = eng.session || 'race';
+    var mid = $('#mid'), value = $('#mid-v');
+    mid.setAttribute('data-view', view);
+    value.className = 'num';
+    var liters = num(f.liters) ? f.liters : null, auto = num(v.autonomyLaps) ? v.autonomyLaps : null, per = num(v.fuelPerLap) ? v.fuelPerLap : null;
+    var extra = [num(f.ersPercent) ? 'énergie ' + Math.round(f.ersPercent) + ' %' : '', num(d.hypercarBatteryPercent) ? 'batterie ' + Math.round(d.hypercarBatteryPercent) + ' %' : ''];
+    extra = extra.filter(Boolean);
+    var tag1 = ['', ''], tag2 = ['', ''];
+    if (view === 'practice') {
+      txt('mid-cap', 'Consommation');
+      txt('mid-v', per !== null ? comma(per, 2) : '—');
+      txt('mid-sub', (per !== null ? 'litres par tour' : '') + (liters !== null ? String.fromCharCode(10) + Math.round(liters) + ' L à bord' + (auto !== null ? ' · ' + Math.floor(auto) + ' tours' : '') : ''));
+      if (num(v.wearPerLap)) tag1 = ['usure ' + comma(v.wearPerLap, 1) + ' % / tour', ''];
+    } else if (view === 'qualifying') {
+      txt('mid-cap', 'Carburant');
+      txt('mid-v', auto !== null ? String(Math.floor(auto)) : '—');
+      txt('mid-sub', auto !== null ? 'tours possibles' + String.fromCharCode(10) + 'sur la fin de séance' : '');
+      if (auto !== null && num(v.lapsRemaining)) {
+        var enough = auto >= v.lapsRemaining + Math.min(0.5, v.lapsRemaining);
+        tag1 = enough ? ['suffisant', 'ok'] : ['juste', 'warn'];
+        value.className = 'num ' + (enough ? 'good' : 'bad');
+      }
+      if (inRange(d.tires)) tag2 = ['pneus à température', 'ok'];
+    } else {
+      txt('mid-cap', 'Carburant');
+      txt('mid-v', auto !== null ? comma(auto, 1) : (liters !== null ? comma(liters, 1) : '—'));
+      var line = [liters !== null && auto !== null ? comma(liters, 1) + ' L' : '', per !== null ? comma(per, 2) + ' L / tour' : ''].filter(Boolean).join(' · ');
+      txt('mid-sub', (auto !== null ? 'tours à bord' : (liters !== null ? 'litres à bord' : '')) + (line ? String.fromCharCode(10) + line : ''));
+      if (v.stops === 0) tag1 = ['sans arrêt', 'ok'];
+      else if (num(v.pitLap)) tag1 = ['arrêt tour ' + v.pitLap, ''];
+    }
+    txt('mid-extra', extra.join(' · '));
+    tag('mid-tag', tag1[0], tag1[1]);
+    tag('mid-tag2', tag2[0], tag2[1]);
+    var tyres = $$('#tyres .ty');
+    tyres.forEach(function (e) {
+      var t = d.tires && d.tires[e.getAttribute('data-k')];
+      var c = t && num(t.carcassTemp) ? celsius(t.carcassTemp) : null;
+      e.classList.toggle('ok', view === 'qualifying' && c !== null && c >= TEMP_LOW && c <= TEMP_HIGH);
+    });
+  }
+
+  function damageItems(d) {
+    var x = d.damage || {}, items = [], parts = {}, level = 0;
+    if (num(x.aero) && x.aero >= DAMAGE_MIN) { items.push(['Carrosserie (aéro)', Math.round(x.aero * 100) + ' %']); parts.aero = 'hit'; level += x.aero; }
+    CORNERS.forEach(function (c) {
+      var susp = x['susp' + c[0]];
+      if (x['wheelOff' + c[0]]) { items.push(['Roue ' + c[1], 'arrachée']); parts[c[0]] = 'bad'; level += 3; }
+      else if (x['flat' + c[0]]) { items.push(['Pneu ' + c[1], 'crevé']); parts[c[0]] = 'bad'; level += 2; }
+      if (num(susp) && susp >= DAMAGE_MIN) { items.push(['Suspension ' + c[1], Math.round(susp * 100) + ' %']); parts[c[0]] = parts[c[0]] || 'hit'; level += susp; }
+    });
+    return { items: items, parts: parts, level: level };
+  }
+  function showDamage(on) { $('#zone').classList.toggle('show-damage', on); }
+  function paintDamage(d) {
+    var info = damageItems(d), p = d.pit || {}, v = (d.engineer || {}).values || {};
+    damaged = info.items.length > 0;
+    if (!damaged) { clearTimeout(damageTimer); damageLevel = 0; showDamage(false); tag('mid-dmg', '', ''); return; }
+    var rows = info.items.slice(0, 4);
+    if (num(p.damageSeconds) && p.damageSeconds > 0) rows.push(['Réparation au stand', '≈ ' + Math.round(p.damageSeconds) + ' s']);
+    if (num(v.autonomyLaps)) rows.push(['Carburant', comma(v.autonomyLaps, 1) + ' tours']);
+    var html = rows.map(function (r) { return '<li><span>' + r[0] + '</span><b>' + r[1] + '</b></li>'; }).join('');
+    var list = $('#dmg-list');
+    if (list._html !== html) { list._html = html; list.innerHTML = html; }     // textes fixes et nombres seulement
+    $$('#damage .part').forEach(function (e) {
+      var state = info.parts[e.getAttribute('data-part')] || '';
+      e.setAttribute('class', 'part' + (state ? ' ' + state : ''));
+    });
+    tag('mid-dmg', 'Dégâts · toucher', 'warn');
+    if (info.level > damageLevel + 0.01) {                 // apparition ou aggravation
+      showDamage(true);
+      clearTimeout(damageTimer);
+      damageTimer = setTimeout(function () { showDamage(false); }, DAMAGE_MS);
+    }
+    damageLevel = info.level;
+  }
+  $('#zone').addEventListener('click', function () {
+    if (!damaged) return;
+    clearTimeout(damageTimer);
+    showDamage(!$('#zone').classList.contains('show-damage'));
+  });
+
   function paint(d) {
     if (!d || typeof d !== 'object') return;
     paintTyres(d.tires);
+    paintMid(d);
+    paintDamage(d);
     paintElec(d.electronics);
     paintButtons(d);
   }
   /* ATTENTE : toutes les valeurs repassent à « — » (aucune donnée périmée à l'écran). Le mode nuit n'est pas touché. */
   function reset() {
     hideDial();
-    paintTyres(null); paintElec({}); paintButtons({});
+    paintTyres(null); paintMid({}); paintDamage({}); paintElec({}); paintButtons({});
   }
+  window.CombineCourse = { paint: paint, reset: reset };      // aussi utilisé par les tests
 
   // ═══ Button box ═══
   // Envoi dès que le doigt touche (pointerdown) : plus réactif que le clic. Le relâchement est envoyé aussi :

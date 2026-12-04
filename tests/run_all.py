@@ -26,6 +26,7 @@ SUITES = [
     "test_deezer_queue.py",
     "test_combine_roles.py",
     "test_combine_page.py",
+    "test_combine_state.py",
     "test_combine_media.py",
     "test_combine_buttons.py",
     "test_buttonbox_settings.py",

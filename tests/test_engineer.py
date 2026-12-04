@@ -103,7 +103,10 @@ check(msg(st)[0] == "degats" and msg(st)[1] == "amber", f"petits dégâts : oran
 car.extra = {"damage": {"aero": 0.0, "flatRR": True}}
 st = car.drive(2)
 check(msg(st)[:2] == ("crevaison", "red") and "ARD" in msg(st)[2], f"crevaison : rouge ({msg(st)[2]})")
-car.extra = {"damage": {"flatRR": False}, "penalties": {"driveThrough": 1}}
+car.extra = {"damage": {"flatFR": True, "flatRR": True}}
+st = car.drive(2)
+check(msg(st)[2] == "Pneus AVD et ARD crevés : rentrez au stand", f"deux crevaisons : au pluriel ({msg(st)[2]})")
+car.extra = {"damage": {"flatFR": False, "flatRR": False}, "penalties": {"driveThrough": 1}}
 st = car.drive(12)
 check(msg(st)[:2] == ("penalite", "amber") and "drive" in msg(st)[2].lower(), f"pénalité à purger ({msg(st)[2]})")
 

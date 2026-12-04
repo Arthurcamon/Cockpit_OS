@@ -335,8 +335,10 @@ class TelemetryIngestModel(BaseModel):
 # /ws/telemetry?profile=combine : l'iPad ne reçoit que ce qu'il affiche (pneus, électronique, états des boutons,
 # type de session, heure de piste). Le flux complet (sans paramètre) ne change pas.
 _COMBINE_TOP = ("timestamp", "game", "pitLimiterOn", "isInPit", "headlightsOn", "wipersMode", "engineRunning",
-                "ignitionOn", "starterActive", "pitState", "electronics")
-_COMBINE_TIRE = ("carcassTemp", "wear")
+                "ignitionOn", "starterActive", "pitState", "electronics",
+                # phase 6 : zone d'état de l'iPad
+                "fuel", "damage", "pit", "engineer", "hypercarBatteryPercent")
+_COMBINE_TIRE = ("carcassTemp", "wear", "compound")
 _COMBINE_SESSION = ("type", "timeOfDay", "trackName")     # trackName : « dernier circuit » de l'écran d'attente (S3)
 
 

@@ -78,7 +78,7 @@ with sync_playwright() as p:
 
     # ── Course ──
     render(frame())
-    check(text("en-stype") == "Course" and text("en-where") == "Le Mans · 16:48 · piste 31° · air 24°", f"en-tête ({text('en-stype')} · {text('en-where')})")
+    check(text("en-stype") == "Course" and text("en-where") == "Le Mans\n16:48 · piste 31° · air 24°", f"en-tête ({text('en-stype')} · {text('en-where')})")
     heads = shown()
     check(heads == ["Position", "Temps restant", "Tour", "Dernier", "Meilleur", "Carburant"], f"chiffres de course ({heads})")
     check(text("en-s-pos") == "P9/24", f"position ({text('en-s-pos')})")
@@ -136,6 +136,15 @@ with sync_playwright() as p:
     check(text("en-c1-v") == "0 %" and text("en-c3-v") == "Sèche", f"qualification : météo toujours visible ({text('en-c1-v')}, {text('en-c3-v')})")
     check(not overflow(), f"qualification : rien ne dépasse ({overflow()})")
     page.screenshot(path=str(OUT / "lmu-qualif.png"))
+
+    # ── Défauts vus en course (2026-12-04) : message sur la carte chargée, en-tête coupé ──
+    long = frame()
+    long["session"].update(trackName="Silverstone National Circuit", timeOfDay="12:02", trackTemp=23, airTemp=22, flag="Yellow")
+    render(long)
+    cut = ev("(() => { const e = document.getElementById('en-where'); return [e.scrollWidth, e.clientWidth, Math.round(e.getBoundingClientRect().bottom)]; })()")
+    check(cut[0] <= cut[1] + 1 and cut[2] <= 120, f"en-tête : circuit et températures entiers, sur deux lignes ({cut})")
+    hidden = ev("(() => { const m = document.getElementById('en-map'); m.classList.add('has-map'); const d = getComputedStyle(document.getElementById('en-map-msg')).display; m.classList.remove('has-map'); return d; })()")
+    check(hidden == "none", f"carte chargée : plus de message par-dessus ({hidden})")
 
     # ── Données absentes ──
     render({})

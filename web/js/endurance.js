@@ -131,7 +131,8 @@ window.Endurance = (function () {
     var s = d.session || {}, kind = sessionKind(s), me = myEntry(d), v = vals(d), i;
     setFlag(flagKeyOf(s.flag));
     setText('en-stype', KIND_TITLE[kind] || (s.type ? String(s.type) : '--'));
-    var where = [s.trackName, s.timeOfDay, isNum(s.trackTemp) ? 'piste ' + Math.round(s.trackTemp) + '°' : '', isNum(s.airTemp) ? 'air ' + Math.round(s.airTemp) + '°' : ''].filter(Boolean).join(' · ');
+    var detail = [s.timeOfDay, isNum(s.trackTemp) ? 'piste ' + Math.round(s.trackTemp) + '°' : '', isNum(s.airTemp) ? 'air ' + Math.round(s.airTemp) + '°' : ''].filter(Boolean).join(' · ');
+    var where = [s.trackName, detail].filter(Boolean).join('\n');
     setText('en-where', where || '--');
     var want = (STATS[kind] || STATS.race).join(',');
     if (want !== shownStats) {

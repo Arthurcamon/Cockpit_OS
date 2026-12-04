@@ -293,7 +293,8 @@ class Engineer:
         d = frame.get("damage") or {}
         flats = [fr for code, fr in CORNERS if d.get("flat" + code) or d.get("wheelOff" + code)]
         if flats:
-            return self._msg(15, "crevaison", "red", f"Pneu {', '.join(flats)} crevé : rentrez au stand", "Roulez doucement jusqu'à l'arrêt.")
+            which = f"Pneu {flats[0]} crevé" if len(flats) == 1 else f"Pneus {', '.join(flats[:-1])} et {flats[-1]} crevés"
+            return self._msg(15, "crevaison", "red", f"{which} : rentrez au stand", "Roulez doucement jusqu'à l'arrêt.")
         aero = _num(d.get("aero")) or 0.0
         susp = [(fr, _num(d.get("susp" + code)) or 0.0) for code, fr in CORNERS]
         hurt = [(fr, x) for fr, x in susp if x >= DAMAGE_MIN]

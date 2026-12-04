@@ -74,6 +74,13 @@
 - [ ] Le mode nuit reste lisible la nuit.
 - [ ] Appui long sur l'icône Course : les lettres des touches s'affichent sur les boutons.
 
+## Phase 6 : zone d'état de l'iPad (2026-12-04)
+**Avant :** redémarrer Cockpit OS, recharger l'iPad.
+- [ ] Depuis le siège : température et gomme lisibles ; case centrale lisible.
+- [ ] La case centrale change selon essais, qualification, course.
+- [ ] Un choc : le schéma apparaît ~10 s, puis les pneus avec « Dégâts · toucher » ; toucher bascule ; disparaît après réparation.
+- [ ] La button box a la même taille et répond comme avant.
+
 ## Phase 5 : nouveau dash Samsung (2026-12-04)
 **Avant :** redémarrer Cockpit OS, recharger la tablette.
 - [ ] Depuis le siège : message de l'ingénieur lisible d'un coup d'œil ; classement lisible.

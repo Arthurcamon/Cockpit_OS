@@ -85,8 +85,9 @@ def build(opponents: Optional[dict], session_type: Any) -> Optional[List[dict]]:
                 if e["_precise"] is not None and other["_precise"] is not None and other["_precise"] - e["_precise"] >= 1:
                     e[key] = int(other["_precise"] - e["_precise"])
             ref = 0.0 if k == 1 else ahead["gapLeader"]
-            if e["gapLeader"] is not None and ref is not None and not e["lapsBehindNext"]:
-                e["gapNext"] = round(max(e["gapLeader"] - ref, 0.0), 3)
+            # au 1er tour l'ordre du jeu et les écarts peuvent se contredire : pas d'intervalle plutôt qu'un « 0 » inventé
+            if e["gapLeader"] is not None and ref is not None and not e["lapsBehindNext"] and e["gapLeader"] >= ref:
+                e["gapNext"] = round(e["gapLeader"] - ref, 3)
     else:
         rows.sort(key=lambda e: (e["bestLapTime"] is None, e["bestLapTime"] or 0, by_position(e)))
         for k, e in enumerate(rows):
