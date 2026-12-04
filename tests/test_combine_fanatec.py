@@ -3,22 +3,26 @@
 SÉCURITÉ : /ws/fanatec ET /ws sont remplacés par de FAUX serveurs (page.route_web_socket) : aucune commande n'atteint la
 vraie base ni le vrai PC. Le test vérifie ce que le panneau affiche et ce qu'il enverrait.
 """
+import asyncio
 import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import websockets
 from playwright.sync_api import sync_playwright
 
-from _common import BASE, OUT, TOKEN, check, finish
+from _common import BASE, OUT, TOKEN, WS_BASE, check, finish
 from fanatec.settings import public_table
 
 errors, sent = [], []
+FAV_FILE = OUT / "fanatec_favorites.json"
 TABLE = public_table()
 VALS = {"sen": 900, "ffb": 60, "ffs": "Linear", "ndp": 35, "nfr": 10, "nin": 10, "for": 50, "spr": 50, "dpr": 50, "fei": 80, "int": 3, "brf": 63, "bli": 101}
 PROF_VALS = dict(VALS)
 fz = {"conn": None, "closed": 0, "opened": 0}
+FAVS = []
 
 
 def make_state(**kw):
@@ -49,12 +53,17 @@ def fake_fz(route):
     fz["opened"] += 1
     route.on_close(lambda *a: fz.__setitem__("closed", fz["closed"] + 1))
     route.send(json.dumps(STATE))
+    route.send(json.dumps({"type": "fanatec.favorites", "keys": list(FAVS)}))
 
     def on_msg(raw):
         m = json.loads(raw)
         sent.append(m)
         t = m.get("type")
-        if t == "fanatec.set":
+        if t == "fanatec.favorites.set":
+            wanted = set(FAVS) | {m["key"]} if m["on"] else set(FAVS) - {m["key"]}
+            FAVS[:] = [d["key"] for d in TABLE if d["key"] in wanted]
+            route.send(json.dumps({"type": "fanatec.favorites", "keys": list(FAVS)}))
+        elif t == "fanatec.set":
             VALS[m["key"]] = m["value"]
             STATE["values"] = dict(VALS)
             recompute_diffs()
@@ -80,18 +89,163 @@ def of(t, **kw):
     return [m for m in sent if m.get("type") == t and all(m.get(k) == v for k, v in kw.items())]
 
 
+def ramp_msg(active, value=900, target=540, done=0, total=36):
+    return {"type": "fanatec.ramp", "active": active, **({"key": "sen", "from": 900, "target": target, "value": value, "done": done, "total": total} if active else {})}
+
+
+def slider_checks(pg, root, prefix, ev, vis, txt):
+    """D2b : curseur de rotation (iPad). Choisir n'écrit rien ; Appliquer envoie UN message ; Arrêter."""
+    sen = root + " #fp-it-sen"
+    pg.locator(sen).scroll_into_view_if_needed(); pg.wait_for_timeout(200)
+    check(ev(f"document.querySelectorAll('{root} .fp-slider').length") == 1 and vis("#fp-it-sen .fp-slider") and not vis("#fp-it-sen .fp-ramp"), f"{prefix} un seul curseur, sur SEN ; rien à appliquer au départ")
+    X = "([sel, v]) => { const r = document.querySelector(sel + ' .fp-rail').getBoundingClientRect(); const pct = v <= 1080 ? (v - 90) / 990 * 75 : 75 + (v - 1080) / 1440 * 25; return [r.x + r.width * pct / 100, r.y + 20]; }"
+    at = lambda v: pg.evaluate(X, [sen, v])
+    pick = lambda: txt("#fp-it-sen .fp-ramp-t")
+    sent_now = lambda: (len(of("fanatec.set")), len(of("fanatec.ramp")))
+    before = sent_now()
+    x0, y0 = at(900); x1, _ = at(540)
+    pg.mouse.move(x0, y0); pg.mouse.down(); pg.mouse.move(x1, y0, steps=12); pg.wait_for_timeout(150)
+    mid = pick()
+    pg.mouse.up(); pg.wait_for_timeout(250)
+    check(mid == "Nouvelle valeur : 540°" and pick() == "Nouvelle valeur : 540°" and sent_now() == before, f"{prefix} glisser le curseur : 540° proposé, RIEN n'est envoyé ({pick()}, {sent_now()})")
+    small = txt("#fp-it-sen .fp-ramp-s")
+    check("rien n'est encore écrit" in small and "36 pas" in small and "22 s" in small, f"{prefix} nombre de pas et durée annoncés ({small})")
+    check(txt("[data-v=sen]") == "900", f"{prefix} la valeur affichée reste celle de la base")
+    pg.screenshot(path=str(OUT / "combine_fanatec_sen.png"))
+    pg.click(f"{sen} [data-ramp=no]"); pg.wait_for_timeout(150)
+    check(not vis("#fp-it-sen .fp-ramp") and sent_now() == before, f"{prefix} Annuler : proposition effacée, rien envoyé")
+    # toucher la règle, puis un pas à la main efface la proposition
+    x, y = at(720); pg.mouse.click(x, y); pg.wait_for_timeout(200)
+    check(pick() == "Nouvelle valeur : 720°" and sent_now() == before, f"{prefix} toucher la règle : 720° proposé, rien envoyé ({pick()})")
+    pg.click(f"{sen} .fp-b[data-dir='-1']"); pg.wait_for_timeout(250)
+    check(not vis("#fp-it-sen .fp-ramp") and len(of("fanatec.ramp")) == before[1], f"{prefix} un appui sur − abandonne la proposition")
+    VALS.update(PROF_VALS)                     # la fausse base a bien reçu ce pas : on la remet à zéro
+    push(make_state()); pg.wait_for_timeout(200)
+    # extrémités
+    x, y = at(900); pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x - 2000, y, steps=5); pg.mouse.up(); pg.wait_for_timeout(150)
+    low = pick()
+    x, y = at(900); pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 2000, y, steps=5); pg.mouse.up(); pg.wait_for_timeout(150)
+    check(low.endswith("90°") and pick().endswith("2520°"), f"{prefix} bornes : 90° et 2520° ({low} / {pick()})")
+    pg.click(f"{sen} [data-ramp=no]"); pg.wait_for_timeout(100)
+    # geste vertical (défilement) : rien
+    pg.evaluate("""sel => { const t = document.querySelector(sel + ' .fp-rail'), r = t.getBoundingClientRect();
+        const ev = (type, y) => t.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 9, clientX: r.x + 100, clientY: y, button: 0 }));
+        ev('pointerdown', r.y + 10); ev('pointermove', r.y - 60); ev('pointercancel', r.y - 60); }""", sen)
+    pg.wait_for_timeout(200)
+    check(not vis("#fp-it-sen .fp-ramp"), f"{prefix} geste de défilement sur le curseur : aucune valeur proposée")
+    # Appliquer → un seul message
+    x, y = at(540); pg.mouse.click(x, y); pg.wait_for_timeout(150)
+    pg.click(f"{sen} [data-ramp=go]"); pg.wait_for_timeout(200)
+    ramps = of("fanatec.ramp")
+    check(len(ramps) == before[1] + 1 and ramps[-1]["key"] == "sen" and ramps[-1]["target"] == 540 and len(of("fanatec.set")) == before[0] + 1,
+          f"{prefix} Appliquer : un seul fanatec.ramp (540), aucun pas envoyé par l'iPad ({ramps[-1:]})")
+    check(ev(f"document.querySelector('{sen} [data-ramp=go]').disabled"), f"{prefix} « Appliquer » ne peut pas être envoyé deux fois")
+    # progression envoyée par le PC
+    push(make_state(values=dict(VALS, sen=760), diffs=["sen"]))
+    fz["conn"].send(json.dumps(ramp_msg(True, 760, 540, 14, 36))); pg.wait_for_timeout(250)
+    check(pick() == "En cours : 760° → 540°" and vis("#fp-it-sen [data-ramp=stop]") and not vis("#fp-it-sen [data-ramp=go]"), f"{prefix} en cours : progression et bouton Arrêter ({pick()})")
+    w = ev(f"parseInt(document.querySelector('{sen} .fp-prog u').style.width, 10)")
+    check(w == 39, f"{prefix} barre de progression 14/36 ({w} %)")
+    off = ev(f"[...document.querySelectorAll('{root} .fp-b')].every(b => b.getAttribute('aria-disabled') === 'true')")
+    check(off and ev(f"document.querySelector('{root} [data-r=save]').getAttribute('aria-disabled')") == "true" and ev(f"document.querySelector('{root} [data-r=revert]').getAttribute('aria-disabled')") == "true",
+          f"{prefix} pendant le changement : réglages, Enregistrer et Revenir bloqués")
+    check(vis("[data-r=rampstop]") and "SEN en cours de changement" in txt("[data-r=msg]"), f"{prefix} « Arrêter » aussi dans la ligne de message (visible depuis toute vue)")
+    n = len(of("fanatec.set"))
+    pg.click(f"{root} #fp-it-ffb .fp-b[data-dir='1']", force=True); pg.wait_for_timeout(150)
+    check(len(of("fanatec.set")) == n, f"{prefix} un appui pendant le changement n'envoie rien")
+    pg.screenshot(path=str(OUT / "combine_fanatec_sen_encours.png"))
+    pg.click(f"{root} .fp-view[data-view=fav]"); pg.wait_for_timeout(150)
+    pg.click(f"{root} [data-r=rampstop]"); pg.wait_for_timeout(150)
+    check(len(of("fanatec.ramp.cancel")) == 1, f"{prefix} Arrêter (ligne de message) : fanatec.ramp.cancel")
+    pg.click(f"{sen} [data-ramp=stop]"); pg.wait_for_timeout(150)
+    check(len(of("fanatec.ramp.cancel")) == 2, f"{prefix} Arrêter (carte SEN) : fanatec.ramp.cancel")
+    fz["conn"].send(json.dumps(ramp_msg(False)))
+    fz["conn"].send(json.dumps({"type": "fanatec.rampResult", "id": 1, "status": "cancelled", "message": "SEN : arrêt à 760 après 14/36 pas (essai)"}))
+    pg.wait_for_timeout(300)
+    check(not vis("#fp-it-sen .fp-ramp") and not vis("[data-r=rampstop]") and "arrêt à 760" in txt("[data-r=msg]"), f"{prefix} arrêté : résultat affiché, commandes rendues")
+    check(ev(f"document.querySelector('{root} #fp-it-ffb .fp-b').getAttribute('aria-disabled')") == "false", f"{prefix} les réglages redeviennent actifs")
+    pg.click(f"{root} .fp-view[data-view=all]"); pg.wait_for_timeout(150)
+    push(make_state()); pg.wait_for_timeout(200)
+
+
+def views_checks(pg, root, prefix, ev, vis, txt):
+    """D2a : deux vues, favoris, appui sûr (propre à l'iPad). Se termine sur la vue « Tous les réglages »."""
+    shown = lambda: ev(f"[...document.querySelectorAll('{root} .fp-it')].filter(e => e.offsetParent).map(e => e.dataset.key)")
+    on_view = lambda: ev(f"[...document.querySelectorAll('{root} .fp-view.is-on')].map(b => b.dataset.view)")
+    check(ev("!document.getElementById('hd').hidden && document.getElementById('hd-title').textContent === 'Fanatec' && !document.getElementById('hd-fzstate').hidden"), f"{prefix} en-tête « Fanatec » avec la pastille d'état")
+    pill = ev("(() => { const s = getComputedStyle(document.getElementById('hd-fzstate')); return [s.borderTopStyle, s.borderTopColor, Math.round(document.getElementById('hd-fzstate').getBoundingClientRect().height)]; })()")
+    check(pill == ["solid", "rgb(47, 210, 122)", 36], f"{prefix} pastille « Connectée » : contour vert ({pill})")
+    check(on_view() == ["fav"] and vis(".fp-nofav") and not shown(), f"{prefix} première ouverture : vue Favoris, « Aucun favori » expliqué")
+    pg.click(f"{root} [data-r=goall]"); pg.wait_for_timeout(200)
+    check(on_view() == ["all"] and len(shown()) == 13, f"{prefix} « Voir tous les réglages » : les 13 réglages")
+    width = ev(f"Math.min(...[...document.querySelectorAll('{root} .fp-it')].map(e => Math.round(e.getBoundingClientRect().width)))")
+    check(width >= 700, f"{prefix} une ligne par réglage sur toute la largeur ({width} points)")
+    small = ev(f"[...document.querySelectorAll('{root} .fp-b, {root} .fp-star, {root} .fp-view, {root} .fp-act')].filter(e => {{ const r = e.getBoundingClientRect(); return e.offsetParent && (r.width < 47.5 || r.height < 47.5); }}).length")
+    check(small == 0, f"{prefix} cibles ≥ 48 points")
+
+    # Appui sûr : un doigt qui glisse (défilement) n'écrit rien
+    js_rect = "sel => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }"
+
+    def centre(sel):
+        pg.locator(sel).scroll_into_view_if_needed(); pg.wait_for_timeout(150)
+        return pg.evaluate(js_rect, sel)
+    plus = root + " .fp-b[data-key=ffb][data-dir='1']"
+    x, y = centre(plus)
+    n = len(of("fanatec.set"))
+    pg.mouse.move(x, y); pg.mouse.down(); pg.wait_for_timeout(80)
+    check(len(of("fanatec.set")) == n, f"{prefix} doigt posé : rien n'est encore envoyé")
+    pg.mouse.move(x, y - 40, steps=5); pg.wait_for_timeout(700); pg.mouse.up(); pg.wait_for_timeout(200)
+    check(len(of("fanatec.set")) == n, f"{prefix} le doigt glisse puis se relève : aucun réglage envoyé, même après 700 ms")
+    pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x, y - 30, steps=3); pg.mouse.move(x, y, steps=3); pg.mouse.up(); pg.wait_for_timeout(150)
+    check(len(of("fanatec.set")) == n, f"{prefix} glissé puis revenu sur le bouton : toujours rien")
+    pg.evaluate("""sel => { const b = document.querySelector(sel), r = b.getBoundingClientRect(),
+        o = { bubbles: true, pointerId: 7, clientX: r.x + 10, clientY: r.y + 10, button: 0 };
+        b.dispatchEvent(new PointerEvent('pointerdown', o)); b.dispatchEvent(new PointerEvent('pointercancel', o)); b.dispatchEvent(new PointerEvent('pointerup', o)); }""", plus)
+    pg.wait_for_timeout(600)
+    check(len(of("fanatec.set")) == n, f"{prefix} geste repris par le navigateur (pointercancel) : rien n'est envoyé")
+    x, y = centre(plus)
+    pg.mouse.move(x, y); pg.mouse.down(); pg.wait_for_timeout(100)
+    ev(f"document.querySelector('{root} .fp-body').scrollTop += 60"); pg.wait_for_timeout(600); pg.mouse.up(); pg.wait_for_timeout(200)
+    check(len(of("fanatec.set")) == n, f"{prefix} la liste défile pendant l'appui : rien n'est envoyé")
+
+    # Favoris
+    for k in ("brf", "sen", "ffb"):
+        pg.click(f"{root} .fp-star[data-star={k}]"); pg.wait_for_timeout(150)
+    check([(m["key"], m["on"]) for m in of("fanatec.favorites.set")] == [("brf", True), ("sen", True), ("ffb", True)], f"{prefix} étoile : fanatec.favorites.set (un réglage à la fois)")
+    check(ev(f"[...document.querySelectorAll('{root} .fp-star[aria-pressed=true]')].map(b => b.dataset.star)") == ["sen", "ffb", "brf"], f"{prefix} étoiles pleines sur les favoris")
+    check(len(of("fanatec.set")) == n, f"{prefix} les étoiles n'écrivent rien sur la base")
+    pg.click(f"{root} .fp-view[data-view=fav]"); pg.wait_for_timeout(200)
+    check(shown() == ["sen", "ffb", "brf"] and "Favoris · 3" in txt("[data-r=favlabel]") and not vis(".fp-nofav"), f"{prefix} vue Favoris : les 3 favoris, dans l'ordre de la table ({shown()})")
+    check(ev(f"[...document.querySelectorAll('{root} .fp-g')].filter(e => e.offsetParent).length") == 2 and not ev(f"[...document.querySelectorAll('{root} .fp-g > .fp-lbl')].some(e => e.offsetParent)"), f"{prefix} vue Favoris : ni titres de groupe ni groupes vides")
+    h = ev(f"Math.round(document.querySelector('{root} #fp-it-ffb').getBoundingClientRect().height)")
+    check(h >= 96, f"{prefix} favoris : lignes plus hautes ({h})")
+    push(make_state(values=dict(VALS, ffb=62, ndp=40), diffs=["ffb", "ndp"])); pg.wait_for_timeout(200)
+    check(txt("[data-r=msg]") == "2 modifications non enregistrées, dont 1 hors favoris", f"{prefix} écarts non visibles signalés ({txt('[data-r=msg]')})")
+    pg.click(f"{root} [data-r=save]"); pg.wait_for_timeout(150)
+    check(ev(f"document.querySelectorAll('{root} .fp-diff__row').length") == 2, f"{prefix} la confirmation liste aussi l'écart hors favoris")
+    pg.click(f"{root} [data-r=cno]"); pg.wait_for_timeout(100)
+    pg.screenshot(path=str(OUT / "combine_fanatec_favoris.png"))
+    pg.click(f"{root} .fp-view[data-view=all]"); pg.wait_for_timeout(150)
+    check(txt("[data-r=msg]") == "2 modifications non enregistrées", f"{prefix} vue Tous : pas de mention « hors favoris »")
+    check(ev("localStorage.getItem('combine_fz_view')") == "all", f"{prefix} dernière vue mémorisée")
+    push(make_state()); pg.wait_for_timeout(200)
+    slider_checks(pg, root, prefix, ev, vis, txt)
+
+
 def run_panel(pg, root, prefix):
     """Scénario commun aux deux pages (root = sélecteur de l'hôte du panneau)."""
     ev = pg.evaluate
     vis = lambda sel: ev(f"(() => {{ const e = document.querySelector('{root} {sel}'); return !!e && !e.hidden && getComputedStyle(e).display !== 'none'; }})()")
     txt = lambda sel: ev(f"(document.querySelector('{root} {sel}')||{{}}).textContent")
+    state = lambda: ev("document.querySelector('[data-r=state]').textContent")
+    ipad = prefix.startswith("iPad")
     # 1. base absente
     check(vis(".fp-nobase") and not vis(".fp-groups") and not vis(".fp-foot"), f"{prefix} base absente : écran « Base non connectée », ni réglages ni boutons de profil")
     check("test" in (txt(".fp-nobase p") or ""), f"{prefix} la raison donnée par le serveur est affichée")
-    check(txt("[data-r=state]") == "Non connectée", f"{prefix} pastille « Non connectée » ({txt('[data-r=state]')})")
+    check(state() == "Non connectée", f"{prefix} pastille « Non connectée » ({txt('[data-r=state]')})")
     # 2. base connectée
     push(make_state()); pg.wait_for_timeout(250)
-    check(vis(".fp-groups") and not vis(".fp-nobase") and vis(".fp-foot"), f"{prefix} base connectée : les réglages remplacent l'écran d'absence")
+    check(vis(".fp-nofav" if ipad else ".fp-groups") and not vis(".fp-nobase") and vis(".fp-foot"), f"{prefix} base connectée : les réglages remplacent l'écran d'absence")
     n_items = ev(f"document.querySelectorAll('{root} .fp-it').length")
     n_groups = ev(f"document.querySelectorAll('{root} .fp-g').length")
     check(n_items == 13 and n_groups == 5, f"{prefix} 13 réglages en 5 groupes construits depuis la table du serveur ({n_items}/{n_groups})")
@@ -100,6 +254,20 @@ def run_panel(pg, root, prefix):
     check(txt("[data-r=car]") == "Porsche 963" and txt("[data-r=profile]") == "GT3 profil", f"{prefix} voiture et profil identifiés")
     check("3 voitures" in txt("[data-r=shared]") and "télémétrie" in txt("[data-r=shared]"), f"{prefix} profil partagé et méthode d'identification dits")
     check(ev(f"document.querySelector('{root} [data-r=save]').getAttribute('aria-disabled')") == "true", f"{prefix} Enregistrer / Revenir grisés sans écart")
+    if ipad:                                    # D2a : l'iPad s'ouvre sur « Favoris »
+        views_checks(pg, root, prefix, ev, vis, txt)
+    else:
+        check(not vis(".fp-views") and ev(f"document.querySelectorAll('{root} .fp-star').length") == 0, f"{prefix} présentation inchangée : ni sélecteur de vues ni étoiles")
+    if not ipad:
+        check(ev(f"document.querySelectorAll('{root} .fp-slider').length") == 0, f"{prefix} pas de curseur sur la Samsung")
+        fz["conn"].send(json.dumps(ramp_msg(True, 760, 540, 14, 36))); pg.wait_for_timeout(250)
+        check(vis("[data-r=rampstop]") and "760" in txt("[data-r=msg]") and ev(f"[...document.querySelectorAll('{root} .fp-b')].every(b => b.getAttribute('aria-disabled') === 'true')"),
+              f"{prefix} un changement lancé depuis l'iPad est visible, réglages bloqués")
+        n = len(of("fanatec.ramp.cancel"))
+        pg.click(f"{root} [data-r=rampstop]"); pg.wait_for_timeout(150)
+        check(len(of("fanatec.ramp.cancel")) == n + 1, f"{prefix} la Samsung peut l'arrêter")
+        fz["conn"].send(json.dumps(ramp_msg(False))); pg.wait_for_timeout(200)
+        check(not vis("[data-r=rampstop]"), f"{prefix} fin du changement : retour à la normale")
     # 3. un appui = un pas
     pg.click(f"{root} .fp-b[data-key=ffb][data-dir='1']"); pg.wait_for_timeout(200)
     st = of("fanatec.set", key="ffb")
@@ -159,11 +327,48 @@ def run_panel(pg, root, prefix):
     push(make_state(app={"running": True, "blocking": True, "name": "FanaLab"})); pg.wait_for_timeout(200)
     check("FanaLab" in txt("[data-r=basesub]") and "désactivées" in txt("[data-r=msg]"), f"{prefix} app Fanatec ouverte : signalée, écritures désactivées")
     push(make_state(base={"status": "readonly", "name": "Base inconnue"})); pg.wait_for_timeout(200)
-    check(vis(".fp-groups") and txt("[data-r=state]") == "Lecture seule", f"{prefix} lecture seule : réglages visibles mais bloqués")
+    check(vis(".fp-groups") and state() == "Lecture seule", f"{prefix} lecture seule : réglages visibles mais bloqués")
     # 11. retour à l'absence
     push(make_state(base={"status": "absent", "name": "Podium DD1"}, values=None, writable=False, profile=None)); pg.wait_for_timeout(200)
     check(vis(".fp-nobase") and not vis(".fp-groups"), f"{prefix} base débranchée : retour à l'écran « Base non connectée »")
 
+
+async def real_favorites():
+    url = f"{WS_BASE}/ws/fanatec?token={TOKEN}"
+
+    async def favs_of(ws, seconds=1.5):
+        got = []
+        try:
+            while True:
+                d = json.loads(await asyncio.wait_for(ws.recv(), seconds))
+                if d["type"] == "fanatec.favorites":
+                    got.append(d["keys"])
+                    return got + await favs_of(ws, 0.4)
+        except asyncio.TimeoutError:
+            return got
+    async with websockets.connect(url) as a, websockets.connect(url) as b:
+        check((await favs_of(a))[:1] == [[]] and (await favs_of(b))[:1] == [[]], "serveur : liste des favoris envoyée à la connexion (vide au départ)")
+        await a.send(json.dumps({"type": "fanatec.favorites.set", "key": "brf", "on": True}))
+        await favs_of(a); await favs_of(b, 0.8)
+        await a.send(json.dumps({"type": "fanatec.favorites.set", "key": "ffb", "on": True}))
+        ga, gb = await favs_of(a), await favs_of(b, 0.8)
+        check(bool(ga and gb) and ga[-1] == gb[-1] == ["ffb", "brf"], f"serveur : les deux écrans reçoivent la liste, dans l'ordre de la table ({gb[-1:]})")
+        check(json.loads(FAV_FILE.read_text(encoding="utf-8")) == {"keys": ["ffb", "brf"]}, "serveur : enregistré dans le fichier de test")
+        for bad in ({"key": "inconnu", "on": True}, {"key": "ffb", "on": "oui"}, {"key": ["ffb"], "on": True}):
+            await a.send(json.dumps(dict(bad, type="fanatec.favorites.set")))
+            got = await favs_of(a)
+            check(bool(got) and got[-1] == ["ffb", "brf"], f"serveur : demande invalide ignorée ({bad})")
+        await a.send(json.dumps({"type": "fanatec.favorites.set", "key": "brf", "on": False}))
+        got = await favs_of(a)
+        check(bool(got) and got[-1] == ["ffb"], "serveur : retrait d'un favori")
+        FAV_FILE.write_text("{ casse", encoding="utf-8")
+        await a.send(json.dumps({"type": "fanatec.favorites.set", "key": "sen", "on": True}))
+        await favs_of(a)
+        check(FAV_FILE.read_text(encoding="utf-8") == "{ casse", "serveur : un fichier illisible n'est pas écrasé")
+    FAV_FILE.unlink()
+
+
+asyncio.run(real_favorites())
 
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="msedge", headless=True)

@@ -7,11 +7,15 @@ Responsable de :
 """
 
 import asyncio
+import json
+import logging
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse, HTMLResponse, PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -141,6 +145,60 @@ def create_app() -> FastAPI:
         """S7 : une pause du jeu (GamePaused) met les tablettes en attente. Désactivé par défaut."""
         race_state.set_pause_standby(enabled)
         return race_state.diagnostic()
+
+    # ── Boîte noire (2026-12-04) : relevés de séance pour le diagnostic (core/recorder.py) ───────────────────────
+    @app.get("/api/recorder", dependencies=[Depends(verify_token)])
+    async def recorder_status():
+        from core.recorder import recorder
+        return recorder.status()
+
+    @app.post("/api/recorder/start", dependencies=[Depends(verify_token)])
+    async def recorder_start():
+        from core.recorder import recorder
+        return recorder.start()
+
+    @app.post("/api/recorder/stop", dependencies=[Depends(verify_token)])
+    async def recorder_stop():
+        from core.recorder import recorder
+        return recorder.stop()
+
+    @app.post("/api/recorder/auto", dependencies=[Depends(verify_token)])
+    async def recorder_auto(enabled: bool):
+        from core.recorder import recorder
+        return recorder.set_auto(enabled)
+
+    @app.post("/api/diag/client", dependencies=[Depends(verify_token)])
+    async def diag_client(request: Request):
+        """Rapport d'une tablette (web/js/diag-probe.js). La réponse lui dit s'il faut décrire son écran."""
+        from core.recorder import recorder
+        body, size = bytearray(), 0
+        async for chunk in request.stream():          # on lit tout (sans garder l'excès) : refuser avant la fin coupe la liaison
+            size += len(chunk)
+            if size <= 64_000:
+                body += chunk
+        if size > 64_000:
+            raise HTTPException(status_code=413, detail="rapport trop volumineux")
+        try:
+            report = json.loads(body)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="rapport illisible")
+        if isinstance(report, dict):
+            recorder.client(report)
+        return {"recording": recorder.recording}
+
+    @app.exception_handler(RequestValidationError)
+    async def _on_invalid(request: Request, exc: RequestValidationError):
+        if request.url.path == "/telemetry/ingest":
+            from core.recorder import recorder
+            recorder.note_rejected("; ".join(f"{'.'.join(str(x) for x in e.get('loc', []))} : {e.get('msg')}" for e in exc.errors()[:5]))
+            recorder.ingest_raw(await request.body())
+        return await request_validation_exception_handler(request, exc)
+
+    @app.get("/api/engineer", dependencies=[Depends(verify_token)])
+    async def engineer_state():
+        """Phase 4 : ce que dit l'ingénieur de course en ce moment (core/engineer.py)."""
+        from core.engineer import engineer
+        return engineer.state()
 
     @app.get("/api/queue/debug", dependencies=[Depends(verify_token)])
     async def queue_debug():
@@ -327,12 +385,30 @@ async def _lifespan(app: FastAPI):
         asyncio.create_task(_game_covers_task()),
         asyncio.create_task(fanatec_service.run()),     # lecture de la base Fanatec (500 ms)
         asyncio.create_task(race_state.run()),          # état « course » : détecte le silence de SimHub (50 ms)
+        asyncio.create_task(_recorder_task()),          # boîte noire : démarre et ferme les relevés
     ]
+    from core.recorder import RecorderLogHandler, recorder
+    log_handler = RecorderLogHandler(recorder)
+    logging.getLogger().addHandler(log_handler)
     logger.info("Cockpit OS démarré — polling média, audio, système, applications, Wi-Fi, jeu en cours & jaquettes actif")
     yield
     for task in tasks:
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
+    logging.getLogger().removeHandler(log_handler)
+    recorder.stop("arrêt du serveur", manual=False)
+
+
+async def _recorder_task():
+    """Boîte noire : suit l'état de course chaque seconde (démarrage et fermeture automatiques des relevés)."""
+    from core.recorder import recorder
+
+    while True:
+        try:
+            recorder.tick(race_state.diagnostic()["state"])
+        except Exception as e:
+            logger.error(f"Erreur de la boîte noire : {e}")
+        await asyncio.sleep(1.0)
 
 
 #: Diagnostic en mémoire pour /api/debug/media-poll — permet de vérifier que

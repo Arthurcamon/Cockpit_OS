@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette iPad — Fanatec</title>
+<!-- MAQUETTE (2026-12-01), hors application. 768 × 1024. Tailles = taille réelle des éléments de la Samsung × 1,1.
+     Pochettes et titres fictifs. -->
+<style>
+@font-face { font-family: 'Doto'; src: url('../../../../assets/fonts/Doto-variable-latin.woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Outfit'; src: url('../../../../assets/fonts/Outfit-variable-latin.woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Space Mono'; src: url('../../../../assets/fonts/SpaceMono-400-latin.woff2'); }
+:root { --bg: #0f0f0f; --card: #1c1c1c; --card2: #262626; --line: rgba(255,255,255,.09); --text: #f2f2f0; --text-3: #8f8f8b; --red: #ed2630; --green: #2fd27a; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 768px; height: 1024px; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Outfit', sans-serif; }
+.screen { width: 768px; height: 1024px; display: flex; flex-direction: column; padding: 14px 20px 14px; gap: 12px; }
+.ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ic.fill { fill: currentColor; stroke: none; }
+header { flex: none; height: 56px; display: flex; align-items: center; justify-content: space-between; }
+h1 { font: 700 34px 'Doto', monospace; text-transform: uppercase; letter-spacing: .02em; }
+.right { display: flex; align-items: center; gap: 14px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+.clock { text-align: right; }
+.clock b { display: block; font: 700 28px/1 'Doto', monospace; }
+.clock em { font: normal 11px 'Space Mono', monospace; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.round { width: 52px; height: 52px; border-radius: 50%; background: var(--card); display: flex; align-items: center; justify-content: center; flex: none; }
+.row { flex: none; display: flex; gap: 12px; align-items: center; }
+.search { flex: 1; height: 58px; border-radius: 99px; background: var(--card); display: flex; align-items: center; gap: 14px; padding: 0 22px; color: var(--text-3); font-size: 17px; }
+.flow { width: 230px; height: 58px; border-radius: 99px; background: var(--card); display: flex; align-items: center; gap: 10px; padding: 0 5px 0 8px; }
+.flow .bolt { width: 42px; height: 42px; border-radius: 50%; background: var(--card2); display: flex; align-items: center; justify-content: center; }
+.flow div { flex: 1; } .flow b { display: block; font-size: 16px; font-weight: 600; } .flow em { font-style: normal; font-size: 12px; color: var(--text-3); }
+.flow .go { width: 46px; height: 46px; border-radius: 50%; background: var(--text); color: var(--bg); display: flex; align-items: center; justify-content: center; }
+.chip { height: 50px; padding: 0 24px; border-radius: 99px; background: var(--card); display: flex; align-items: center; font-size: 17px; font-weight: 500; }
+.chip.on { background: var(--text); color: var(--bg); }
+.grow { flex: 1; }
+.chip.with { gap: 8px; padding: 0 18px; }
+.sect { flex: none; display: flex; justify-content: space-between; align-items: center; height: 36px; }
+.sect span { font: 15px 'Space Mono', monospace; text-transform: uppercase; letter-spacing: .08em; color: #c8c8c4; }
+.sect .chip { height: 36px; font-size: 14px; padding: 0 16px; }
+.grid { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 18px; align-content: start; }
+.tile i { display: block; width: 100%; aspect-ratio: 1; border-radius: 22px; }
+.tile b { display: block; margin-top: 7px; font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini { flex: none; height: 76px; border-radius: 22px; background: var(--card2); display: flex; align-items: center; gap: 12px; padding: 0 12px 0 10px; }
+.mini .cv { width: 56px; height: 56px; border-radius: 14px; background: linear-gradient(135deg, #3a4a7a, #7a3a6a); }
+.mini div { flex: 1; min-width: 0; } .mini b { display: block; font-size: 17px; font-weight: 600; } .mini em { font-style: normal; font-size: 14px; color: var(--text-3); }
+.mini .b { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.mini .b.main { border: 1.5px solid var(--text); }
+/* Barre d'onglets : la capsule noire de la Samsung, couchée. Actif = pastille rouge icône + nom. */
+nav { flex: none; height: 88px; border-radius: 99px; background: #000; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; padding: 8px; gap: 8px; }
+nav span { border-radius: 99px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #c8c8c4; font-size: 15px; font-weight: 600; }
+nav span .ic { width: 28px; height: 28px; }
+nav span.on { background: var(--red); color: #0f0f0f; }
+nav { grid-template-columns: repeat(3, 1fr); }
+nav span em { display: none; font-style: normal; }
+nav span.on em { display: block; }
+
+.state { height: 36px; padding: 0 16px; border-radius: 99px; border: 1.5px solid var(--green); color: var(--green); display: flex; align-items: center; font-size: 15px; font-weight: 500; }
+.hl { display: flex; align-items: center; gap: 16px; }
+.car { flex: none; height: 66px; border-radius: 99px; background: var(--card); display: flex; align-items: center; gap: 18px; padding: 0 8px 0 24px; }
+.car div { min-width: 0; } .car .l { font: 11px 'Space Mono', monospace; color: var(--text-3); text-transform: uppercase; letter-spacing: .08em; }
+.car b { display: block; font-size: 17px; font-weight: 600; white-space: nowrap; }
+.car small { display: block; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.car .chip { background: var(--card2); height: 50px; font-size: 16px; }
+.msg { flex: none; height: 24px; font-size: 15px; color: #ffb020; text-align: center; }
+.cols { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
+.stack { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.g { background: var(--card); border-radius: 22px; padding: 6px 12px 4px; display: flex; flex-direction: column; }
+.stack .g:last-child { flex: 1; }
+.g > span { font: 12px 'Space Mono', monospace; color: var(--text-3); text-transform: uppercase; letter-spacing: .08em; height: 18px; line-height: 18px; }
+.it { height: 79px; border-top: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.it .n { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.it .n b { font-size: 15px; font-weight: 600; } .it .n em { font-style: normal; font-size: 12px; color: var(--text-3); flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.it .n i { font: normal 11px 'Space Mono', monospace; color: var(--text-3); }
+.step { display: flex; align-items: center; gap: 8px; }
+.pm { width: 62px; height: 48px; border-radius: 99px; background: var(--card2); display: flex; align-items: center; justify-content: center; font-size: 26px; flex: none; }
+.val { flex: 1; text-align: center; font: 700 30px/1 'Doto', monospace; white-space: nowrap; }
+.val small { font: 500 13px 'Outfit', sans-serif; color: var(--text-3); margin-left: 3px; }
+.mod .val, .mod .n i { color: #ffb020; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg span { height: 48px; border-radius: 99px; background: var(--card2); display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 500; }
+.seg span.sel { background: var(--text); color: var(--bg); }
+.foot { flex: none; height: 58px; display: grid; grid-template-columns: 1fr 1.35fr; gap: 12px; }
+.foot span { border-radius: 99px; background: var(--card2); display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; }
+.foot span.main { background: var(--text); color: var(--bg); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 010 6M18 6.500a8 8 0 010 11"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.500" cy="16" r="2.500"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 12l2-5h10l2 5M3 12h18v5H3zM6 17v2M18 17v2"/></symbol>
+  <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10.500l6.500.8M20.500 10.500l-6.500.8M12 14.500V21"/></symbol>
+</svg>
+<div class="screen">
+  <header>
+    <h1>Fanatec</h1>
+    <div class="hl"><span class="state">Connectée</span><div class="right"><span class="dot"></span><div class="clock"><b>12:24</b><em>Mardi 1 décembre</em></div></div></div>
+  </header>
+  <div class="car">
+    <div><span class="l">Voiture</span><b>Porsche 963</b></div>
+    <div style="flex:1"><span class="l">Profil</span><b>Hypercar</b><small>utilisé par 3 voitures · d'après la télémétrie</small></div>
+    <span class="chip">Choisir le profil</span>
+  </div>
+  <div class="msg">1 modification non enregistrée</div>
+  <div class="cols"><div class="stack"><section class="g"><span>Direction</span><div class="it"><div class="n"><b>SEN</b><em>Sensitivity</em><i>profil 900</i></div><div class="step"><span class="pm">−</span><span class="val">900<small>°</small></span><span class="pm">+</span></div></div><div class="it mod"><div class="n"><b>FFB</b><em>Force Feedback</em><i>profil 60</i></div><div class="step"><span class="pm">−</span><span class="val">61<small>%</small></span><span class="pm">+</span></div></div><div class="it"><div class="n"><b>FFS</b><em>FFB Scale</em></div><div class="seg"><span class="">Linear</span><span class="sel">Peak</span></div></div></section><section class="g"><span>Effets du jeu</span><div class="it"><div class="n"><b>FOR</b><em>Force Effect</em><i>profil 100</i></div><div class="step"><span class="pm">−</span><span class="val">100<small>%</small></span><span class="pm">+</span></div></div><div class="it"><div class="n"><b>SPR</b><em>Spring Effect</em><i>profil 100</i></div><div class="step"><span class="pm">−</span><span class="val">100<small>%</small></span><span class="pm">+</span></div></div><div class="it"><div class="n"><b>DPR</b><em>Damper Effect</em><i>profil 100</i></div><div class="step"><span class="pm">−</span><span class="val">100<small>%</small></span><span class="pm">+</span></div></div><div class="it"><div class="n"><b>FEI</b><em>Effect Intensity</em><i>profil 80</i></div><div class="step"><span class="pm">−</span><span class="val">80</span><span class="pm">+</span></div></div></section></div><div class="stack"><section class="g"><span>Effets naturels</span><div class="it"><div class="n"><b>NDP</b><em>Natural Damper</em><i>profil 35</i></div><div class="step"><span class="pm">−</span><span class="val">35<small>%</small></span><span class="pm">+</span></div></div><div class="it"><div class="n"><b>NFR</b><em>Natural Friction</em><i>profil 10</i></div><div class="step"><span class="pm">−</span><span class="val">10<small>%</small></span><span class="pm">+</span></div></div><div class="it"><div class="n"><b>NIN</b><em>Natural Inertia</em><i>profil 10</i></div><div class="step"><span class="pm">−</span><span class="val">10<small>%</small></span><span class="pm">+</span></div></div></section><section class="g"><span>Filtre</span><div class="it"><div class="n"><b>INT</b><em>Interpolation</em><i>profil 3</i></div><div class="step"><span class="pm">−</span><span class="val">3</span><span class="pm">+</span></div></div></section><section class="g"><span>Pédales</span><div class="it"><div class="n"><b>BRF</b><em>Brake Force</em><i>profil 63</i></div><div class="step"><span class="pm">−</span><span class="val">63<small>%</small></span><span class="pm">+</span></div></div><div class="it"><div class="n"><b>BLI</b><em>Brake Indicator</em><i>profil OFF</i></div><div class="step"><span class="pm">−</span><span class="val">OFF</span><span class="pm">+</span></div></div></section></div></div>
+  <div class="foot"><span>Revenir au profil</span><span class="main">Enregistrer dans le profil</span></div>
+  <nav>
+    <span><svg class="ic"><use href="#i-music"/></svg><em>Média</em></span>
+    <span><svg class="ic"><use href="#i-car"/></svg><em>Course</em></span>
+    <span class="on"><svg class="ic"><use href="#i-wheel"/></svg><em>Fanatec</em></span>
+  </nav>
+</div>
+</body>
+</html>

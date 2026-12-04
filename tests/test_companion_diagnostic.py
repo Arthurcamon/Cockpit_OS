@@ -25,10 +25,18 @@ rows = dt.criteria_rows(dict(diag, game_paused=True, pause_standby=True, missing
 check(not {r[0]: r for r in rows}["jeu en pause (plugin)"][1], "pause comptée quand le réglage est activé")
 check(dt.age_text(None) == "aucune trame reçue" and dt.age_text(80) == "il y a 80 ms" and dt.age_text(12000) == "il y a 12 s", "âge de trame lisible")
 
+# ── Boîte noire ──
+st = {"recording": True, "file": "2026-12-04_20h00m00", "frames": 960, "seconds": 192.0, "bytes": 4_100_000, "error": None, "rejected": 0, "auto": True, "folder": "x"}
+check(dt.recorder_text(st) == "Enregistrement · 3 min 12 s · 4,1 Mo · 960 trames", f"relevé en cours ({dt.recorder_text(st)})")
+check(dt.recorder_text(dict(st, rejected=3)).endswith("3 REFUSÉES"), "trames refusées signalées")
+check(dt.recorder_text(dict(st, recording=False)) == "Dernier relevé : 2026-12-04_20h00m00", "dernier relevé")
+check(dt.recorder_text(dict(st, recording=False, error="écriture impossible : disque plein")) == "écriture impossible : disque plein", "erreur affichée")
+check(dt.recorder_text(dict(st, recording=False, file=None)) == "Aucun relevé", "aucun relevé")
+
 calls = []
 def fake_api(method, path, **params):
     calls.append((method, path, params))
-    return diag
+    return st if path.startswith("/api/recorder") else diag
 dt._api = fake_api
 
 try:
@@ -47,6 +55,9 @@ try:
     labels = [c.cget("text") for c in walk(frame) if isinstance(c, ctk.CTkLabel)]
     texts = " | ".join(str(t) for t in labels)
     check("✘  pneus" in texts and "✔  heure de piste" in texts, f"critères affichés ✔ / ✘ ({texts[:80]})")
+    check("Boîte noire (relevés de séance)" in texts and "Enregistrement ·" in texts, "carte de la boîte noire affichée")
+    buttons = [c.cget("text") for c in walk(frame) if isinstance(c, ctk.CTkButton)]
+    check("Arrêter le relevé" in buttons and any(c[1] == "/api/recorder" for c in calls), f"bouton et interrogation du relevé ({buttons})")
     root.destroy()
 except Exception as e:  # pas d'affichage disponible
     check(False, f"fenêtre Tk : {e!r}")

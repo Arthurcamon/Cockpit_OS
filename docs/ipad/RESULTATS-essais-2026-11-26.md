@@ -47,32 +47,5 @@ Les cases du § 5 sur les onglets de la Samsung et le glissement de page, ainsi 
 ## Question ouverte
 Au garage, les pneus sont à 0 → les tablettes restent en ATTENTE jusqu'à la sortie en piste. Conforme à la définition choisie (température de pneu > 0). À garder, ou faut-il passer en direct dès le garage ? Par défaut : **on garde**.
 
-## À réessayer après C1
-**Redémarrer le serveur Cockpit OS avant.**
-- [ ] Lancer une playlist, puis **fermer Deezer** : il ne se rouvre pas ; après environ 10 s la file n'est plus active ; la liste est toujours là ; toucher une piste relance.
-- [ ] Laisser deux ou trois morceaux s'enchaîner normalement (rien ne doit avoir changé), dont un **long fondu** ou un morceau court.
-- [ ] Playlist en cours : toucher **aléatoire** (Samsung, puis iPad) : le bouton s'allume sur les deux ; « À suivre » / « File » montrent un nouvel ordre ; la musique n'est pas coupée ; à la fin du morceau, c'est la piste annoncée qui part (noter un éventuel faux départ d'une seconde).
-- [ ] Retoucher aléatoire : l'ordre d'origine revient.
-- [ ] Aléatoire pendant le **Flow** ou après une recherche (sans file) : fonctionne-t-il ?
-- [ ] iPad, une playlist : les quatre tris ; « Ajouts récents » proposé par défaut comme sur la Samsung ; « Tout lire » suit l'ordre affiché.
-
-## À réessayer après C2
-**Redémarrer le serveur Cockpit OS, puis recharger la page de l'iPad.**
-- [ ] En roulant : l'écran d'attente ne clignote plus ; au retour au garage ou à la fermeture du jeu il arrive toujours vite (environ une demi-seconde).
-- [ ] De nuit sur la piste : le mode nuit ne s'active **pas** tout seul ; le bouton l'active et le désactive ; après rechargement de la page, le choix est conservé.
-- [ ] Essuie-glaces : à chaque position, le libellé du bouton (arrêt, auto, lent, rapide) correspond au jeu. Sinon, notez ce qui s'affiche pour chaque position.
-
-## À réessayer après C3 (Samsung)
-**Recharger la page de la Samsung** (ou relancer l'app kiosque).
-- [ ] Onglet Deezer, toucher la recherche : le clavier s'ouvre **sans que l'app rétrécisse** ; la barre de recherche et le début des résultats restent visibles.
-- [ ] Fermer le clavier (touche « retour » de la tablette comprise) : l'app revient exactement comme avant, sans bande vide ni décalage.
-- [ ] Les autres endroits où l'on tape (par exemple les fenêtres des Raccourcis) : le champ reste visible.
-- [ ] Faire défiler les résultats clavier ouvert : si le bas de la liste est inaccessible sous le clavier, le noter.
-
-## À réessayer après C4
-**Redémarrer le serveur Cockpit OS, puis recharger la Samsung et l'iPad.**
-- [ ] Samsung : Réglages › « Touches de la button box (iPad) » : la liste montre vos touches actuelles.
-- [ ] Changer une touche (la même que dans les commandes de LMU), enregistrer : la lettre change sur l'iPad (avec « Touches » affiché) et le bouton agit en jeu.
-- [ ] Essayer une combinaison (par exemple Ctrl + une lettre) et une touche F ou du pavé numérique : LMU la reconnaît-il ?
-- [ ] Le démarreur (touche maintenue) fonctionne toujours après changement de sa touche.
-- [ ] Redémarrer le serveur : les touches choisies sont conservées.
+## À réessayer après C1 à C4
+Les cases ont été déplacées dans [ESSAIS-A-FAIRE.md](ESSAIS-A-FAIRE.md) le 2026-12-01.

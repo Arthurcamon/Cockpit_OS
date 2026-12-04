@@ -1,0 +1,267 @@
+"""Phase 4 : l'ingénieur de course (core/engineer.py). Trames fabriquées ; aucune interface."""
+import copy
+import json
+import time
+import urllib.request
+
+from _common import BASE, TOKEN, check, finish
+from core.engineer import Engineer
+
+
+class Car:
+    """Petite voiture simulée : un tour de `lap_s` secondes, une trame par seconde."""
+
+    def __init__(self, kind="Race", length=1200.0, lap_s=60.0, fuel=60.0, use=3.0, ve=100.0, ve_use=5.0, wear_use=1.0, compound="M"):
+        self.e = Engineer()
+        self.kind, self.lap_s, self.use, self.ve_use, self.wear_use, self.compound = kind, lap_s, use, ve_use, wear_use, compound
+        self.t, self.left, self.lap, self.pct = 0.0, length, 1, 0.0
+        self.fuel, self.ve, self.wear = fuel, ve, 100.0
+        self.last = self.best = None
+        self.extra = {}
+        self.pit = False
+
+    def frame(self):
+        done = self.pct
+        sec = {1: self.lap_s * 0.3, 2: self.lap_s * 0.4, 3: self.lap_s * 0.3}
+        f = {"timestamp": self.t, "gamePaused": False, "isInPit": self.pit,
+             "session": {"type": self.kind, "trackName": "Essai", "lap": self.lap, "timeLeftSeconds": self.left, "totalLaps": 0,
+                         "lastLapTimeSeconds": self.last, "bestLapTimeSeconds": self.best, "lapInvalidated": False, "flag": "",
+                         "sector1Seconds": sec[1] if done > .3 else None, "sector2Seconds": sec[2] if done > .7 else None,
+                         "sector3Seconds": None, "sector1BestSeconds": sec[1], "sector2BestSeconds": sec[2], "sector3BestSeconds": sec[3]},
+             "fuel": {"liters": self.fuel, "maxCapacity": 100, "ersPercent": self.ve},
+             "tires": {c: {"wear": self.wear, "carcassTemp": 90, "compound": self.compound} for c in ("fl", "fr", "rl", "rr")},
+             "trackMap": {"playerPct": self.pct}}
+        for key, value in self.extra.items():
+            if isinstance(value, dict):
+                f.setdefault(key, {}).update(value)
+            else:
+                f[key] = value
+        return f
+
+    def drive(self, seconds, step=1.0):
+        for _ in range(int(seconds / step)):
+            self.t += step
+            self.left -= step
+            d = step / self.lap_s
+            self.pct += d
+            self.fuel -= self.use * d
+            self.ve -= self.ve_use * d
+            self.wear -= self.wear_use * d
+            if self.pct >= 1 - 1e-9:
+                self.pct = 0.0
+                self.lap += 1
+                self.last = self.lap_s
+                self.best = min(self.best or self.lap_s, self.lap_s)
+            self.e.ingest(self.frame())
+        return self.e.state()
+
+
+def msg(state):
+    m = state.get("message") or {}
+    return m.get("key"), m.get("level"), m.get("title", ""), m.get("reason", "")
+
+
+# ── Mesure puis plan d'arrêt ──
+car = Car(length=1200, fuel=30, ve=100, ve_use=2)
+st = car.drive(30)
+check(msg(st)[0] == "mesure", f"premier tour : « je mesure » ({msg(st)})")
+st = car.drive(60 * 4)                                   # 4,5 tours bouclés : conso 3 L/tour, 20 tours au total
+v = st["values"]
+check(abs(v["fuelPerLap"] - 3) < 0.05 and abs(v["vePerLap"] - 2) < 0.05 and abs(v["paceSeconds"] - 60) < 0.5, f"moyennes sur tours propres ({v['fuelPerLap']}, {v['vePerLap']}, {v['paceSeconds']})")
+check(abs(v["lapsRemaining"] - 15.5) < 0.6 and abs(v["autonomyLaps"] - 5.5) < 0.2 and v["limiter"] == "carburant", f"tours restants {v['lapsRemaining']}, autonomie {v['autonomyLaps']} ({v['limiter']})")
+key, level, title, reason = msg(st)
+check(key == "arret" and v["pitLap"] == 9 and "tour 9" in title and v["stops"] == 1 and 30 <= v["refuelLiters"] <= 33, f"arrêt : {title} · {v['refuelLiters']} L · {v['stops']} arrêt")
+check(v["tyresAdvice"] == "garder" and "garder" in reason.lower(), f"pneus : 80 % à l'arrivée, à garder ({reason})")
+
+st = car.drive(60 * 5)                                   # on dépasse la fenêtre : plus qu'un demi-tour d'essence
+key, level, title, _ = msg(st)
+check(key == "carburant" and level == "red" and "Rentrez" in title, f"panne imminente : rouge ({level}, {title})")
+
+car = Car(length=600, fuel=80, ve_use=2)
+st = car.drive(60 * 4)
+check(msg(st)[0] == "plan" and msg(st)[1] == "green" and st["values"]["stops"] == 0, f"carburant suffisant : vert, aucun arrêt ({msg(st)[2]})")
+
+car = Car(length=1200, fuel=90, use=2, ve=40, ve_use=5)
+st = car.drive(60 * 4)
+check(st["values"]["limiter"] == "énergie" and st["values"]["refuelVePercent"] > 0 and "%" in msg(st)[2] + msg(st)[3], f"énergie virtuelle limitante, quantité en % ({msg(st)[2]} / {msg(st)[3]})")
+
+# ── Pneus à changer ──
+car = Car(length=1800, fuel=45, ve_use=2, wear_use=3)
+st = car.drive(60 * 4)
+check(st["values"]["tyresAdvice"] == "changer" and "changer" in msg(st)[3].lower(), f"usure projetée sous 50 % : changer ({msg(st)[3]})")
+
+# ── Dégâts, crevaison, pénalité ──
+car = Car(length=600, fuel=80)
+car.drive(60 * 3)
+car.extra = {"damage": {"aero": 0.15, "suspRR": 0.44}, "pit": {"damageSeconds": 79.7}}
+st = car.drive(2)
+key, level, title, reason = msg(st)
+check(key == "degats" and level == "red" and "80 s" in title + reason and "ARD" in title + reason, f"choc : suspension touchée, durée de réparation ({title} / {reason})")
+car.extra = {"damage": {"aero": 0.06}}
+st = car.drive(15)
+check(msg(st)[0] == "degats" and msg(st)[1] == "amber", f"petits dégâts : orange ({msg(st)[:3]})")
+car.extra = {"damage": {"aero": 0.0, "flatRR": True}}
+st = car.drive(2)
+check(msg(st)[:2] == ("crevaison", "red") and "ARD" in msg(st)[2], f"crevaison : rouge ({msg(st)[2]})")
+car.extra = {"damage": {"flatRR": False}, "penalties": {"driveThrough": 1}}
+st = car.drive(12)
+check(msg(st)[:2] == ("penalite", "amber") and "drive" in msg(st)[2].lower(), f"pénalité à purger ({msg(st)[2]})")
+
+# ── Météo ──
+forecast = {"sessionMinutes": 20, "n0Rain": 0, "n1Rain": 0, "n2Rain": 90, "n3Rain": 30, "n4Rain": 0, "trackWetness": 0, "rainIntensity": 0}
+car = Car(length=1200, fuel=90, use=2, ve_use=2)
+car.extra = {"weather": forecast}
+st = car.drive(60 * 4)                                   # écoulé 4 min : pluie prévue à 10 min
+check(msg(st)[0] == "meteo" and "6 min" in msg(st)[2] and "90" in msg(st)[2] + msg(st)[3], f"pluie annoncée ({msg(st)[2]} / {msg(st)[3]})")
+car.extra = {"weather": dict(forecast, n2Rain=0, n3Rain=0, trackWetness=12.5)}
+st = car.drive(12)
+check(msg(st)[0] != "meteo", f"piste à peine humide (12,5 %) : pas encore les pneus pluie ({msg(st)[2]})")
+car.extra = {"weather": dict(forecast, trackWetness=16)}
+st = car.drive(12)
+check(msg(st)[0] == "meteo" and "pluie" in msg(st)[2].lower() and "mouillée" in msg(st)[2].lower(), f"piste mouillée à 16 % en slicks : pneus pluie ({msg(st)[2]})")
+car = Car(length=1200, fuel=90, use=2, ve_use=2, compound="W")
+car.extra = {"weather": dict(forecast, n2Rain=0, n3Rain=0)}
+st = car.drive(60 * 3)
+check(msg(st)[0] == "meteo" and "slicks" in msg(st)[2].lower(), f"piste sèche en pneus pluie ({msg(st)[2]})")
+
+# ── Essais : où le temps est perdu ; qualification : carburant ──
+car = Car(kind="Practice", length=3600, fuel=90, use=2, ve_use=2)
+car.drive(60 * 3)
+real = car.frame
+
+
+def slower():
+    f = real()
+    if car.pct > .7:
+        f["session"]["sector2Seconds"] = 24.31
+    return f
+
+
+car.frame = slower
+st = car.drive(65)                                       # un tour de plus, et le temps de le clore
+check(msg(st)[0] == "secteurs" and "secteur 2" in msg(st)[2] and "0,31" in msg(st)[2], f"essais : secteur 2, +0,31 s ({msg(st)[2]})")
+car = Car(kind="Qualifying", length=600, fuel=40, use=3, ve_use=3)
+st = car.drive(60 * 4)
+check(msg(st)[:2] == ("qualif", "green") and "suffisant" in msg(st)[2].lower(), f"qualification : carburant suffisant ({msg(st)[2]})")
+car = Car(kind="Qualifying", length=900, fuel=16, use=3, ve_use=3)
+st = car.drive(60 * 4)
+check(msg(st)[0] == "qualif" and msg(st)[1] == "amber", f"qualification : carburant juste ({msg(st)[2]})")
+
+# ── Aucun tour chronométré (tous invalidés) : rythme estimé d'après les voitures de ma catégorie ──
+class Untimed(Car):
+    def frame(self):
+        f = super().frame()
+        f["session"]["lastLapTimeSeconds"] = f["session"]["bestLapTimeSeconds"] = None
+        f["standings"] = [{"isPlayer": True, "vehicleClass": "Hyper", "bestLapTime": None},
+                          {"vehicleClass": "Hyper", "bestLapTime": 59.0}, {"vehicleClass": "Hyper", "bestLapTime": 60.0},
+                          {"vehicleClass": "Hyper", "bestLapTime": 75.0}, {"vehicleClass": "GT3", "bestLapTime": 90.0}]
+        return f
+
+
+car = Untimed(length=1200, fuel=30, ve=100, ve_use=2)
+st = car.drive(60 * 4 + 10)
+v = st["values"]
+check(v["paceSeconds"] == 60.0 and v["paceEstimated"] is True and v["lapsRemaining"] is not None and v["pitLap"] is not None,
+      f"sans chrono : rythme médian de ma catégorie ({v['paceSeconds']}, {v['paceEstimated']}, arrêt tour {v['pitLap']})")
+check(msg(st)[0] == "arret" and "estimé" in msg(st)[3], f"le message dit que c'est une estimation ({msg(st)[3]})")
+class Alone(Untimed):                          # seul en piste (séance à une voiture) et aucun chrono
+    def frame(self):
+        f = super().frame()
+        f["standings"] = [{"isPlayer": True, "vehicleClass": "Hyper", "bestLapTime": None}]
+        return f
+
+
+car = Alone(length=1200, fuel=30, ve=100, ve_use=2, lap_s=66.0)
+v = car.drive(66 * 4 + 10)["values"]
+check(v["paceSeconds"] is not None and abs(v["paceSeconds"] - 66) <= 1 and v["paceEstimated"] is True and v["pitLap"] is not None,
+      f"seul et sans chrono : durée de mes tours mesurée ({v['paceSeconds']})")
+car = Car(length=1200, fuel=30)
+check(car.drive(60 * 4)["values"]["paceEstimated"] is False, "avec mes tours : pas d'estimation")
+
+# ── Limites de piste (relevé du 2026-12-04 : 1 unité = 0,25 point ; countLapFlag 1 = tour annulé, 2 = tour valable) ──
+def limits(steps, flag=2):
+    return {"penalties": {"trackLimitSteps": steps, "pointsAllowed": 5, "countLapFlag": flag}}
+
+
+car = Car(length=600, fuel=80)
+car.extra = limits(0)
+car.drive(60 * 3)
+car.extra = limits(0, flag=1)
+st = car.drive(2)
+check(st["values"]["lapInvalid"] is True, "tour annulé détecté")
+car.extra = limits(5, flag=1)
+st = car.drive(6)                      # l'annonce des points dure 10 s
+check(msg(st)[:2] == ("limites", "white") and "1,25 sur 5" in msg(st)[2] and st["values"]["trackLimitPoints"] == 1.25, f"points pris : {msg(st)[2]}")
+st = car.drive(20)
+check(msg(st)[0] == "plan", f"peu de points : le message s'efface ({msg(st)[0]})")
+car.extra = limits(14)
+st = car.drive(12)
+check(msg(st)[:2] == ("limites", "amber") and "3,5 sur 5" in msg(st)[2] and "1,5" in msg(st)[3], f"proche du plafond : {msg(st)[2]} — {msg(st)[3]}")
+st = car.drive(60)
+check(msg(st)[:2] == ("limites", "amber"), f"proche du plafond : l'avertissement reste ({msg(st)[:3]})")
+car.extra = {"penalties": {"trackLimitSteps": 0, "pointsAllowed": 5, "countLapFlag": 2, "driveThrough": 1}}
+st = car.drive(10)
+check(msg(st)[0] == "penalite", f"plafond atteint : la pénalité prend la place ({msg(st)[2]})")
+car = Car(kind="Practice", length=3600, fuel=90)
+car.extra = limits(0)
+car.drive(60 * 3)
+before = sum(1 for x in car.e.laps if x["clean"])
+car.extra = limits(0, flag=1)
+st = car.drive(12)
+check(msg(st)[:2] == ("tour_annule", "amber"), f"essais : « Tour annulé » ({msg(st)[2]})")
+car.drive(60)
+car.extra = limits(0)
+car.drive(5)
+check(sum(1 for x in car.e.laps if x["clean"]) <= before + 1 and car.e.laps[-1]["clean"] is False, "tour annulé écarté des chronos")
+
+# ── Prudence ──
+car = Car()
+car.extra = {"fuel": {"liters": None, "ersPercent": None}}
+st = car.drive(60 * 4)
+check(st["values"]["autonomyLaps"] is None and msg(st)[0] in ("mesure", "plan_inconnu"), f"carburant non transmis : pas de conseil inventé ({msg(st)})")
+car = Car()
+car.drive(60 * 3)
+laps = len(car.e.laps)
+car.kind = "Test day"
+car.drive(60)
+check(len(car.e.laps) == laps, "menu « Test day » : ignoré")
+car.kind = "Race"
+car.extra = {"gamePaused": True}
+before = copy.deepcopy(car.e.state()["values"])
+car.drive(30)
+check(car.e.state()["values"] == before, "jeu en pause : rien ne change")
+car.extra = {}
+car.kind = "Practice"
+car.drive(2)
+check(car.e.laps == [] and car.e.state()["session"] == "practice", "nouvelle séance : mémoire remise à zéro")
+check(Engineer().state()["message"] is None, "sans données : aucun message")
+Engineer().ingest({"session": None})
+Engineer().ingest({})
+
+# ── Stabilité : un message ne clignote pas ──
+car = Car(length=600, fuel=80)
+car.drive(60 * 3)
+car.extra = {"damage": {"aero": 0.1}}
+car.drive(2)
+car.extra = {"damage": {"aero": 0.0}}
+st = car.drive(3)
+check(msg(st)[0] == "degats", "message gardé au moins 8 s")
+st = car.drive(10)
+check(msg(st)[0] == "plan", f"puis retour au plan ({msg(st)[0]})")
+
+# ── Serveur ──
+url = f"{BASE}/api/engineer?token={TOKEN}"
+st = json.load(urllib.request.urlopen(url, timeout=5))
+check("message" in st and "values" in st, "GET /api/engineer")
+car = Car(kind="Race")
+for _ in range(3):
+    car.t += time.time()
+    sent = car.frame()
+    sent["session"]["trackName"] = "Bahrain"          # le serveur de test garde la dernière trame : même circuit que les autres suites
+    req = urllib.request.Request(BASE + "/telemetry/ingest", data=json.dumps(sent).encode(), method="POST", headers={"Content-Type": "application/json"})
+    urllib.request.urlopen(req, timeout=5).read()
+st = json.load(urllib.request.urlopen(url, timeout=5))
+check(st["session"] == "race", f"le serveur nourrit l'ingénieur ({st['session']})")
+latest = json.load(urllib.request.urlopen(BASE + "/telemetry/latest", timeout=5))
+check(latest["engineer"]["session"] == "race" and "stintLaps" in latest["engineer"], "son état est diffusé avec la trame")
+finish()

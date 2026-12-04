@@ -16,7 +16,7 @@
 | R2 | Page Course gauche : bandeau de session, drapeau, classement (1er + vous ±4, filtre) | ✅ faite, en attente des essais réels | 2026-11-21 |
 | R3a | Page Course droite : chronos + courbe des 10 tours, relais, nettoyage du code mort de R2 | ✅ faite, en attente d'essai réel (§ 2 quater) | 2026-11-25 |
 | R3b | Page Course droite : carte du circuit (tracé enregistré une fois par circuit) | ✅ faite, en attente d'essai réel (§ 2 quinquies) | 2026-11-25 |
-| R4 | Mode qualif, mode nuit commun, essai tablette | à faire | |
+| R4 | Mode qualif, mode nuit commun, essai tablette | à faire (non repris depuis la nouvelle architecture) | |
 | S1 | Serveur : état « course » LIVE / ATTENTE (250 ms), `race.state`, réglage bascules auto, forçage, diagnostic | ✅ validée | 2026-11-25 |
 | S2 | Samsung : Endurance page unique, écran d'attente animé, ouverture auto, case dans Réglages | ✅ validée | 2026-11-25 |
 | S3 | iPad : 2 modes, barre d'onglets en bas (registre), écran d'attente, bascule auto | ✅ validée | 2026-11-25 |
@@ -24,8 +24,12 @@
 | S5 | Onglet Média de l'iPad (recherche, lecteur, playlists, file, 4 volumes) | ✅ faite, en attente d'essai réel | 2026-11-25 |
 | S6 | Fanatec complet partagé (iPad + onglet Fanatec de l'app maître) | ✅ faite, en attente d'essai réel (§ 2 bis) | 2026-11-25 |
 | S7 | Diagnostic dans le compagnon, bouton forcer, GameRunning / GamePaused | ✅ faite, en attente d'essai réel (§ 2 ter) | 2026-11-25 |
+| C1 | Musique : Deezer fermé, aléatoire, tri des pistes sur l'iPad | ✅ faite, à essayer | 2026-11-26 |
+| C2 | Attente 500 ms, mode nuit manuel, essuie-glaces | ✅ faite, à essayer | 2026-11-26 |
+| C3 | Samsung : le clavier ne rétrécit plus l'app | ✅ faite, à essayer | 2026-11-26 |
+| C4 | Touches de la button box réglables depuis la Samsung | ✅ faite, à essayer | 2026-11-26 |
 
-**Prochaine action :** plan de correction C1 à C4 terminé (2026-11-26). **À essayer sur le matériel** (RESULTATS-essais-2026-11-26.md, « À réessayer »). Reportés par l'utilisateur : classement et carte (relevés SimHub en course ; plans de circuits à fournir par l'utilisateur), base Fanatec. **Avant tout code : demander à l'utilisateur de confirmer que la copie est à jour et lister les fichiers touchés.**
+**Prochaine action (2026-12-04) :** redémarrer Cockpit OS, recharger la Samsung, essayer le nouveau dash en jeu (ESSAIS-A-FAIRE) ; puis phase 6 (zone d'état de l'iPad) sur accord. Rien n'est commité.
 
 ## Phase 0 — 2026-11-20
 - Analyse du code seulement : **aucun fichier de l'app modifié**.
@@ -512,3 +516,194 @@ Accord « Oui, C4, à jour ». Sauvegarde : `archive/avant_C4_2026-11-26/` (dont
 **Le dépôt est public.** Restent sur le PC (`.gitignore`) : `archive/`, `data/`, `docs/Audit/`, `docs/nothing/outils/shots/`, le relevé `SimHub-property-catalog*.json`. Secrets recherchés avant l'envoi (jeton de l'app, clés, mots de passe) : aucun trouvé. **`DLL_Simhub` n'est dans aucun dépôt.**
 **Sur un autre PC :** passer par `git pull` / `git clone`, pas par une copie du dossier. En cas de modifications locales sur ce PC-là, les mettre de côté avant.
 
+## Remise au propre de la documentation — 2026-12-01
+`CLAUDE.md` (partie iPad réécrite, section « Dépôt Git », consignes de test), `ESSAIS-A-FAIRE.md` (ne contient plus que le restant ; les cases sur les anciens onglets d'Endurance sont retirées), `TRANSITIONS.md` (en-tête), ce journal (tableau d'état, prochaine action), `RESULTATS-essais-2026-11-26.md` (cases déplacées). Sauvegarde : `archive/avant_rangement_2026-12-01/`. Aucun code modifié.
+
+## Proportions de l'iPad — étude et maquette — 2026-12-01 (en attente de l'avis de l'utilisateur, aucun code modifié)
+Constat de l'utilisateur sur ses captures (onglet Média) : éléments de taille différente, sélecteur d'onglets trop différent ; il demande des propositions.
+**Cause :** un pixel de la Samsung (canevas 1920 de large, ≈ 0,118 mm) est 1,63 fois plus petit qu'un point de l'iPad (768 × 1024, ≈ 0,192 mm), alors que le combiné a été dessiné avec des valeurs proches de celles de la Samsung. Taille réelle identique = valeur Samsung × 0,61.
+**Règle proposée pour Média et Fanatec :** valeur Samsung × 0,67 (taille réelle + 10 %), cibles tactiles ≥ 48 points ; onglet Course : boutons gardés grands (conduite).
+**Maquette :** `docs/ipad/maquette/proportions-2026-12/media.html` (+ `media.png`), 768 × 1024, données fictives ; contrôlée : 8 pochettes entières, aucun débordement.
+**Retour de l'utilisateur sur la maquette (2026-12-01) :** direction validée (« beaucoup mieux ») ; il veut **donner plus d'importance à la gestion des volumes**. Deux variantes avec les 4 volumes toujours visibles sur l'accueil Média (le bouton « Volume » disparaît ; une rangée de pochettes entière au lieu de deux, la grille défile) : `media-volumes-A.html` (4 colonnes à points comme l'onglet Setup de la Samsung, course ≈ 143 points = 28 mm) et `media-volumes-B.html` (4 lignes, course ≈ 460 points = 89 mm, plus précise). **Choix attendu.** À l'intégration : le remplissage par points des maquettes utilise `round()` en CSS, absent de Safari 15 → à calculer en JavaScript.
+**Choix de l'utilisateur (2026-12-01) :** après les variantes A et B, il **préfère la première maquette, `media.html`** (pas de panneau de volumes permanent ; volumes ouverts par le bouton rond de la rangée des filtres). `media.html` est la **référence** pour l'onglet Média ; les variantes A et B sont écartées (fichiers gardés pour mémoire). Suite prévue : maquettes Fanatec et Course avant tout code.
+**Maquettes Course et Fanatec (2026-12-01, accord « Oui, les deux ») :** `maquette/proportions-2026-12/course.html` et `fanatec.html` (+ `.png`), même barre d'onglets et même style que `media.html`. **Course :** mêmes zones et mêmes tailles de boutons qu'aujourd'hui (≈ 236 × 135 points), fonds pleins sans contour blanc, pas d'en-tête (toute la hauteur sert à la conduite). **Fanatec :** les **13 réglages visibles sans défilement** (2 colonnes, boutons − / + 62 × 48), en-tête commun avec l'état de la base. Contrôle : aucun débordement ni texte coupé, cibles ≥ 48 points. Non maquettés (à reprendre tels quels, au nouveau style) : cadran de réglage, écran d'attente, « base non connectée », fenêtres de confirmation et de choix du profil, listes / recherche / lecteur / file / volumes de Média. **En attente de validation.**
+**Fanatec, nouveau système demandé par l'utilisateur (2026-12-01) :** deux vues, **Favoris** et **Tous les réglages** (pleine largeur, défilante) ; étoile par ligne ; **une seule liste de favoris, enregistrée sur le PC** (décidé) ; **curseur pour SEN**. Maquettes : `fanatec-favoris.html`, `fanatec-tous.html`, `fanatec-sen-etats.html` (+ `.png`) ; `fanatec.html` (2 colonnes) est abandonnée. **En attente de validation.**
+**À respecter au code :** (1) `fanatec/hid_base.py::write_setting` **refuse plus d'un pas à la fois** (protection) : le curseur ne peut pas écrire la cible d'un coup. Prévoir côté serveur une montée / descente **pas à pas, annulable**, sur le modèle de `_run_revert` (arrêt sur anomalie, verrou, profil rechargé), sans toucher à la protection. Durée estimée ≈ 0,6 s par pas (`WRITE_MIN_GAP_S` 0,25 s + relecture ≥ 0,3 s) : 900° → 540° ≈ 22 s, toute la plage ≈ 2 min 30. (2) Rien n'est écrit pendant le glissement ni au relâchement : bouton **Appliquer**. (3) Sur ces vues défilantes, les boutons − / + doivent agir au **relâchement sans glissement** (aujourd'hui : dès que le doigt se pose), répétition seulement après un appui maintenu immobile. (4) Message d'écarts : préciser ceux « hors favoris ». (5) Échelle du curseur non linéaire : 90–1080 sur les 3/4. (6) **Jamais essayé sur le matériel :** le spike n'a testé qu'un cran par réglage.
+**Validation (2026-12-01) :** maquettes Fanatec à deux vues et curseur SEN **validées** (« Oui, validée »). Média validé auparavant (`media.html`). Course (`course.html`) : montrée, sans remarque ; validation à confirmer. **Intégration prévue :** D1 barre d'onglets, style commun, Média ; D2a Fanatec : deux vues et favoris ; D2b curseur SEN (changement pas à pas côté serveur) ; D3 Course. Une phase à la fois, accord avant tout code.
+
+## D1 — iPad aux proportions de la Samsung : barre d'onglets, en-tête, Média — 2026-12-01 ✅ (en attente d'essai sur l'iPad)
+Accord « Oui, D1, à jour » (Course confirmée du même coup). Sauvegarde : `archive/avant_D1_2026-12-01/`.
+- **Coque** : barre d'onglets en **capsule noire** (pastille rouge avec nom pour l'onglet actif, icône seule pour les autres) ; le registre d'onglets accepte `icon` et `header`. **En-tête** (titre en Doto, point vert, heure et date de l'iPad) pour les onglets `header` : **Média seulement pour l'instant** (Fanatec en D2a ; Course n'en aura pas).
+- **Média** (`media.html`) : recherche + carte « Mon Flow » (remplace la tuile Flow), filtres « Titre / Artiste / Album / Playlist » sur l'accueil et la recherche (ils choisissent aussi le type de la prochaine recherche), « File » et bouton rond Volume partout ; « Mes playlists » + **tri** Récentes (par défaut, **même algorithme que la Samsung**) → A-Z → Nb de titres, mémorisé ; **grille de 4 colonnes** ; mini-lecteur de la Samsung avec précédent / suivant et un chevron vers le lecteur plein écran.
+- **Autres vues** au même style et à la nouvelle taille : lignes de pistes 68 points (au lieu de 96), en-tête de playlist, tri des pistes, lecteur, file, feuille Volume. Cibles ≥ 48 points.
+- **Non modifiés** : contenu de Course (boutons, pneus) et de Fanatec ; ils héritent seulement de la nouvelle barre (un peu plus basse : leur contenu gagne ≈ 8 points). La Samsung n'est pas touchée.
+**Décisions :** D71 : le tri « ouvertes récemment » de la Samsung n'est pas repris (historique stocké dans son navigateur). D72 : l'heure de l'en-tête est celle de la tablette (habillage, comme la Samsung), pas une donnée du jeu. D73 : la mise en page reste souple en hauteur (vérifiée à 1024 et 921).
+**Fichiers touchés :** `web/combine.html`, `web/css/combine.css`, `web/js/combine-core.js`, `web/js/combine-tab-media.js`, `web/js/combine-tab-course.js` et `combine-tab-fanatec.js` (icône d'onglet seulement), `tests/test_combine_media.py`, `tests/test_combine_page.py` ; docs.
+**Vérifications :** `run_all.py` **sans filtre → 20 suites OK sur 20**. Captures réelles à 768 × 1024 et 768 × 921 (accueil, pistes, recherche, lecteur, file, volumes) avec faux serveur : aucun débordement, texte coupé ni bouton < 48 points ; 8 pochettes entières. Pochette 169 points, recherche 58, onglet actif 72 (valeurs de la maquette). **Non vérifié sur l'iPad (Safari 15)** : testé avec Edge.
+**Annuler :** recopier `archive/avant_D1_2026-12-01/`.
+
+## D2a — Fanatec sur l'iPad : deux vues, favoris, appui sûr — 2026-12-01 ✅ (en attente d'essai réel)
+Accord « Oui à jour et passe à d2a ». Sauvegarde : `archive/avant_D2a_2026-12-01/`.
+- **iPad** (`FanatecPanel.create(hote, { views: true, stateEl })`, maquettes `fanatec-favoris.html` / `fanatec-tous.html`) : en-tête commun « Fanatec » avec la pastille d'état ; carte voiture / profil ; sélecteur **Favoris | Tous les réglages** (dernière vue mémorisée) ; une ligne par réglage sur toute la largeur (étoile, nom complet, − valeur +) ; favoris en lignes plus hautes, sans titres de groupe ; « Aucun favori » + bouton vers « Tous » ; message « n modifications non enregistrées, **dont k hors favoris** ». SEN reste en − / + (curseur en D2b). La ligne « Base Podium DD1 / application Fanatec » n'est plus affichée sur l'iPad (les blocages restent annoncés par le message).
+- **Favoris** : une seule liste **sur le PC** (`fanatec/favorites.py` → `data/fanatec_favorites.json`, hors Git) ; `fanatec.favorites` à la connexion et à tous après changement ; `fanatec.favorites.set {key, on}` (un réglage à la fois) ; réglages inconnus refusés ; fichier illisible jamais écrasé. Aucune écriture sur la base ni dans les .pws.
+- **Appui sûr — iPad ET Samsung** (le panneau défile sur les deux) : rien n'est envoyé à la pose du doigt ; l'envoi se fait **au relâchement** sur le même bouton si le doigt a bougé de moins de 10 points ; annulé si le navigateur prend le geste (`pointercancel`) ou si la liste défile ; répétition après 400 ms **immobile** (jamais pour SEN ni Linear / Peak). La présentation de la Samsung est inchangée.
+**Décisions :** D74 : appui sûr appliqué aussi à la Samsung (sécurité, sans changer son apparence). D75 : vue par défaut « Favoris ». D76 : sur la Samsung, pas de vues ni d'étoiles pour l'instant.
+**Fichiers touchés :** nouveau `fanatec/favorites.py` ; `fanatec/router.py`, `web/js/fanatec-panel.js`, `web/css/fanatec-panel.css`, `web/js/combine-tab-fanatec.js`, `web/combine.html`, `web/css/combine.css`, `tests/_common.py` (`COCKPIT_FANATEC_FAVORITES`), `tests/test_combine_fanatec.py` ; docs. `fanatec/service.py` et `fanatec/hid_base.py` (écriture sur la base) **non modifiés**.
+**Vérifications :** `run_all.py` sans filtre → **20 suites OK sur 20** ; `test_fanatec.py` (faux matériel) OK. Contrôles ajoutés : appui sûr (doigt posé, glissé, glissé puis revenu, pointercancel, défilement : **aucun envoi**), vues, favoris (iPad en faux serveur ; protocole sur le vrai serveur de test, qui ne fait que lire la base), Samsung sans vues ni étoiles. **Aucune écriture sur la base. Non essayé sur l'iPad** (le comportement du défilement sous Safari 15 est à confirmer).
+**Annuler :** recopier `archive/avant_D2a_2026-12-01/` et supprimer `fanatec/favorites.py`.
+
+## D2b — Curseur de rotation (SEN) et changement pas à pas — 2026-12-01 ✅ (JAMAIS essayé sur la vraie base)
+Accord « Oui, D2b, à jour ». Sauvegarde : `archive/avant_D2b_2026-12-01/`.
+- **iPad** : curseur sur la ligne SEN (90–1080 sur les 3/4). Glisser ou toucher **choisit** une valeur (repère orange) **sans rien écrire** ; « Annuler » / « Appliquer » avec nombre de pas et durée estimée ; un appui sur − / + abandonne la proposition ; un geste vertical (défilement) ne propose rien. En cours : « En cours : 760° → 540° », barre, **Arrêter** (dans la carte SEN **et** dans la ligne de message, visible depuis toute vue).
+- **Samsung** : pas de curseur ; pendant un changement lancé depuis l'iPad, message + bouton Arrêter, réglages bloqués.
+- **Serveur** (`fanatec/service.py`) : `submit_ramp` / `_run_ramp` dans la même file d'écriture ; **appelle `write_setting` une fois par pas de 10°** (la protection « un seul pas » de `hid_base.py`, **non modifiée**, reste entière), au moins 250 ms entre deux écritures, chaque pas relu. Rotation seulement ; cible dans la plage et sur la grille (jamais AUTO). **Arrêt** : à la demande (n'importe quel écran ; vérifié aussi pendant l'attente avant le pas suivant), **écran demandeur déconnecté** (quitter l'onglet Fanatec, y compris la bascule automatique vers Course), pas non confirmé ou anomalie (verrou), écritures bloquées, base absente, profil rechargé par l'app, **valeur changée au volant**. Pendant ce temps : réglages, second changement et retour au profil refusés (`busy`). La base garde la dernière valeur atteinte. Messages : `fanatec.ramp`, `fanatec.ramp.cancel`, `fanatec.rampResult`.
+- Au passage : un nouvel appui efface le message d'information précédent (il masquait le décompte des modifications).
+**Limite connue :** si l'iPad perd le Wi-Fi sans fermer la liaison, le PC peut mettre du temps à s'en apercevoir ; le changement continue alors vers la valeur que vous avez demandée (la Samsung peut l'arrêter).
+**Durée :** ≈ 0,6 s par pas (estimation, non mesurée sur le matériel) : 900° → 540° ≈ 22 s.
+**Fichiers touchés :** `fanatec/service.py`, `fanatec/router.py`, `web/js/fanatec-panel.js`, `web/css/fanatec-panel.css`, nouveau `tests/test_fanatec_ramp.py`, `tests/test_combine_fanatec.py`, `tests/run_all.py` ; docs. `fanatec/hid_base.py` non modifié.
+**Vérifications :** `run_all.py` sans filtre → **21 suites OK sur 21** ; `test_fanatec`, `test_fanatec_write`, `test_fanatec_save` OK. `test_fanatec_ramp` (faux Podium DD1) : un pas par écriture, cadence, deux sens, tous les arrêts, refus sans aucune trame. **Aucune écriture sur la vraie base.**
+**Annuler :** recopier `archive/avant_D2b_2026-12-01/` et supprimer `tests/test_fanatec_ramp.py`.
+
+## D3 — iPad : onglet Course au nouveau style — 2026-12-01 ✅ (en attente d'essai sur l'iPad)
+Accord « Oui, D3, à jour ». Sauvegarde : `archive/avant_D3_2026-12-01/`.
+- Maquette `course.html` appliquée : fonds pleins **sans contour blanc**, rayons 22 / 26, pneus et électronique aux nouvelles tailles (température 92 points, 80 sous 960 de haut), liseré de groupe à l'intérieur des cases ; **boutons aussi grands qu'avant** (236 × 136 à 1024 de haut) ; pas d'en-tête. Cadran de réglage gardé grand ; écran d'attente au même style.
+- Sous-titres des boutons : limiteur « activé » **d'après le jeu** (`pitLimiterOn`), essuie-glace et mode nuit comme avant, démarreur « maintenir », Échap « menu du jeu » ; les mentions fixes « pit limit / ce tour / volant / ignition / starter » sont retirées.
+- Libellé long du jeu (ex. « Detached ») : taille réduite pour tenir dans sa case.
+**Décision :** D77 : « maintenir » est un libellé fixe, conforme au réglage par défaut (le mode d'une touche ne se change qu'en éditant `buttonbox_config.json`).
+**Fichiers touchés :** `web/css/combine.css`, `web/combine.html`, `web/js/combine-tab-course.js`, `tests/test_combine_page.py` ; docs. Envoi des touches inchangé.
+**Vérifications :** `run_all.py` sans filtre → **21 suites OK sur 21** ; `test_combine_page` aussi rejoué à 1024 de haut (capture contrôlée) : aucun texte hors de sa case. **Non essayé sur l'iPad.**
+**Annuler :** recopier `archive/avant_D3_2026-12-01/`.
+
+## Dash « Le Mans Ultimate » : ingénieur de course — conception, 2026-12-04 (maquettes, aucun code)
+- **Essais du 04/12 :** corrections C1 à C4 et refonte des proportions essayées par l'utilisateur : « tout fonctionne comme prévu ».
+- **Noms (accordé) :** Endurance → « Le Mans Ultimate », Cockpit → « Forza Horizon 5 » (liaison Forza plus tard). Pour cela l'utilisateur autorise la modification des dashs Cockpit et Endurance. **Pas encore fait** : attendre la confirmation que la copie est à jour.
+- **Besoins :** disposition propre à chaque session. Essais : progression au tour, usure, consommation, comparaison aux autres, où le temps est perdu. Qualification (≤ 15 min) : performance, températures pneus, écarts, météo, carburant suffisant. Course (15 min à 1 h+, plusieurs relais, seul) : quand rentrer, combien remettre, pneus, classement, rythme face aux adversaires, régularité sur le relais. Dégâts et météo : affichés seulement s'il y a des dégâts ou un changement. Style épuré et premium.
+- **Approche retenue (B)**, parmi A (cadran fixe sans conseil), B (disposition stable + zone « Ingénieur » avec un message prioritaire et sa raison) et C (écran entièrement recomposé selon la situation, écarté : on perd ses repères en roulant). B étendue aux deux écrans : **Samsung = « que dois-je faire ? »** (ingénieur, classement, temps, stratégie) ; **iPad = « dans quel état est la voiture ? »** (zone au-dessus de l'électronique : pneus, carburant, dégâts). Button box inchangée.
+- **Classements :** essais / qualification = meilleur tour de chaque pilote ; course = écarts en piste. **Nom du pilote**, pas celui de la voiture. Position des voitures sur la piste conservée (gestion du trafic).
+- **Prérequis connus :** le classement ne fonctionne pas en jeu (à diagnostiquer sur un enregistrement avec d'autres voitures) ; dégâts, prévisions météo, pénalités sont disponibles dans SimHub mais pas encore transmis (lignes de règles à ajouter) ; « où je perds du temps » plus fin que le secteur demanderait au PC de comparer les tours point par point.
+- **Maquettes (données fictives) :** `maquette/ingenieur-2026-12/` — `samsung-` et `ipad-` × `course`, `course-alerte` (pluie + dégâts), `essais`, `qualif`.
+
+### Retour sur les maquettes — 2026-12-04
+- **Rythme face aux concurrents** = dans le classement, pas en graphique : la colonne de temps devient un **écart coloré** avec vous. Choix par défaut (réversible) : **rouge « + » = vous êtes plus lent que ce pilote, vert « − » = vous êtes plus rapide** ; en course sur le **dernier tour** (votre ligne garde votre temps) ; en essais / qualification, meilleur tour conservé et colonne « Face à vous » au même code. Pilote au stand : « — ».
+- Le graphique de droite ne montre plus que votre propre relais (régularité, évolution, moyenne).
+- **iPad :** le style des cartes électroniques de la première maquette ne convient pas. Trois propositions : `ipad-electronique-A` (style actuel), `-B` (valeur centrée, nom en couleur), `-C` (regroupées Freinage / Antipatinage / Barres). **Choix en attente** ; les maquettes de session montrent A en attendant.
+
+### Choix et document de conception — 2026-12-04
+- **Électronique de l'iPad : style C** (trois blocs Freinage / Antipatinage / Barres), choisi par l'utilisateur.
+- Document de conception rédigé : [SPEC-ingenieur-LMU.md](SPEC-ingenieur-LMU.md) (**à valider**). Relu par l'assistant seul (pas de second relecteur). Les décisions marquées « choix par défaut » n'ont pas été posées à l'utilisateur.
+- Aucun code de l'app modifié.
+- **Maquette complète à sélecteur** (demandée le 2026-12-04) : `maquette/ingenieur-2026-12/maquette-complete.html`, un seul fichier à ouvrir (modes Essais / Qualification / Course / Course avec pluie et dégâts ; Samsung, iPad ou les deux). Le document de conception reste à valider.
+- **2026-12-04 :** document de conception **validé** par l'utilisateur. Plan des phases 0 et 1 rédigé : [PLAN-ingenieur-phases-0-1.md](PLAN-ingenieur-phases-0-1.md) (à relire ; les phases 2 à 7 auront leur plan après les premiers relevés). Aucun code de l'app modifié.
+
+## Boîte noire et phase 0 — 2026-12-04 (codées, à essayer en jeu)
+Accord « passer à la phase 0, l'app est à jour », avec la demande : l'utilisateur lance le jeu et joue, l'assistant voit ce qui se passe dans l'app pour déboguer. Sauvegarde : `archive/avant_boite_noire_phase0_2026-12-04/`.
+- **Boîte noire** (phase 1 du plan, avancée et élargie) : `core/recorder.py`, `core/diag_report.py`, `web/js/diag-probe.js`, `tools/diagnostic.py`, `tools/rejouer.py`, routes `/api/recorder*` et `/api/diag/client`, carte dans le Diagnostic du compagnon.
+- **Décisions par défaut (réversibles) :** enregistrement automatique activé ; fermé après 2 min sans course ; 5 trames/s au plus ; limites 4 h / 1 Go par séance ; 30 séances ou 3 Go gardés, les plus anciennes sont supprimées ; une trame refusée ouvre aussi un relevé.
+- **Phase 0 :** « Le Mans Ultimate » / « Forza Horizon 5 » ; électronique de l'iPad en style C (150 px, button box inchangée).
+- **Constat :** les règles SimHub actives (`%LOCALAPPDATA%/CockpitOsBridge/`) n'ont pas les six lignes `trackMap.*` de la livraison : la carte ne peut pas marcher tant que le fichier n'est pas recopié.
+- **Relecture :** par l'assistant seul (aucun relecteur indépendant). Rien commité.
+- **Annuler :** recopier la sauvegarde et supprimer les nouveaux fichiers cités plus haut et `tests/test_recorder.py`, `test_diag_probe.py`, `test_dash_names.py`.
+- **Vérifications :** `run_all.py` sans filtre → **24 suites OK sur 24** (second passage). Au premier : `test_recorder` en échec (vrai défaut corrigé : envoi trop gros refusé avant d'être lu) et `test_keyboard_scale` en échec une fois, puis réussi 3 fois seul et au second passage (instable, cause non cherchée). Captures contrôlées dans Edge ; **rien d'essayé sur les tablettes ni en jeu.**
+
+### Première observation en jeu — 2026-12-04, essais, Silverstone National (relevé `2026-12-04_14h27m42`)
+- Réception correcte : aucune trame refusée ; règles à jour. Voiture restée à l'arrêt, jeu en pause la quasi-totalité du temps : tours, secteurs et tracé **non vérifiés**.
+- **Classement : cause trouvée.** La source `lmuDataPlugin…StandingsDataJson` ne renvoie qu'une ligne factice « YOU », alors que `LovelyPlugin.TeamLINQ.Opponents.*` donne les 38 voitures (noms vus dans la carte ; le catalogue liste aussi Position, ClassPosition, BestLapTime, LastLapTime, GapToLeader, IsInPit, Number, isPlayer). **Phase 2 :** reconstruire le classement à partir de ces listes.
+- Le serveur ne voyait que deux pages ouvertes dans Chrome sur le PC (rôles principal et combiné), pas encore rechargées (pas de sonde).
+- À vérifier : essuie-glace transmis « 1 » (affiché « auto ») voiture arrêtée ; « À ajouter 96,8 L » avec 92 L à bord (valeur du plugin, inutilisable telle quelle) ; une ressource en 404 sur la page Samsung, non identifiée.
+- Observation : pages ouvertes sans fenêtre avec `?observateur=1` (rapports marqués `samsung-pc` / `ipad-pc`), aucun bouton de jeu touché.
+
+### Seconde observation — 2026-12-04, 3 tours chronométrés (même relevé)
+- **Fonctionne :** tours (51,862 / 55,5 / 56,374), secteurs, courbe des tours, carburant et VE, pneus, électronique, drapeaux vert et jaune, relevé automatique, aucune trame refusée.
+- **Classement (corrige le constat précédent) :** en piste la source donne jusqu'à 5 lignes, avec seulement noms et positions relatives (−1, 0, 1 « YOU », 2, 3), sans temps ni classe, pour 38 voitures. Source à remplacer par `LovelyPlugin.TeamLINQ.Opponents.*`.
+- **Carte :** tracé à 90 % après 3 tours, seuil 95 % (400 tranches pour 10 trames/s : trous à haute vitesse). Quelques tours de plus, ou seuil à abaisser.
+- **Secteurs « de la session » faux :** `session.sector1SessionBestSeconds` vient de `S1BestLapTime` (secteurs du meilleur tour) : S1 de session resté à 12,25 alors que 11,86 a été fait.
+- **Menus :** pendant 2 min la session est « Test day » avec des valeurs sans sens (répartition 100, TC 0) : l'ingénieur devra les écarter.
+- **Dash actuel en essais :** « Arrêt dans 56 tours », « à ajouter 88,6 L », tour prédit 42,7 s pour un meilleur de 51,9 s : sans valeur ; remplacé par l'ingénieur.
+- **Tablettes :** à 14 h 40 environ, **aucun appareil connecté** au serveur (aucune sonde `samsung` / `ipad`). Adresse locale du PC (port 8000) vérifiée ; profil réseau Windows « Public ». Cause non établie.
+
+## Phase 2 — classement et tracé — 2026-12-04 (codée, à essayer en jeu)
+Accord « Oui, phase 2 ». Sauvegarde : `archive/avant_phase2_2026-12-04/` (règles de livraison comprises : `DLL_Simhub` n'a pas de Git). Pas de plan séparé : périmètre fixé par les constats ci-dessus et la spec § 4.2.
+- **Règles de livraison :** +20 lignes `opponents.*` (listes LovelyPlugin), aucune ligne existante modifiée, DLL inchangée. **À recopier par l'utilisateur.**
+- **Serveur :** `core/standings.py` reconstruit le classement (essais / qualification par meilleur tour ; course par position, écarts, tours de retard) ; listes brutes retirées de la diffusion ; sans ces listes, rien ne change.
+- **Samsung (dash actuel) :** nom du pilote au lieu de l'équipe ; en essais / qualification colonnes « Meilleur » et « Écart ». Les écarts colorés viendront avec le nouveau dash.
+- **Carte :** tracé enregistré à 85 % si aucun trou ne dépasse 3 % du tour (au lieu de 95 %).
+- **Reporté (phase 2b) :** meilleurs secteurs de la session. Les listes `sectorsBestSplits` / `sectorsBestLap` sont maintenant transmises, mais leur format réel est inconnu (vide dans le catalogue) : à lire dans le prochain relevé. `session.sector*SessionBestSeconds` reste faux d'ici là (affiché nulle part).
+- **À vérifier en jeu :** sens de `GapToLeader` en course, `IsInPitLane`, format des temps.
+- **Décisions par défaut :** voitures déconnectées retirées ; en course, tours de retard d'après la progression au tour.
+- **Vérifications :** suite complète sans filtre : **22 suites OK sur 25** ; les 3 échecs (`test_combine_page`, `test_endurance_s2`, `test_browser_reliability`, une vérification chacune) attendent « aucun jeu détecté » alors que Le Mans Ultimate tournait sur le PC. **À relancer jeu fermé.**
+- **Essai en jeu (relevé `2026-12-04_14h58m54`) :** classement à 38 voitures avec noms, numéros, meilleurs tours, 13 aux stands ; tracé de Silverstone National enregistré (400 points). `tyreCompound` et `ve` des concurrents non reçus (inutilisés).
+- **Phase 2b (même jour) :** meilleurs secteurs de la session = plus petit temps de `sectorsBestSplits` toutes voitures (`core/standings.py`) ; sur le relevé : 11,691 / 19,353 / 20,119 contre 12,25 / 19,493 / 20,119 pour le plugin. Tests `standings` et `recorder` OK. **Actif après redémarrage du serveur.**
+- Reste : course à vérifier (ordre, écarts, tours de retard) ; suite complète à relancer jeu fermé ; ressource en 404 sur la page Samsung.
+- **Essais à Bahrain Paddock (relevé `2026-12-04_15h04m10`) :** 37 voitures, tracé enregistré pour ce nouveau circuit. **Défaut de la source :** les secteurs du joueur dans `sectorsBestSplits` dataient encore de Silverstone. Correction : les secteurs d'une voiture ne comptent que si leur somme vaut 90 à 100 % de son meilleur tour, plus mes meilleurs secteurs. Sur ce relevé : 26,897 / 21,919 / 28,441. Tests `standings`, `recorder` OK. **Serveur pas encore redémarré** (en route depuis 14 h 58) : rien de 2b n'est actif. Course toujours pas vue.
+
+### Course de 5 min à Silverstone National — 2026-12-04 (relevé `2026-12-04_15h14m12`), « SimHub a planté »
+- **SimHub n'a pas planté** (même processus depuis 14 h 22, répond, aucun événement Windows) ; données reçues sans interruption ni refus de 15 h 14 à 15 h 22 ; coût du plugin normal (~180 µs, 174 règles).
+- **Défaut trouvé chez nous :** à 15 h 20 min 34 le temps restant passe négatif (dernier tour d'une course au temps) et le serveur repasse en « attente » (critère « temps restant ») alors que la voiture roule à 218 km/h : les tablettes quittent la course. **À corriger (accord demandé).**
+- **Hors Cockpit OS :** erreurs `NullReferenceException` du plugin NeoRed LMU au démarrage de la course (15 h 14 min 11, MotorMap et énergie virtuelle) ; LovelyPlugin répète chaque seconde un échec de téléchargement du fichier de circuit « silverstone-national-circuit ».
+- **Classement en course :** 38 voitures, écarts et intervalles ; au dernier instant : P9, +24,3 s du leader, 7,2 s de la voiture devant. **À comparer par l'utilisateur.**
+
+### Correction : attente en fin de course — 2026-12-04
+- Confirmé par l'utilisateur et en direct : tablettes restées en attente en session (temps restant −17,6 s, données reçues). L'icône SimHub disparue de la barre des tâches n'a pas d'explication trouvée (processus répondant, fenêtre « SimHub - Le Mans Ultimate » visible).
+- Correction : `core/race_state.py` tolère un temps restant jusqu'à −900 s (`TIME_LEFT_MIN`). Sauvegarde : `archive/avant_fin_de_course_2026-12-04/`. Seuil choisi par défaut. **Actif après redémarrage du serveur.**
+- **Vérifié en jeu (relevé `2026-12-04_15h27m26`, serveur de 15 h 27) :** temps restant −24 à −59 s, état « en direct » : correction effective. Aucune erreur sur la page Samsung ; page iPad sans rapport sur ce relevé. Départ → arrivée complet non revu.
+- **Constat (non corrigé) :** jeu en pause, le plugin n'envoie plus qu'une trame toutes les 0,51 à 0,52 s, au-dessus du délai d'attente de 0,5 s : brèves mises en attente possibles pendant une pause (une de 1 s vue). Proposition : délai de passage en attente à 1 s.
+- **Délai de mise en attente : 1 s** (choix de l'utilisateur, 2026-12-04 ; passage en direct toujours à 500 ms). Sauvegarde : `archive/avant_delai_1s_2026-12-04/`. Actif après redémarrage du serveur.
+- **Tests après le délai de 1 s (jeu en cours d'exécution) :** les 16 premières suites passent, sauf la vérification « aucun jeu détecté » de `test_combine_page` ; `test_endurance_s2` n'échoue que sur la même. Attentes de silence allongées à 1,3 s dans `test_combine_page` et `test_endurance_s2`. Puis `test_endurance_s2` et `test_endurance_r2` **se bloquent** (> 4 min) : tests arrêtés. **Non vérifiées depuis le changement :** `endurance_r2`, `r3`, `r3b`, `keyboard_scale`, `dash_names`, `browser_tabs`, `browser_ui`, `browser_reliability`. À relancer **jeu fermé**.
+- **Suite complète jeu fermé (2026-12-04, après le délai de 1 s) :** 26 suites sur 27 au passage complet, aucun blocage ; `test_server_perf` en échec (2 vérifications de cadence), puis réussi **3 fois sur 3** seul : sensible à la charge. Les blocages précédents n'ont pas reparu jeu fermé. **Tests à lancer jeu fermé.**
+
+## Phase 3 — nouvelles données — 2026-12-04 (codée, à vérifier sur un relevé)
+Accord « Oui, phase 3 ». Sauvegarde : `archive/avant_phase3_2026-12-04/` (règles de livraison comprises).
+- **Règles de livraison : 174 → 240 lignes**, aucune existante modifiée, DLL inchangée, toutes les sources présentes dans le catalogue : dégâts (aéro, suspensions, crevaisons, roues, impacts, surchauffe), météo actuelle et prévisions (départ, 25, 50, 75 %, arrivée), pénalités et limites de piste, tour invalidé, durée d'arrêt estimée, températures idéales des gommes. **À recopier par l'utilisateur.**
+- **Serveur :** modèles ajoutés à `core/telemetry.py` (nombres tolérants) ; données rediffusées telles quelles, **rien n'est encore affiché ni calculé**.
+- `tests/test_new_data.py` : chaque nouvelle ligne de règle est bien reçue par le serveur.
+- **À vérifier sur un relevé avec choc et pluie :** unités des dégâts (0-1 ou %), sens de `rainChance` (-1 = inconnu), pas de `trackLimitSteps`, pénalités. La page iPad (flux allégé) ne reçoit pas encore ces données.
+- **Vérifications phase 3 :** suite complète jeu fermé → **27 suites OK sur 27**. Rien vérifié en jeu.
+
+### Phase 3 vérifiée en jeu — 2026-12-04, course sous la pluie à Silverstone National (relevé `2026-12-04_16h58m52`)
+- **Les 66 informations arrivent**, aucun refus.
+- **Unités constatées :** dégâts `aero` et `susp*` = **part de 0 à 1** (choc : aéro 0,149, suspension AVD 0,079, ARD 0,443 ; remis à 0 après réparation) ; `flat*` booléen (ARD crevé puis réparé) ; `dent1..8` = 0 à 2 ; `carMax` reste à 0 : **inutilisable**.
+- **Météo :** `rainIntensity` en % (0 à 3,9 vus), `raining` en 0-1, `trackWetness` en % (0 → 12,5, texte Dry / Damp / Slightly wet) ; prévisions `n0..n4Rain` en % (0, 50, 90, 30, 0) avec libellés français ; `sessionMinutes` = durée de la séance.
+- **Arrêt :** `pit.*Seconds` en secondes (réparation 79,7 ; pneus 4,5 puis 12 ; total 93,8) ; `lastStopSeconds` 135,2.
+- **Gommes :** température idéale medium 92, hard 99, wet 51,9, soft −1 (= inconnue).
+- **Non vérifié :** pénalités, limites de piste et tour invalidé (aucun cas pendant la course). Valeurs affichées par le jeu à comparer par l'utilisateur.
+
+## Phase 4 — l'ingénieur côté PC — 2026-12-04 (codé, sans affichage)
+Accord « Oui, phase 4 ». Sauvegarde : `archive/avant_phase4_2026-12-04/`.
+- `core/engineer.py` (mémoire des tours et du relais, moyennes, tours restants, autonomie, plan d'arrêt, pneus, messages avec priorité et tenue de 8 s), alimenté par chaque trame ; `GET /api/engineer` ; chaque changement de message noté dans la boîte noire ; `tools/ingenieur.py` rejoue un relevé sans serveur ni jeu.
+- **Messages couverts :** carburant critique, crevaison, dégâts (grave / léger), pénalité, piste mouillée / sèche, pluie annoncée, plan d'arrêt, qualification (carburant), essais (secteur perdu), mesure en cours.
+- **Choix par défaut :** réserve 0,5 tour ; pneus à changer sous 50 % à l'arrivée ; moyennes sur 5 tours propres (2 au minimum, sinon tours complets hors stands) ; risque de pluie ≥ 30 % ; piste « mouillée » à 5 % ; suspension « grave » à 30 % ; premier tour de course, tours de stand, invalidés et sous jaune écartés des chronos.
+- **Reporté à la phase 5 :** trafic proche et pneus hors température (spec § 5.3, points 6 et 7), diffusion aux tablettes.
+- **Constats sur les relevés réels :** en course, les tours invalidés n'ont pas de temps (`lastLapTimeSeconds` vide) ; sur une course courte, la consommation n'est connue qu'après 2 tours complets hors stands, donc tard (course de 5 min : aucun conseil de plan avant la fin). Piste à améliorer : retenir la consommation d'une séance précédente avec la même voiture et le même circuit.
+- Aucun message « dégâts » n'est optimal au sens strict : le temps perdu par tour avec dégâts n'est pas connu.
+- **Vérifications phase 4 :** `test_engineer` OK ; relecture de trois relevés réels cohérente. **Suite complète pas encore passée** : lancée puis arrêtée, le jeu étant ouvert.
+- **Suite complète jeu fermé :** 28 suites OK sur 29 ; `test_combine_page` échouait à cause d'un circuit fictif laissé par `test_engineer` (corrigé dans le test), puis `test_engineer` et `test_combine_page` OK à la suite. La suite entière n'a pas été repassée après cette correction de test.
+
+### Séance pénalités — 2026-12-04, course à Paul Ricard 3A (relevé `2026-12-04_17h36m04`)
+- **Drive-through :** `penalties.count` et `driveThrough` passent à 1 (17 h 37 min 06) puis à 0 une fois purgé (17 h 40 min 39) ; une seconde à 17 h 41 min 38. L'ingénieur affiche « Drive-through à purger » aux mêmes instants et le retire après purge : **vérifié**.
+- **Limites de piste :** `trackLimitSteps` 0 → 1 → 2, puis 0 une seconde avant la seconde pénalité ; `pointsAllowed` 5, `stepsPerPoint` 0. **Unité à confirmer** avec ce qu'affichait le jeu. Rien n'est affiché par l'ingénieur à ce sujet.
+- **`session.lapInvalidated` toujours faux**, alors que les tours 1 et 2 n'ont pas de temps : source inutilisable ; un tour invalide se reconnaît à `lastLapTimeSeconds` vide.
+- **Non vus :** stop & go, pénalité en temps.
+- **À régler :** « passez en pneus pluie » est conseillé dès 5 % de mouillage (piste « Damp ») : probablement trop tôt.
+- **Limite confirmée :** sans tour chronométré, pas de tours restants ni de plan d'arrêt en course au temps ; prévoir un repli (meilleur temps d'une séance précédente).
+- **Correctifs (accord « Oui, corrige ») :** pneus pluie conseillés à partir de **15 %** de mouillage (retour slicks sous 5 %) ; sans aucun tour chronométré, rythme = médiane des meilleurs tours de la catégorie, signalé dans le message. Sauvegarde : `archive/avant_correctifs_ingenieur_2026-12-04/`. `test_engineer` OK ; suite complète **pas repassée** depuis. Actif après redémarrage du serveur.
+- **Complément :** la séance de Paul Ricard n'avait **qu'une voiture** : le repli par catégorie ne pouvait rien donner. Ajouté : durée mesurée des tours complets (horloge de la séance). Sur cette séance même, rien à mesurer (premier tour observé et tour avec stand) : le plan n'apparaît qu'après un tour complet de plus. `test_engineer` OK.
+
+### Limites de piste : règles données par l'utilisateur — 2026-12-04
+- Une sortie vaut de **0,25 point à une drive-through directe** ; les points s'additionnent jusqu'à un **plafond propre à la séance** (3 ce jour-là) ; un tour qui prend des points est **annulé** ; plafond atteint = drive-through.
+- Scénario du relevé `17h36m04` : excès de vitesse au départ (DT) ; passage au stand avec excès de vitesse (seconde DT : le compteur est resté à 1, l'une purgée et l'autre ajoutée) ; second passage qui solde tout ; coupe sévère (DT directe, 17 h 41 min 38).
+- **Données :** `pointsAllowed` annonçait 5 pour un plafond réel de 3 : **à ne pas utiliser**. `trackLimitSteps` monte (1, 2) puis revient à 0 à la pénalité : unité inconnue. Pistes non encore transmises : `mCountLapFlag` (tour compté sans son temps = annulé), `mTrackLimitsStepsPerPenalty`.
+- **Ajouté (accord « Oui, ajoute ») :** règles 240 → 244 (`penalties.countLapFlag`, `stepsPerPenalty`, `lapInvalidNative`, `lapInvalidLovely`), modèle serveur. Sauvegarde : `archive/avant_limites_piste_2026-12-04/`. `test_new_data` OK. **L'ingénieur ne dit encore rien** sur les limites de piste : il faut d'abord un relevé pour connaître le sens de ces valeurs. À recopier par l'utilisateur.
+
+### Limites de piste vérifiées — 2026-12-04 (relevé `18h00m28`), messages ajoutés
+- Points donnés par l'utilisateur (plafond 5) : tour 2 : 1,25 + 0,25 + 1,00 ; tour 3 : 1,00 puis drive-through ; tour 4 : 2,00. `trackLimitSteps` : 5, 6, 10, 14, 0 (pénalité), 8 → **1 unité = 0,25 point** ; `pointsAllowed` = plafond (5), fiable (corrige la note précédente).
+- `countLapFlag` : **1 = tour en cours annulé**, 2 = tour valable. `lapInvalidNative` / `lapInvalidLovely` toujours faux ; `stepsPer*` à 0 : inutilisables.
+- **Ingénieur :** « Limites de piste : x sur y » 10 s après des points ; avertissement orange persistant quand il reste ≤ 1,5 point ; « Tour annulé » en essais et qualification ; tours annulés écartés des chronos. `test_engineer` OK. Actif après redémarrage du serveur.
+
+## Phase 5 — nouveau dash « Le Mans Ultimate » sur la Samsung — 2026-12-04 (codé, à essayer)
+Accord « Oui, phase 5 ». Sauvegarde : `archive/avant_phase5_2026-12-04/` (ancien dash complet).
+- **Fichiers :** `web/tabs/endurance.html`, `web/css/endurance.css`, `web/js/endurance.js` réécrits (mixeur de la notch, carte, drapeaux, écran d'attente et « Touches » repris) ; `core/engineer.py` (`stintLaps`, `lastSectors`) ; l'état de l'ingénieur part avec chaque trame du flux complet (`engineer`).
+- **Contenu :** en-tête par séance, bandeau Ingénieur, classement avec écarts colorés face à moi, trafic (carte + 2 devant / 2 derrière en piste, écarts ≈), bloc course (rythme du relais ; en alerte météo / piste / dégâts), essais (secteurs, conso, usure, régularité), qualification (secteurs contre la session, météo).
+- **Choix par défaut :** « Carburant » dans l'en-tête (autonomie, litres, VE, batterie) tant que l'iPad ne l'affiche pas (phase 6) ; puce de drapeau seulement quand un drapeau est agité ; tour prédit, frise du relais et widget carburant / VE retirés.
+- **Écart à la conception :** mentions « tour lent » / « sortie des stands » du trafic en essais non faites (donnée non exploitée) : le rang est affiché.
+- **Tests :** nouveau `tests/test_lmu_dash.py` ; `test_endurance_r2.py` et `r3.py` (ancien dash) retirés dans la sauvegarde ; `s2`, `r3b`, `diag_probe` adaptés.
+- **Vérifications phase 5 :** suite complète jeu fermé → **26 suites OK sur 26**. Captures contrôlées (données fictives). **Rien d'essayé en jeu ni sur la tablette.**

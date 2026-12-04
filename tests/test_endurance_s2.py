@@ -58,7 +58,7 @@ with sync_playwright() as p:
 
     api("/api/race-state/force?state=auto", "POST")
     api("/api/race-state/auto-switch?enabled=true", "POST")
-    page.wait_for_timeout(700)                                  # les tests précédents ont pu laisser LIVE : retombe en ATTENTE
+    page.wait_for_timeout(1300)                                  # les tests précédents ont pu laisser LIVE : retombe en ATTENTE
     page.goto(f"{BASE}/?token={TOKEN}")
     page.wait_for_selector('.tab-nav__btn[data-tab=automobile]', timeout=15000)
     page.wait_for_timeout(1500)
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     check(anim == ["en-wait-spin", "en-wait-pulse"], f"écran d'attente animé (anneau + points) ({anim})")
     heavy = ev("(() => { const bad = []; document.querySelectorAll('.en-wait, .en-wait *').forEach(e => { const c = getComputedStyle(e); if (c.filter !== 'none' || c.boxShadow !== 'none' || c.backdropFilter !== 'none') bad.push(e.className); }); return bad; })()")
     check(not heavy, f"animation légère : ni flou ni ombre ({heavy})")
-    check(ev("!!document.getElementById('en-keys') && document.getElementById('en-back').textContent.trim() === 'Quitter'"), "boutons Touches et Quitter présents")
+    check(ev("!!document.getElementById('en-keys') && document.getElementById('en-back').getAttribute('aria-label').indexOf('Quitter') === 0"), "boutons Touches et Quitter présents")
     font = ev("getComputedStyle(document.getElementById('en-root')).fontFamily")
     check("Outfit" in font, f"style Nothing (police {font})")
     page.screenshot(path=str(OUT / "endurance-s2-attente.png"))
@@ -96,7 +96,7 @@ with sync_playwright() as p:
     check(m["tab"] == "endurance" and m["full"], f"LIVE : Endurance s'ouvre toute seule depuis Raccourcis ({m['tab']})")
     check(not m["idle"], "l'écran de veille de Réglages ne couvre pas la course")
     check(m["live"] is True and m["wait"] == "none", "LIVE : l'écran d'attente disparaît")
-    check(m["pos"] == "P9", f"LIVE : la page affiche les données (P9) ({m['pos']})")
+    check(m["pos"].startswith("P9"), f"LIVE : la page affiche les données (P9) ({m['pos']})")
 
     # ── T-32 : quitter pendant LIVE → ne se rouvre pas ──
     page.click("#en-back")
@@ -104,11 +104,11 @@ with sync_playwright() as p:
     check(tab() == "automobile", f"quitté pendant LIVE : Endurance ne se rouvre pas ({tab()})")
 
     # ── T-11 : silence → ATTENTE (Endurance reste où elle est) ; puis nouveau front montant → rouvre ──
-    page.wait_for_timeout(700)
+    page.wait_for_timeout(1300)
     check(api("/api/race-state")["state"] == "standby", "silence : le serveur repasse en ATTENTE")
     stream(0.9)
     check(tab() == "endurance", f"nouveau LIVE après une ATTENTE : Endurance s'ouvre de nouveau ({tab()})")
-    page.wait_for_timeout(700)          # silence, la page est ouverte
+    page.wait_for_timeout(1300)          # silence, la page est ouverte
     check(ev("Endurance.isLive()") is False and tab() == "endurance", "ATTENTE : on reste sur Endurance, écran d'attente")
     check(ev("getComputedStyle(document.querySelector('.en-wait')).display") == "flex", "ATTENTE : écran d'attente à nouveau affiché")
     check(ev("document.getElementById('en-s-pos').textContent") == "--", "ATTENTE : valeurs remises à « -- » (pas de donnée périmée)")

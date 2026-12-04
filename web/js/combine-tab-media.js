@@ -1,7 +1,7 @@
 /* Combiné iPad — onglet MÉDIA (S5) : doublon de l'onglet Deezer de la Samsung.
  * ES5. Recherche Deezer (titres, artistes, albums, playlists), playlists avec navigation (playlist → pistes, artiste → albums →
  * pistes), lecteur (mini-lecteur toujours là + lecteur plein écran), FILE D'ATTENTE du serveur (services/deezer_queue.py :
- * voir, sauter, retirer, vider), feuille Volume (4 canaux du mixeur du PC).
+ * voir, sauter, retirer, vider), feuille Volume (4 canaux du mixeur du PC). D1 (2026-12-01) : présentation aux proportions de la Samsung.
  *
  * Messages (mêmes que la Samsung) : deezer.search, deezer.playlists, deezer.playlist.tracks, deezer.album.tracks,
  * deezer.artist.albums ; lecture d'une liste = queue.play (le serveur suit la lecture et enchaîne) ; lecture d'un titre de la
@@ -42,8 +42,7 @@
     repeat: '<path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/>',
     vol: '<path d="M3 9v6h4l5 5V4L7 9z"/>',
     mute: '<path d="M3 9v6h4l5 5V4L7 9z"/><path d="M16 9l5 5M21 9l-5 5"/>',
-    close: '<path d="M6 6l12 12M18 6 6 18"/>',
-    flow: '<path d="M3 12c3-6 6-6 9 0s6 6 9 0"/>'
+    close: '<path d="M6 6l12 12M18 6 6 18"/>'
   };
   function svg(name) { return '<svg class="ic" viewBox="0 0 24 24">' + IC[name] + '</svg>'; }
 
@@ -230,6 +229,7 @@
     if (v === 'albums' && t.data) { S.ctx = t.data.ctx; S.albums = t.data.albums; paintAlbums(); }
     $$('.mv').forEach(function (e) { e.classList.toggle('on', e.id === 'mv-' + v); });
     $('#m-back').hidden = S.stack.length <= 1;
+    $('#tab-media').setAttribute('data-view', v);
     $('#tab-media').classList.toggle('in-player', v === 'player');
     $('#m-queue-btn').classList.toggle('on', v === 'queue');
     syncQueueSub();
@@ -250,16 +250,54 @@
     if (want) C.send({ type: 'queue.tracks.request' });
   }
 
-  // ═══ Accueil : Flow + playlists ═══
+  // ═══ Accueil : playlists ═══
+  // Même ordre que l'onglet Deezer de la Samsung (web/js/app-ui-deezer.js). Son tri « ouvertes récemment » n'est pas repris :
+  // son historique n'existe que dans le navigateur de la Samsung.
+  var PL_SORTS = [['recent', 'Récentes'], ['alpha', 'A-Z'], ['tracks', 'Nb de titres']], PL_KEY = 'combine_pl_sort';
+  var plSort = 'recent';
+  try { var savedSort = window.localStorage.getItem(PL_KEY); if (PL_SORTS.some(function (x) { return x[0] === savedSort; })) plSort = savedSort; } catch (e) { /* ignoré */ }
+  function plTime(pl) {
+    var t = parseInt(pl.last_track_added_at || 0, 10) * 1000;
+    if (t === 0 && pl.creation_date) {
+      if (typeof pl.creation_date === 'string') t = new Date(pl.creation_date.replace(/-/g, '/')).getTime() || 0;
+      else if (typeof pl.creation_date === 'number') t = pl.creation_date;
+    }
+    return t;
+  }
+  function sortPlaylists() {
+    S.playlists.sort(function (a, b) {
+      if (plSort === 'alpha') return String(a.title || '').toLowerCase().localeCompare(String(b.title || '').toLowerCase(), 'fr');
+      if (plSort === 'tracks') return (parseInt(b.nb_tracks || 0, 10)) - (parseInt(a.nb_tracks || 0, 10));
+      return plTime(b) - plTime(a) || (b.id || 0) - (a.id || 0);
+    });
+  }
+  function paintPlSort() {
+    var name = PL_SORTS.filter(function (x) { return x[0] === plSort; })[0][1];
+    $('#m-plsort').textContent = name + ' ▾';
+    $('#m-plsort').setAttribute('aria-label', 'Tri des playlists : ' + name);
+  }
   function renderGrid() {
-    var html = '<button class="m-tile flow" data-act="flow"><span class="m-tcv"><svg class="ic" viewBox="0 0 24 24">' + IC.flow + '</svg></span><b>Flow</b></button>';
+    sortPlaylists();
+    paintPlSort();
+    var html = '';
     S.playlists.forEach(function (pl, i) {
       var pic = pl.picture_medium || pl.picture_big || pl.picture || '';
       html += '<button class="m-tile" data-act="tile" data-i="' + i + '"><span class="m-tcv"' + (pic ? ' style="background-image:url(&quot;' + esc(pic) + '&quot;)"' : '') + '></span><b>' + esc(pl.title || 'Playlist') + '</b></button>';
     });
-    if (!S.playlists.length) html += '<div class="m-empty">Aucune playlist Deezer</div>';
+    if (!S.playlists.length) html = '<div class="m-empty">Aucune playlist Deezer</div>';
     $('#m-grid').innerHTML = html;
   }
+  $('#m-plsort').addEventListener('click', function () {
+    var i = 0;
+    while (i < PL_SORTS.length && PL_SORTS[i][0] !== plSort) i++;
+    plSort = PL_SORTS[(i + 1) % PL_SORTS.length][0];
+    try { window.localStorage.setItem(PL_KEY, plSort); } catch (e) { /* ignoré */ }
+    renderGrid();
+    $('#m-grid').scrollTop = 0;
+  });
+  paintPlSort();
+  $('#m-flow').addEventListener('click', function () { C.send({ type: 'deezer.play', source: 'flow', title: 'Flow Deezer' }); });
+  $('#m-expand').addEventListener('click', function () { if (top().v !== 'player') show('player'); });
 
   // ═══ Pistes d'une playlist / d'un album ═══
   function trackCover(t) { var a = t.album || {}; return t.cover || a.cover_small || a.cover_medium || a.cover || ''; }
@@ -405,13 +443,12 @@
   $('#m-qclear').addEventListener('click', function () { C.send({ type: 'queue.clear' }); });
 
   // ═══ Clics sur les listes (délégation) ═══
-  // data-act : flow, tile (playlist de l'accueil), trk (piste de la vue pistes), s-track / s-artist / s-album / s-playlist
+  // data-act : tile (playlist de l'accueil), trk (piste de la vue pistes), s-track / s-artist / s-album / s-playlist
   // (résultats de recherche), alb (album d'un artiste), qjump / qrm (file d'attente).
   $('#m-view').addEventListener('click', function (e) {
     var el = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!el) return;
     var act = el.getAttribute('data-act'), i = +el.getAttribute('data-i'), qi = +el.getAttribute('data-qi');
-    if (act === 'flow') { C.send({ type: 'deezer.play', source: 'flow', title: 'Flow Deezer' }); return; }
     if (act === 'tile') { var pl = S.playlists[i]; if (pl) openTracks({ kind: 'playlist', id: pl.id, title: pl.title, cover: pl.picture_medium || pl.picture || '', meta: pl.nb_tracks ? pl.nb_tracks + ' titres' : '' }); return; }
     if (act === 'trk') { playFrom(i); return; }
     if (act === 'qjump') { C.send({ type: 'queue.jump', index: qi }); return; }
@@ -493,7 +530,8 @@
   C.onTick(function () { if (S.media && S.media.status === 'playing') paintProgress(); });
 
   C.registerTab({
-    id: 'media', label: 'Média', order: 10,
+    id: 'media', label: 'Média', order: 10, header: true,
+    icon: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
     onShow: function () { paintMedia(); paintVolumes(); render(); if (top().v === 'queue') renderQueue(); },
     onHide: function () { closeSheets(); qIn.blur(); syncQueueSub(); }
   });

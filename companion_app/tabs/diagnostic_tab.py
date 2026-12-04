@@ -8,6 +8,7 @@ tablettes, « une pause du jeu met en attente » (désactivé par défaut). Rien
 par l'état du serveur : forcer revient à lui faire croire que le jeu est (ou n'est pas) là.
 """
 
+import os
 import threading
 
 import customtkinter as ctk
@@ -43,6 +44,17 @@ def age_text(ms) -> str:
     return f"il y a {ms} ms" if ms < 5000 else f"il y a {ms / 1000:.0f} s"
 
 
+def recorder_text(st: dict) -> str:
+    if st.get("recording"):
+        sec = int(st.get("seconds") or 0)
+        size = f"{(st.get('bytes') or 0) / 1e6:.1f}".replace(".", ",")
+        text = f"Enregistrement · {sec // 60} min {sec % 60:02d} s · {size} Mo · {st.get('frames', 0)} trames"
+        return text + (f" · {st['rejected']} REFUSÉES" if st.get("rejected") else "")
+    if st.get("error"):
+        return st["error"]
+    return f"Dernier relevé : {st['file']}" if st.get("file") else "Aucun relevé"
+
+
 def _api(method: str, path: str, **params):
     p = dict(params, token=settings.AUTH_TOKEN)
     r = httpx.request(method, f"http://127.0.0.1:{settings.PORT}{path}", params=p, timeout=3.0)
@@ -53,7 +65,7 @@ def _api(method: str, path: str, **params):
 def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
     parent.grid_columnconfigure(0, weight=1)
     parent.grid_rowconfigure(0, weight=1)
-    panel = ctk.CTkFrame(parent, fg_color=theme.SURFACE_1, corner_radius=theme.RADIUS_PANEL)
+    panel = ctk.CTkScrollableFrame(parent, fg_color=theme.SURFACE_1, corner_radius=theme.RADIUS_PANEL)   # défile si la fenêtre est basse
     panel.grid(row=0, column=0, sticky="nsew")
     panel.grid_columnconfigure(0, weight=1)
 
@@ -98,13 +110,45 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
         threading.Thread(target=bg, daemon=True).start()
 
     force_seg.configure(command=lambda label: call("/api/race-state/force", state=FORCE_LABELS[label]))
-    ctk.CTkSwitch(ctl, text="Bascules automatiques des tablettes (l'iPad passe sur Course, la Samsung sur Endurance)", variable=auto_var,
+    ctk.CTkSwitch(ctl, text="Bascules automatiques des tablettes (l'iPad passe sur Course, la Samsung sur Le Mans Ultimate)", variable=auto_var,
                   command=lambda: call("/api/race-state/auto-switch", enabled=str(auto_var.get()).lower()),
                   font=theme.font(12), text_color=theme.TEXT_PRIMARY).pack(anchor="w", padx=16, pady=2)
     ctk.CTkSwitch(ctl, text="Une pause du jeu met les tablettes en attente (à vérifier avec le diagnostic ci-dessus)", variable=pause_var,
                   command=lambda: call("/api/race-state/pause-standby", enabled=str(pause_var.get()).lower()),
                   font=theme.font(12), text_color=theme.TEXT_PRIMARY).pack(anchor="w", padx=16, pady=2)
     status.pack(anchor="w", padx=16, pady=(4, 10))
+
+    # ── Boîte noire : relevés de séance pour le diagnostic (core/recorder.py) ──
+    box = ctk.CTkFrame(panel, fg_color=theme.SURFACE_2, corner_radius=theme.RADIUS_CARD)
+    box.grid(row=4, column=0, sticky="ew", padx=20, pady=(0, 16))
+    ctk.CTkLabel(box, text="Boîte noire (relevés de séance)", font=theme.font(12, "bold"), text_color=theme.TEXT_SECONDARY).pack(anchor="w", padx=16, pady=(10, 2))
+    rec_lbl = ctk.CTkLabel(box, text="—", font=theme.font(12), text_color=theme.TEXT_PRIMARY)
+    rec_lbl.pack(anchor="w", padx=16)
+    rec = {"recording": False, "folder": ""}
+    rec_auto = ctk.BooleanVar(value=True)
+    ctk.CTkSwitch(box, text="Enregistrer tout seul quand le jeu est en direct", variable=rec_auto,
+                  command=lambda: call("/api/recorder/auto", enabled=str(rec_auto.get()).lower()),
+                  font=theme.font(12), text_color=theme.TEXT_PRIMARY).pack(anchor="w", padx=16, pady=4)
+    row = ctk.CTkFrame(box, fg_color="transparent")
+    row.pack(anchor="w", padx=16, pady=4)
+    rec_btn = ctk.CTkButton(row, text="Démarrer le relevé", width=170, font=theme.font(12),
+                            command=lambda: call("/api/recorder/stop" if rec["recording"] else "/api/recorder/start"))
+    rec_btn.pack(side="left")
+
+    def open_folder():
+        folder = rec.get("folder")
+        if folder and os.path.isdir(folder):
+            os.startfile(folder)
+
+    ctk.CTkButton(row, text="Ouvrir le dossier", width=140, font=theme.font(12), fg_color=theme.SURFACE_1, command=open_folder).pack(side="left", padx=8)
+    ctk.CTkLabel(box, text="Les relevés contiennent les noms des pilotes : ils restent sur ce PC.", font=theme.font(11),
+                 text_color=theme.TEXT_TERTIARY).pack(anchor="w", padx=16, pady=(0, 10))
+
+    def render_recorder(st):
+        rec.update(recording=bool(st.get("recording")), folder=st.get("folder") or "")
+        rec_lbl.configure(text=recorder_text(st), text_color=theme.DANGER if st.get("error") or st.get("rejected") else theme.TEXT_PRIMARY)
+        rec_btn.configure(text="Arrêter le relevé" if rec["recording"] else "Démarrer le relevé")
+        rec_auto.set(bool(st.get("auto", True)))
 
     def render(diag, error=None):
         if error or diag is None:
@@ -135,6 +179,12 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
             parent.after(0, lambda: render(diag))
         except Exception:
             parent.after(0, lambda: render(None, error="Serveur arrêté ou injoignable"))
+            return
+        try:
+            st = _api("GET", "/api/recorder")
+            parent.after(0, lambda: render_recorder(st))
+        except Exception:                       # serveur d'avant la boîte noire : à redémarrer
+            parent.after(0, lambda: rec_lbl.configure(text="Redémarrez le serveur pour activer la boîte noire"))
 
     def poll():
         if controller.state == "running":

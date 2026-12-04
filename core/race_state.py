@@ -4,7 +4,7 @@ Cockpit OS — État « course » (LIVE / ATTENTE), décidé UNE fois par le ser
 Chantier docs/ipad/ — étape S1 ; schéma et décisions : docs/ipad/TRANSITIONS.md (T-10 à T-13, T-35, T-36, § 4 et § 5).
 
   ATTENTE → LIVE  : des données cohérentes, sans interruption, pendant ENTER_LIVE_S (500 ms).
-  LIVE → ATTENTE  : aucune donnée cohérente pendant ENTER_STANDBY_S (500 ms).
+  LIVE → ATTENTE  : aucune donnée cohérente pendant ENTER_STANDBY_S (1 s).
   Au démarrage du serveur : ATTENTE (la dernière trame mémorisée par /telemetry/latest n'existe qu'après une trame réelle).
 
 « Données cohérentes » (validé par l'utilisateur le 2026-11-25) :
@@ -28,13 +28,15 @@ logger = get_logger(__name__)
 
 # Durées de bascule (les deux identiques, choix de l'utilisateur) : une constante chacune pour pouvoir les régler.
 ENTER_LIVE_S = 0.500        # données cohérentes continues avant de passer LIVE (C2 : 250 → 500 ms, clignotements en essai réel)
-ENTER_STANDBY_S = 0.500     # absence de données cohérentes avant de passer ATTENTE (même durée, choix de l'utilisateur)
+ENTER_STANDBY_S = 1.000     # absence de données cohérentes avant ATTENTE (2026-12-04 : en pause, SimHub n'envoie que toutes les 0,52 s)
 TICK_S = 0.050              # période de la tâche qui détecte le silence (aucune trame n'arrive pour le signaler)
 
 LIVE, STANDBY = "live", "standby"
 CRITERIA = ("pneus", "circuit", "heure de piste", "capacité du réservoir", "temps restant")
 # S7 : champs optionnels du plugin (DataCorePlugin.GameRunning / GamePaused). Absents (ancien plugin) = ignorés.
 CRIT_RUNNING, CRIT_PAUSED = "jeu lancé", "jeu en pause"
+# Course au temps : le temps restant passe sous zéro au dernier tour ; toléré jusqu'à ce seuil (2026-12-04)
+TIME_LEFT_MIN = -900
 
 
 def _num(v: Any) -> Optional[float]:
@@ -78,7 +80,7 @@ def evaluate(data: Any, pause_standby: bool = False) -> tuple[bool, list]:
     if cap is None or cap <= 0:
         missing.append(CRITERIA[3])
     left = _num(session.get("timeLeftSeconds"))
-    if left is None or left < 0:
+    if left is None or left < TIME_LEFT_MIN:
         missing.append(CRITERIA[4])
     return not missing, missing
 

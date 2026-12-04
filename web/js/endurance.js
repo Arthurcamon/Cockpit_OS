@@ -1,49 +1,12 @@
 /**
- * Cockpit OS — Onglet Endurance v2 (référence : Design_code/mockups/Main.dc.html).
+ * Cockpit OS — Dash « Le Mans Ultimate » de la Samsung : ingénieur de course (phase 5, 2026-12-04).
  *
- * Une seule source de données course : le WebSocket /ws/telemetry (trames
- * SimHub relayées par core/telemetry.py). Les noms de champs sont ceux des
- * modèles Pydantic de ce fichier et du plugin ../DLL_Simhub — aucun nom deviné.
- * Une donnée absente s'affiche « -- », jamais une valeur inventée.
+ * Conception : docs/ipad/SPEC-ingenieur-LMU.md. Les calculs et le message viennent du PC (core/engineer.py, champ `engineer`
+ * de chaque trame) ; cette page ne fait qu'afficher. Une donnée absente s'affiche « -- », jamais une valeur inventée.
+ * Chaque valeur a son élément, mis à jour seulement si elle change ; aucun HTML n'est reconstruit à la réception d'une trame.
  *
- * Mises à jour légères : chaque valeur a son élément (id `en-…`), mis à jour
- * par textContent / style ciblé, et seulement si la valeur a changé. Aucun
- * HTML n'est reconstruit à la réception d'une trame.
- *
- * ÉTAPES 1.1-1.3 (+ page Médias & son, voir plus bas) : bandeau du haut, changement de page, bandeau compact, bas
- * d'écran (Réglages + Batterie), état hors ligne, page Course. Les autres
- * pages s'ajoutent ensuite (voir RENDERERS).
- *
- * DONNÉES MANQUANTES côté télémétrie (affichées « -- » ou état neutre, jamais inventées) :
- *   drapeau, tour prédit, tour moyen, arrêts effectués, positions gagnées depuis le
- *   départ, état du contact (IGN OFF), vue caméra, tours d'énergie virtuelle estimés
- *   et conso VE (tag LIMITANT, ratio VE/Fuel), température moteur et firmware Fanatec.
- *
- * Design v48 : tokens dans web/css/endurance-tokens.css ; capture + contrôles de mise en
- * page : python tests/endurance_shot.py.
- *
- * REFONTE R1 (2026-11-21, chantier combiné iPad, docs/ipad/) : palette « Nothing sombre » ; pages Course · Média ·
- * Classement (provisoire, entre dans Course en R2) · Fanatec ; page Button box retirée (sur l'iPad) ; onglets
- * synchronisés avec l'iPad (State.enduranceTab + sendScene / window.onEnduranceTabRequest, app-ws.js) ; bouton
- * « Touches » (message buttonbox.keys, relayé par le serveur au combiné iPad).
- *
- * REFONTE S2 (2026-11-25, docs/ipad/TRANSITIONS.md) : Endurance = PAGE UNIQUE. Retirés : onglets, pages Média / Fanatec /
- * Classement / Button box, synchronisation d'onglets avec l'iPad. LIVE / ATTENTE n'est plus déduit ici d'un délai sans
- * trame : il vient du SERVEUR (message `race.state`, core/race_state.py) et les deux tablettes restent d'accord ; en
- * ATTENTE, un écran d'attente animé remplace la page. Le code du panneau Fanatec (anciennes lignes « PAGE FANATEC ») est
- * dans archive/avant_S2_2026-11-25/web/js/endurance.js : il sert de base à l'étape S6. Le mixeur (curseurs de volume de
- * la notch) reste ici : la notch en dépend (window.setAppVolume…).
- *
- * REFONTE R2 (2026-11-21) : page Course = bandeau de session (renderSession) + classement 1er + vous ±4 avec filtre
- * de catégorie (renderStd) ; drapeau lu dans session.flag (plugin, dérivation firstActiveFlag) : case du drapeau,
- * puce du bandeau et bande jaune en haut ; puce de session dans la barre du haut ; onglet Classement retiré.
- *
- * REFONTE R3a (2026-11-25) : colonne droite = chronos (prédit / dernier / meilleur) + courbe des 10 derniers tours
- * (renderChrono), relais (verdict + frise, renderRelay), carburant / VE. Code mort de R2 retiré (pneus, voyants, secteurs,
- * widget central, case drapeau, bandeaux).
- *
- * R3b (2026-11-25) : carte du circuit (renderMap) : tracé enregistré par le serveur (core/track_map.py), voitures placées par
- * leur position sur la piste, vous en blanc cerclé ; sans tracé, un message.
+ * Repris de l'ancien dash (archive/avant_phase5_2026-12-04/) : drapeaux, carte du circuit, mixeur de la notch, écran
+ * d'attente, bouton « Touches ». Le carburant détaillé et l'état de la voiture passent sur l'iPad (phase 6).
  */
 
 'use strict';
@@ -108,7 +71,8 @@ window.Endurance = (function () {
     var chip = $('en-s-flag');
     if (chip) {
       chip.textContent = FLAG_TEXT[key];
-      chip.className = 'en-chip en-chip--flag' + (FLAG_CLS[key] ? ' ' + FLAG_CLS[key] : '');
+      chip.className = 'en-chip' + (FLAG_CLS[key] ? ' ' + FLAG_CLS[key] : '');
+      chip.hidden = key === 'aucun';
     }
   }
 
@@ -129,116 +93,371 @@ window.Endurance = (function () {
     });
   }
 
+  var SVGNS = 'http://www.w3.org/2000/svg';
+
   // ═══ RENDU ══════════════════════════════════════════════════════════════
-
-  function fuelLaps(f) {
-    if (isNum(f.estimatedLaps) && f.estimatedLaps > 0) return f.estimatedLaps;
-    if (isNum(f.liters) && isNum(f.avgConsumptionPerLap) && f.avgConsumptionPerLap > 0) return f.liters / f.avgConsumptionPerLap;
-    return null;
+  function sessionKind(s) {
+    var t = String((s && s.type) || '').toLowerCase();
+    if (t.indexOf('race') !== -1) return 'race';
+    if (t.indexOf('qualif') !== -1) return 'qualifying';
+    if (t.indexOf('practice') !== -1 || t.indexOf('warm') !== -1) return 'practice';
+    return '';
   }
-
-  function renderTop(d) {
-    var s = d.session || {};
-    setFlag(flagKeyOf(s.flag));                          // session.flag (plugin) ; vide = aucun
-    var TYPE = { race: 'Course', qualify: 'Qualification', qualifying: 'Qualification', practice: 'Essais', warmup: 'Warm-up', 'warm up': 'Warm-up' };
-    var t = s.type ? (TYPE[String(s.type).toLowerCase()] || String(s.type)) : '';
-    setText('en-stype', t || s.trackName ? [t, s.trackName].filter(Boolean).join(' · ') : '--');
-  }
-
-  /* 1:12:40 — durée tenable avec le carburant à bord. */
+  var KIND_TITLE = { race: 'Course', qualifying: 'Qualification', practice: 'Essais' };
+  var STATS = { race: ['pos', 'tl', 'lap', 'last', 'best', 'fuel'], qualifying: ['tl', 'pos', 'last', 'best', 'pole', 'fuel'], practice: ['tl', 'lap', 'last', 'best', 'ideal', 'fuel'] };
+  function eng(d) { return d.engineer || {}; }
+  function vals(d) { return eng(d).values || {}; }
+  function comma(v, n) { return v.toFixed(n).replace('.', ','); }
+  function signed(v, n) { return (v > 0.00001 ? '+' : (v < -0.00001 ? '−' : '')) + comma(Math.abs(v), n); }
   function hmsShort(sec) {
-    var s = Math.floor(sec);
+    var s = Math.max(0, Math.floor(sec));
     return Math.floor(s / 3600) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60);
   }
-  /* 6.3 → « 6 » ; sous un tour : « 0.6 ». */
-  function lapsText(v) { return v === null ? '--' : (v < 1 ? v.toFixed(1) : String(Math.floor(v))); }
-
-  // Temps au tour : un tour qui vient d'être bouclé est mis en évidence (contour blanc,
-  // violet si c'est le meilleur) pendant LAP_FLASH_MS (durée choisie ici, pas dans la maquette).
-  var LAP_FLASH_MS = 8000;
-  var lastSeen = null, lapFlashUntil = 0, lapFlashBest = false;
-
-  var fvView = 'fuel', lastData = {};
-  function setFvView(v) {
-    fvView = v;
-    var box = $('en-fv');
-    if (box) box.setAttribute('data-view', v);
-    renderLapsFuel(lastData);
+  function setHidden(el, hidden) { if (el && el.hidden !== hidden) el.hidden = hidden; }
+  function myEntry(d) {
+    var l = d.standings || [], i;
+    for (i = 0; i < l.length; i++) if (l[i] && l[i].isPlayer) return l[i];
+    return null;
+  }
+  function bestOfAll(d) {
+    var l = d.standings || [], i, best = null;
+    for (i = 0; i < l.length; i++) if (isNum(l[i].bestLapTime) && l[i].bestLapTime > 0 && (best === null || l[i].bestLapTime < best)) best = l[i].bestLapTime;
+    return best;
   }
 
-  function renderLapsFuel(d) {
-    var s = d.session || {}, f = d.fuel || {};
-    setText('en-predicted', lapTime(s.predictedLapSeconds));      // tour prédit (PersistantTrackerPlugin)
-    setText('en-last-lap', lapTime(s.lastLapTimeSeconds));
-    setText('en-best-lap', lapTime(s.bestLapTimeSeconds));
-
-    var last = s.lastLapTimeSeconds, best = s.bestLapTimeSeconds, now = Date.now();
-    if (isNum(last) && last > 0) {
-      if (lastSeen !== null && last !== lastSeen) { lapFlashUntil = now + LAP_FLASH_MS; lapFlashBest = isNum(best) && last <= best + 0.0005; }
-      lastSeen = last;
-    } else { lastSeen = null; lapFlashUntil = 0; }
-    var flash = now < lapFlashUntil, box = $('en-laps');
-    setClass(box, 'is-new', flash && !lapFlashBest);
-    setClass(box, 'is-best', flash && lapFlashBest);
-
-    // Réservoir : fuel.percent, sinon litres / capacité.
-    var pct = isNum(f.percent) ? f.percent
-            : (isNum(f.liters) && isNum(f.maxCapacity) && f.maxCapacity > 0 ? f.liters / f.maxCapacity * 100 : null);
-    var ve = f.ersPercent;                                // énergie virtuelle (LMU)
-    var fuelCol = levelColor(isNum(pct) ? pct : 100), veCol = levelColor(isNum(ve) ? ve : 100);
-
-    var laps = fuelLaps(f), lapT = s.lastLapTimeSeconds, hasLap = isNum(lapT) && lapT > 0;
-    var avg = (isNum(f.avgConsumptionPerLap) && f.avgConsumptionPerLap > 0) ? f.avgConsumptionPerLap : null;
-    var lastC = (isNum(f.lastLapConsumption) && f.lastLapConsumption > 0) ? f.lastLapConsumption : null;
-
-    // Onglets : mini-valeur de chaque ressource, toujours visible. MANQUANT : tours
-    // d'énergie virtuelle, donc pas de tag « LIMITANT » (jamais affiché à tort).
-    function tab(id, mini, col) {
-      var el = $('en-fv-tab-' + id), low = col !== C.white;
-      setText('en-fv-mini-' + id, mini);
-      setColor('en-fv-mini-' + id, low ? col : C.text2);
-      setClass(el, 'is-selected', fvView === id);
-      if (el) { el.setAttribute('aria-selected', fvView === id ? 'true' : 'false'); setClass(el, 'is-low', low); el.style.setProperty('--fv-c', col); }
+  // ── En-tête ──
+  var shownStats = '';
+  function renderHeader(d) {
+    var s = d.session || {}, kind = sessionKind(s), me = myEntry(d), v = vals(d), i;
+    setFlag(flagKeyOf(s.flag));
+    setText('en-stype', KIND_TITLE[kind] || (s.type ? String(s.type) : '--'));
+    var where = [s.trackName, s.timeOfDay, isNum(s.trackTemp) ? 'piste ' + Math.round(s.trackTemp) + '°' : '', isNum(s.airTemp) ? 'air ' + Math.round(s.airTemp) + '°' : ''].filter(Boolean).join(' · ');
+    setText('en-where', where || '--');
+    var want = (STATS[kind] || STATS.race).join(',');
+    if (want !== shownStats) {
+      shownStats = want;
+      var order = want.split(','), all = root.querySelectorAll('.en-stat');
+      for (i = 0; i < all.length; i++) {
+        var at = order.indexOf(all[i].getAttribute('data-k'));
+        all[i].hidden = at < 0;
+        all[i].style.order = String(at);
+      }
     }
-    tab('fuel', isNum(f.liters) ? f.liters.toFixed(1) + ' L' : '--', isNum(pct) ? fuelCol : C.white);
-    tab('ve', isNum(ve) ? Math.round(ve) + ' %' : '--', isNum(ve) ? veCol : C.white);
+    var pos = isNum(s.position) && s.position > 0 ? s.position : (me && isNum(me.position) ? me.position : null);
+    var total = isNum(s.totalCars) ? s.totalCars : (d.standings || []).length;
+    setText('en-s-posn', pos !== null ? 'P' + pos : '--');
+    setText('en-s-total', total ? '/' + total : '');
+    setText('en-s-tl', isNum(s.timeLeftSeconds) ? hmsShort(s.timeLeftSeconds) : '--:--');
+    var lap = isNum(s.lap) ? (kind === 'race' ? s.lap : Math.max(0, s.lap - 1)) : null;
+    var cap = root.querySelector('.en-stat[data-k="lap"] .en-k'), label = kind === 'race' ? 'Tour' : 'Tours';
+    if (cap && cap.textContent !== label) cap.textContent = label;
+    setText('en-s-lapn', lap !== null ? String(lap) : '--');
+    setText('en-s-laps', kind === 'race' && isNum(s.totalLaps) && s.totalLaps > 0 ? '/' + s.totalLaps : '');
+    setText('en-s-last', lapTime(s.lastLapTimeSeconds));
+    setText('en-s-best', lapTime(s.bestLapTimeSeconds));
+    var s1 = s.sector1BestSeconds, s2 = s.sector2BestSeconds, s3 = s.sector3BestSeconds;
+    setText('en-s-ideal', lapTime(isNum(s1) && isNum(s2) && isNum(s3) ? s1 + s2 + s3 : null));
+    setText('en-s-pole', lapTime(bestOfAll(d)));
+    var f = d.fuel || {};
+    setText('en-s-fuel', isNum(v.autonomyLaps) ? comma(v.autonomyLaps, 1) + ' t' : (isNum(f.liters) ? comma(f.liters, 1) + ' L' : '--'));
+    var sub = [isNum(v.autonomyLaps) && isNum(f.liters) ? comma(f.liters, 0) + ' L' : '', isNum(f.ersPercent) ? 'VE ' + Math.round(f.ersPercent) + ' %' : '',
+      isNum(d.hypercarBatteryPercent) ? 'batt. ' + Math.round(d.hypercarBatteryPercent) + ' %' : ''].filter(Boolean).join(' · ');
+    setText('en-s-fuel-sub', sub);
+  }
 
-    var isFuel = fvView === 'fuel', col = isFuel ? fuelCol : veCol, level = isFuel ? pct : ve;
-    setHeight('en-fv-gauge', clampPct(level));
-    setBg('en-fv-gauge', isNum(level) ? col : C.text2);
-    setText('en-fv-value', isFuel ? (isNum(f.liters) ? f.liters.toFixed(1) : '--') : (isNum(ve) ? String(Math.round(ve)) : '--'));
-    setColor('en-fv-value', isNum(level) ? col : C.text2);
-    setText('en-fv-unit', isFuel ? 'L' : '%');
-    setText('en-fv-laps', isFuel ? lapsText(laps) : '--');              // VE : MANQUANT (tours d'énergie estimés)
-
-    // À ajouter : valeur du plugin (refuelLiters) ; sinon estimation = tours
-    // restants dans le temps de session × conso moyenne − litres à bord.
-    var add = null;
-    if (isNum(f.refuelLiters)) add = Math.max(0, f.refuelLiters);
-    else if (avg !== null && hasLap && isNum(s.timeLeftSeconds) && s.timeLeftSeconds > 0 && isNum(f.liters)) {
-      add = Math.max(0, s.timeLeftSeconds / lapT * avg - f.liters);
+  // ── Bandeau Ingénieur ──
+  function figures(d, key) {
+    var v = vals(d), s = d.session || {}, out = [], me = myEntry(d);
+    function add(k, text) { if (text !== null) out.push([k, text]); }
+    var refill = v.limiter === 'énergie' && isNum(v.refuelVePercent) ? v.refuelVePercent + ' %' : (isNum(v.refuelLiters) ? Math.round(v.refuelLiters) + ' L' : null);
+    var autonomy = isNum(v.autonomyLaps) ? comma(v.autonomyLaps, 1) + ' t' : null;
+    var remaining = isNum(v.lapsRemaining) ? comma(v.lapsRemaining, 1) + ' t' : null;
+    if (key === 'arret' || key === 'carburant') { add('À remettre', refill); add('Autonomie', autonomy); }
+    else if (key === 'plan') { add('Tours restants', remaining); add('Autonomie', autonomy); }
+    else if (key === 'qualif') {
+      var pole = bestOfAll(d);
+      add('Écart pole', pole !== null && isNum(s.bestLapTimeSeconds) ? signed(s.bestLapTimeSeconds - pole, 3) : null); add('Autonomie', autonomy);
+    } else if (key === 'meteo') { var w = d.weather || {}; add('Pluie', isNum(w.rainChance) && w.rainChance >= 0 ? Math.round(w.rainChance) + ' %' : null); add('À remettre', refill); }
+    else if (key === 'degats') { var p = d.pit || {}; add('Réparation', isNum(p.damageSeconds) && p.damageSeconds > 0 ? Math.round(p.damageSeconds) + ' s' : null); }
+    else if (key === 'limites' || key === 'tour_annule') {
+      add('Points', isNum(v.trackLimitPoints) && isNum(v.trackLimitAllowed) ? String(v.trackLimitPoints).replace('.', ',') + ' / ' + v.trackLimitAllowed : null);
+    } else if (key === 'secteurs') { add('Rang', me && isNum(me.position) ? 'P' + me.position : null); }
+    return out;
+  }
+  function renderEngineer(d) {
+    var m = eng(d).message || null, box = $('en-eng');
+    if (!box) return;
+    var level = m ? m.level : 'none';
+    if (box.getAttribute('data-level') !== level) box.setAttribute('data-level', level);
+    setText('en-eng-title', m ? m.title : '--');
+    setText('en-eng-reason', m ? (m.reason || '') : '');
+    var list = m ? figures(d, m.key) : [], figs = box.querySelectorAll('.en-fig'), i;
+    for (i = 0; i < figs.length; i++) {
+      setHidden(figs[i], !list[i]);
+      setText('en-f' + (i + 1) + '-k', list[i] ? list[i][0] : '');
+      setText('en-f' + (i + 1) + '-v', list[i] ? list[i][1] : '');
     }
-    var showAdd = isFuel && add !== null;                               // VE : MANQUANT
-    setText('en-fv-add', showAdd ? (add > 0 ? '+' : '') + add.toFixed(1) : '--');
-    setColor('en-fv-add', showAdd && add > 0 ? C.green : C.white);
-    setText('en-fv-add-u', isFuel ? 'L' : '%');
-    setText('en-fuel-time', isFuel && laps !== null && hasLap ? hmsShort(laps * lapT) : '--');
-    setText('en-fv-ratio', '--');                                       // MANQUANT : ratio VE / fuel optimal
-    setText('en-fv-last', isFuel && lastC !== null ? lastC.toFixed(2) : '--');   // VE : MANQUANT
-    setColor('en-fv-last', isFuel && lastC !== null && avg !== null ? (lastC > avg ? C.orange : C.green) : C.white);
-    setText('en-fv-avg', isFuel && avg !== null ? avg.toFixed(2) : '--');
-    var units = document.querySelectorAll('#en-fv .en-fv-cu');
-    for (var i = 0; i < units.length; i++) if (units[i].textContent !== (isFuel ? 'L' : '%')) units[i].textContent = isFuel ? 'L' : '%';
+  }
+
+  // ═══ CLASSEMENT ═════════════════════════════════════════════════════════
+  // Essais / qualification : meilleur tour et « face à vous » ; course : écart, intervalle et dernier tour face à vous.
+  // Le 1er, « ··· », puis vous et les voitures autour (STD_SLOTS lignes créées une fois). Vous restez toujours affiché.
+  var STD_SLOTS = 10, stdFilter = 'all', stdEls = null, lastStd = null, stdKind = 'race';
+  var STD_COLOR = { HY: '#ed2630', P2: '#3d8bff', GT3: '#f4f4f2', P3: '#b061ff', GTE: '#2fd27a' };
+  function stdBuild() {
+    var host = $('en-std-rows');
+    if (!host) return null;
+    var rows = [], sep = document.createElement('div');
+    sep.className = 'en-sr--sep'; sep.textContent = '···';
+    for (var i = 0; i < STD_SLOTS; i++) {
+      var r = document.createElement('div');
+      r.className = 'en-sr is-empty';
+      r.innerHTML = '<span></span><i></i><span></span><span></span><span></span><span></span><span></span>';
+      host.appendChild(r);
+      rows.push(r);
+    }
+    host.appendChild(sep);
+    return { rows: rows, sep: sep };
+  }
+  function bestText(e) { return isNum(e.bestLapTime) && e.bestLapTime > 0 ? lapTime(e.bestLapTime) : '--'; }
+  /* Écart face à moi : positif (rouge) = je suis plus lent que ce pilote. */
+  function versus(mine, theirs, digits, unit) {
+    if (!isNum(mine) || mine <= 0 || !isNum(theirs) || theirs <= 0) return ['—', ''];
+    var delta = mine - theirs;
+    return [signed(delta, digits) + unit, delta > 0.0005 ? 'is-red' : (delta < -0.0005 ? 'is-green' : '')];
+  }
+  function raceGap(e) {
+    if (e.position === 1) return 'Tête';
+    if (isNum(e.lapsBehindLeader) && e.lapsBehindLeader > 0) return '+' + e.lapsBehindLeader + (e.lapsBehindLeader > 1 ? ' tours' : ' tour');
+    var g = isNum(e.gapLeader) ? e.gapLeader : e.gap;
+    return isNum(g) ? '+' + comma(g, 1) : '--';
+  }
+  function raceInterval(e) {
+    if (e.position === 1) return '—';
+    if (isNum(e.lapsBehindNext) && e.lapsBehindNext > 0) return '+' + e.lapsBehindNext + (e.lapsBehindNext > 1 ? ' tours' : ' tour');
+    return isNum(e.gapNext) ? '+' + comma(e.gapNext, 1) : '--';
+  }
+  function cells(e, me) {
+    var out = [[isNum(e.position) ? String(e.position) : '--', ''], [e.name || e.teamName || '--', '']];
+    if (stdKind === 'race') {
+      var last = e.isPlayer ? [lapTime(e.lastLapTime), ''] : (e.inPits ? ['—', ''] : versus(me && me.lastLapTime, e.lastLapTime, 1, ' s'));
+      out.push([raceGap(e), ''], [raceInterval(e), ''], last);
+    } else {
+      var diff = e.isPlayer ? ['—', ''] : versus(me && me.bestLapTime, e.bestLapTime, 3, '');
+      out.push([bestText(e), e.position === 1 && isNum(e.bestLapTime) ? 'is-violet' : ''], diff, [isNum(e.lapsCompleted) ? String(e.lapsCompleted) : '--', '']);
+    }
+    out.push([e.inPits ? 'STAND' : '', '']);
+    return out;
+  }
+  function renderStd(d) {
+    if (d) {
+      lastStd = d.standings || [];
+      stdKind = sessionKind(d.session) || 'race';
+      var race = stdKind === 'race';
+      setText('en-std-title', race ? 'Classement · écarts en course' : 'Classement · meilleurs tours');
+      setText('en-std-h1', race ? 'Écart' : 'Meilleur tour');
+      setText('en-std-h2', race ? 'Intervalle' : 'Face à vous');
+      setText('en-std-h3', race ? 'Dernier / vous' : 'Tours');
+    }
+    if (!stdEls) stdEls = stdBuild();
+    if (!stdEls) return;
+    var all = (lastStd || []).slice().sort(byPosition), i, me = -1;
+    for (i = 0; i < all.length; i++) if (all[i].isPlayer) { me = i; break; }
+    var myCat = me >= 0 ? catOf(all[me].vehicleClass) : '';
+    var shown = [], sepAt = -1;
+    if (stdFilter === 'all' || stdFilter === myCat || me < 0) {
+      var list = [];
+      for (i = 0; i < all.length; i++) if (stdFilter === 'all' || catOf(all[i].vehicleClass) === stdFilter) list.push(i);
+      var mi = list.indexOf(me);
+      var a = Math.max(1, (mi < 0 ? 0 : mi) - 4), b = Math.min(list.length, a + STD_SLOTS - 1);
+      a = Math.max(1, b - (STD_SLOTS - 1));
+      if (list.length) shown.push(list[0]);
+      if (a > 1) sepAt = 0;
+      for (i = a; i < b; i++) shown.push(list[i]);
+    } else {
+      for (i = 0; i < all.length && shown.length < STD_SLOTS - 1; i++) if (catOf(all[i].vehicleClass) === stdFilter) shown.push(i);
+      sepAt = shown.length - 1;
+      shown.push(me);
+    }
+    if (sepAt >= 0 && shown.length >= STD_SLOTS) shown.splice(sepAt + 1, 1);     // le séparateur prend la place d'une ligne
+    stdEls.sep.style.display = sepAt >= 0 && shown.length > 1 ? '' : 'none';
+    stdEls.sep.style.order = String(sepAt * 2 + 1);
+    var mine = me >= 0 ? all[me] : null;
+    for (var k = 0; k < STD_SLOTS; k++) {
+      var r = stdEls.rows[k], idx = shown[k];
+      r.style.order = String(k * 2);
+      if (idx === undefined) { if (!r.classList.contains('is-empty')) r.classList.add('is-empty'); continue; }
+      var e = all[idx], spans = r.querySelectorAll('span'), bar = r.querySelector('i'), row = cells(e, mine);
+      r.classList.remove('is-empty');
+      r.classList.toggle('is-me', !!e.isPlayer);
+      var col = STD_COLOR[catOf(e.vehicleClass)] || 'transparent';
+      if (bar._bg !== col) { bar._bg = col; bar.style.background = col; }
+      for (var j = 0; j < spans.length; j++) {
+        if (spans[j].textContent !== row[j][0]) spans[j].textContent = row[j][0];
+        if (spans[j].className !== row[j][1]) spans[j].className = row[j][1];
+      }
+    }
+  }
+  function initStdFilters() {
+    var bs = root.querySelectorAll('.en-filt');
+    for (var i = 0; i < bs.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          stdFilter = btn.getAttribute('data-f');
+          for (var j = 0; j < bs.length; j++) bs[j].classList.toggle('is-on', bs[j] === btn);
+          renderStd(null);
+        });
+      })(bs[i]);
+    }
+  }
+
+  // ═══ TRAFIC : 2 voitures devant et 2 derrière EN PISTE (pas au classement), hors stands ══════════════════
+  function renderTraffic(d) {
+    var list = $('en-rel-list');
+    if (!list) return;
+    var m = d.trackMap || {}, pct = jsonList(m.oppPct), names = jsonList(m.oppName), cls = jsonList(m.oppClass);
+    var me = myEntry(d), s = d.session || {}, v = vals(d), byName = {}, i, cars = [];
+    var table = d.standings || [];
+    for (i = 0; i < table.length; i++) if (table[i].name) byName[table[i].name] = table[i];
+    var pace = isNum(v.paceSeconds) ? v.paceSeconds : (isNum(s.bestLapTimeSeconds) ? s.bestLapTimeSeconds : null);
+    var race = sessionKind(s) === 'race';
+    if (isNum(m.playerPct) && me) {
+      for (i = 0; i < pct.length; i++) {
+        var e = byName[names[i]];
+        if (!isNum(pct[i]) || names[i] === me.name || (e && e.inPits)) continue;
+        var diff = ((pct[i] - m.playerPct) % 1 + 1.5) % 1 - 0.5;                  // > 0 : devant en piste
+        cars.push({ diff: diff, name: names[i], cat: catOf(cls[i]), entry: e });
+      }
+    }
+    var ahead = cars.filter(function (c) { return c.diff >= 0; }).sort(function (a, b) { return a.diff - b.diff; }).slice(0, 2).reverse();
+    var behind = cars.filter(function (c) { return c.diff < 0; }).sort(function (a, b) { return b.diff - a.diff; }).slice(0, 2);
+    var shown = (me && isNum(m.playerPct)) ? [ahead.length > 1 ? ahead[0] : null, ahead.length ? ahead[ahead.length - 1] : null, 'me', behind[0] || null, behind[1] || null] : [];
+    var items = list.children;
+    for (i = 0; i < items.length; i++) {
+      var c = shown[i], li = items[i];
+      setHidden(li, !c);
+      if (!c) continue;
+      var parts = li.children, own = c === 'me';
+      var cat = own ? catOf(me.vehicleClass) : c.cat, note = '', gap = '';
+      if (own) note = isNum(me.position) ? 'P' + me.position : '';
+      else {
+        var o = c.entry;
+        note = o && isNum(o.position) ? 'P' + o.position : '';
+        if (race && o && isNum(o.lapsCompleted) && isNum(me.lapsCompleted)) {
+          if (c.diff >= 0 && o.lapsCompleted < me.lapsCompleted) note = 'à doubler';
+          else if (c.diff < 0 && o.lapsCompleted > me.lapsCompleted) note = 'vous prend un tour';
+        }
+        if (pace !== null) gap = (c.diff >= 0 ? '−' : '+') + comma(Math.abs(c.diff) * pace, 1);
+      }
+      var color = STD_COLOR[cat] || '#55554f';
+      if (parts[0]._bg !== color) { parts[0]._bg = color; parts[0].style.background = color; }
+      var name = own ? 'Vous' : c.name;
+      if (parts[1].textContent !== name) parts[1].textContent = name;
+      if (parts[2].textContent !== note) parts[2].textContent = note;
+      if (parts[3].textContent !== gap) parts[3].textContent = gap;
+      li.classList.toggle('is-me', own);
+      li.classList.toggle('is-near', !own && pace !== null && Math.abs(c.diff) * pace < 3);
+    }
+  }
+
+  // ═══ BLOC PROPRE À LA SÉANCE ════════════════════════════════════════════
+  var paceKey = '';
+  function renderPace(d) {
+    var laps = eng(d).stintLaps || [], svg = $('en-pace-svg'), key = JSON.stringify(laps);
+    if (!svg || key === paceKey) return;
+    paceKey = key;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    setText('en-pace-t', 'Votre rythme' + (laps.length ? ' · ' + laps.length + (laps.length > 1 ? ' tours' : ' tour') : ''));
+    if (!laps.length) { setText('en-pace-l', ''); setText('en-pace-m', 'pas encore de tour chronométré'); setText('en-pace-r', ''); return; }
+    var times = laps.map(function (x) { return x[1]; }), lo = Math.min.apply(null, times), hi = Math.max.apply(null, times), span = Math.max(hi - lo, 0.3);
+    var pts = [], i;
+    for (i = 0; i < times.length; i++) {
+      var x = 10 + 522 * (times.length === 1 ? 0.5 : i / (times.length - 1)), y = 12 + 126 * ((times[i] - lo) / span);       // plus rapide = plus haut
+      pts.push(x.toFixed(1) + ',' + y.toFixed(1));
+      var c = document.createElementNS(SVGNS, 'circle');
+      c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1)); c.setAttribute('r', '5');
+      c.setAttribute('fill', times[i] <= lo + 0.0005 ? '#b061ff' : '#f4f4f2');
+      svg.appendChild(c);
+    }
+    var line = document.createElementNS(SVGNS, 'polyline');
+    line.setAttribute('points', pts.join(' ')); line.setAttribute('fill', 'none'); line.setAttribute('stroke', '#f4f4f2'); line.setAttribute('stroke-width', '3');
+    svg.insertBefore(line, svg.firstChild);
+    setText('en-pace-l', 'Tour ' + laps[0][0] + ' · ' + lapTime(times[0]));
+    setText('en-pace-m', 'Meilleur ' + lapTime(lo));
+    setText('en-pace-r', 'Tour ' + laps[laps.length - 1][0] + ' · ' + lapTime(times[times.length - 1]));
+  }
+  function tile(id, label, value, sub, color) {
+    setText('en-' + id + '-k', label); setText('en-' + id + '-v', value); setText('en-' + id + '-s', sub || '');
+    var e = $('en-' + id + '-v'), cls = 'en-tv' + (color ? ' ' + color : '');
+    if (e && e.className !== cls) e.className = cls;
+  }
+  function sectorTiles(d, reference, label) {
+    var s = d.session || {}, mine = eng(d).lastSectors || [];
+    for (var i = 0; i < 3; i++) {
+      var ref = s['sector' + (i + 1) + reference], last = mine[i];
+      var has = isNum(ref) && isNum(last) && ref > 0 && last > 0, delta = has ? last - ref : 0;
+      tile('b' + (i + 1), 'Secteur ' + (i + 1), has ? signed(delta, 2) : '--', isNum(ref) && ref > 0 ? label + ' ' + ref.toFixed(3) : '',
+        has && delta > 0.15 ? 'is-red' : (has && delta < 0 ? 'is-green' : ''));
+    }
+  }
+  function weatherText(w) {
+    if (isNum(w.trackWetness) && w.trackWetness >= 15) return ['Mouillée', 'is-amber'];
+    if (isNum(w.trackWetness) && w.trackWetness >= 5) return ['Humide', 'is-amber'];
+    return isNum(w.trackWetness) ? ['Sèche', ''] : ['--', ''];
+  }
+  function weatherTiles(d, prefix) {
+    var w = d.weather || {}, s = d.session || {}, chance = isNum(w.rainChance) && w.rainChance >= 0 ? Math.round(w.rainChance) + ' %' : '--', track = weatherText(w);
+    tile(prefix + '1', 'Pluie', chance, 'risque annoncé', isNum(w.rainChance) && w.rainChance >= 30 ? 'is-amber' : '');
+    tile(prefix + '2', 'Piste · air', isNum(s.trackTemp) ? Math.round(s.trackTemp) + '°' : '--', isNum(s.airTemp) ? 'air ' + Math.round(s.airTemp) + '°' : '', '');
+    tile(prefix + '3', 'État de la piste', track[0], isNum(w.trackWetness) ? comma(w.trackWetness, 0) + ' % de mouillage' : '', track[1]);
+  }
+  function damageOf(d) {
+    var x = d.damage || {}, worst = isNum(x.aero) ? x.aero : 0, where = 'aéro', names = { FL: 'AVG', FR: 'AVD', RL: 'ARG', RR: 'ARD' }, k;
+    for (k in names) {
+      if (isNum(x['susp' + k]) && x['susp' + k] > worst) { worst = x['susp' + k]; where = 'suspension ' + names[k]; }
+      if (x['flat' + k] || x['wheelOff' + k]) return { value: 'Crevé', where: 'pneu ' + names[k] };
+    }
+    return worst >= 0.02 ? { value: Math.round(worst * 100) + ' %', where: where } : null;
+  }
+  function renderBlock(d) {
+    var box = $('en-block'), kind = sessionKind(d.session) || 'race', v = vals(d), m = eng(d).message || {}, damage = damageOf(d);
+    if (!box) return;
+    var view = kind === 'race' && (damage || m.key === 'meteo') ? 'alerte' : kind;
+    if (box.getAttribute('data-view') !== view) box.setAttribute('data-view', view);
+    if (kind === 'race') renderPace(d);
+    if (view === 'race') {
+      tile('b1', 'Régularité', isNum(v.regularitySeconds) ? '±' + comma(v.regularitySeconds, 2) : '--', 'secondes, ce relais', '');
+      tile('b2', 'Évolution', isNum(v.trendSecondsPerLap) ? signed(v.trendSecondsPerLap, 2) : '--', 'secondes par tour',
+        isNum(v.trendSecondsPerLap) && v.trendSecondsPerLap > 0.05 ? 'is-amber' : '');
+      var times = (eng(d).stintLaps || []).map(function (x) { return x[1]; }), sum = 0, i;
+      for (i = 0; i < times.length; i++) sum += times[i];
+      tile('b3', 'Moyenne relais', times.length ? lapTime(sum / times.length).slice(0, -2) : '--', times.length ? times.length + ' tours' : '', '');
+    } else if (view === 'alerte') {
+      var w = d.weather || {}, s = d.session || {}, track = weatherText(w), p = d.pit || {};
+      tile('b1', 'Météo', isNum(w.rainChance) && w.rainChance >= 0 ? Math.round(w.rainChance) + ' %' : '--', 'risque de pluie', isNum(w.rainChance) && w.rainChance >= 30 ? 'is-amber' : '');
+      tile('b2', 'Piste', track[0], isNum(s.trackTemp) ? Math.round(s.trackTemp) + '° · air ' + (isNum(s.airTemp) ? Math.round(s.airTemp) + '°' : '--') : '', track[1]);
+      tile('b3', 'Dégâts', damage ? damage.value : 'Aucun', damage ? damage.where + (isNum(p.damageSeconds) && p.damageSeconds > 0 ? ' · ≈ ' + Math.round(p.damageSeconds) + ' s' : '') : '', damage ? 'is-amber' : '');
+    } else if (view === 'practice') {
+      setText('en-bt1', 'Secteurs · dernier tour contre votre meilleur');
+      sectorTiles(d, 'BestSeconds', 'meilleur');
+      setText('en-bt2', 'Voiture');
+      var worst = null, t = d.tires || {}, c;
+      for (c in t) if (t[c] && isNum(t[c].wear) && (worst === null || t[c].wear < worst)) worst = t[c].wear;
+      tile('c1', 'Conso / tour', isNum(v.fuelPerLap) ? comma(v.fuelPerLap, 2) + ' L' : '--', isNum(v.autonomyLaps) ? Math.floor(v.autonomyLaps) + ' tours à bord' : '', '');
+      tile('c2', 'Usure / tour', isNum(v.wearPerLap) ? comma(v.wearPerLap, 1) + ' %' : '--', worst !== null ? 'gomme mini ' + Math.round(worst) + ' %' : '', '');
+      tile('c3', 'Régularité', isNum(v.regularitySeconds) ? '±' + comma(v.regularitySeconds, 2) : '--', 'secondes', '');
+    } else {
+      setText('en-bt1', 'Secteurs contre le meilleur de la session');
+      sectorTiles(d, 'SessionBestSeconds', 'record');
+      setText('en-bt2', 'Météo et conditions');
+      weatherTiles(d, 'c');
+    }
   }
 
   // ═══ MIXEUR GLOBAL ═══════════════════════════════════════════════════════
   // (S2) Le lecteur et les colonnes de volume de la page Média d'Endurance sont retirés (l'iPad a son onglet Média,
   // l'onglet Deezer de la Samsung son lecteur). Ce qui reste ci-dessous est ce dont la NOTCH a besoin : état audio,
   // volume général, muet (fonctions globales window.setAppVolume…, plus bas).
-  function clock(sec) {
-    var s = Math.max(0, Math.floor(sec || 0));
-    return Math.floor(s / 60) + ':' + pad(s % 60);
-  }
 
   // ── Mixeur : 4 canaux fixes. `master` = volume général de Windows ; les 3
   // autres sont des canaux que le serveur traduit en applications
@@ -365,107 +584,12 @@ window.Endurance = (function () {
      les autres scripts (app-ui-audio.js) ne doivent alors pas replacer le curseur. */
   window.isMasterVolumeHeld = function () { return held('master'); };
 
-  // ═══ COURBE DES 10 DERNIERS TOURS (R3a) ═════════════════════════════════════
-  // Source : session.lapHist0…9 (0 = le plus récent) + lapHistCur0…9 (tour de la session en cours ?), envoyés par le plugin
-  // (PersistantTrackerPlugin.PreviousLap_0x). Plugin plus ancien (champs absents) : on retient les « dernier tour » vus
-  // passer depuis l'ouverture de la page. Violet = meilleur tour de la série, orange = le plus lent ; le plus récent à droite.
-  var SPARK_W = 640, SPARK_H = 90, SPARK_PAD = 10, SPARK_N = 10, SVGNS = 'http://www.w3.org/2000/svg';
-  var seenLaps = [], seenLast = null, sparkEls = null;
-  function lapSeries(s) {
-    var out = [], i, any = false;
-    for (i = 0; i < SPARK_N; i++) {
-      var v = s['lapHist' + i];
-      if (v !== undefined && v !== null) any = true;
-      if (isNum(v) && v > 0 && s['lapHistCur' + i] !== false) out.push(v);       // hors tours d'une session précédente
-    }
-    if (any) return out.reverse();                         // du plus ancien au plus récent
-    var last = s.lastLapTimeSeconds;
-    if (isNum(last) && last > 0) {
-      if (seenLast !== null && last !== seenLast) { seenLaps.push(last); if (seenLaps.length > SPARK_N) seenLaps.shift(); }
-      else if (seenLast === null && !seenLaps.length) seenLaps.push(last);
-      seenLast = last;
-    } else { seenLast = null; }
-    return seenLaps.slice();
-  }
-  function sparkBuild() {
-    var svg = $('en-spark-svg');
-    if (!svg) return null;
-    var line = document.createElementNS(SVGNS, 'polyline'), dots = [];
-    line.setAttribute('class', 'en-spark__line');
-    svg.appendChild(line);
-    for (var i = 0; i < SPARK_N; i++) {
-      var c = document.createElementNS(SVGNS, 'circle');
-      c.setAttribute('r', '7'); c.setAttribute('visibility', 'hidden');
-      svg.appendChild(c); dots.push(c);
-    }
-    return { line: line, dots: dots };
-  }
-  function renderChrono(d) {
-    var s = d.session || {}, series = lapSeries(s), n = series.length, box = $('en-spark');
-    if (!sparkEls) sparkEls = sparkBuild();
-    if (!sparkEls) return;
-    setClass(box, 'has-data', n > 0);
-    var lo = Infinity, hi = -Infinity, i;
-    for (i = 0; i < n; i++) { lo = Math.min(lo, series[i]); hi = Math.max(hi, series[i]); }
-    var span = Math.max(hi - lo, 0.3), pts = [];            // plage minimale 0,3 s : une série régulière reste plate
-    for (i = 0; i < SPARK_N; i++) {
-      var dot = sparkEls.dots[i];
-      if (i >= n) { dot.setAttribute('visibility', 'hidden'); continue; }
-      var x = SPARK_PAD + (SPARK_W - 2 * SPARK_PAD) * (n === 1 ? 0.5 : i / (n - 1));
-      var y = SPARK_PAD + (SPARK_H - 2 * SPARK_PAD) * ((series[i] - lo) / span);      // plus rapide = plus haut
-      pts.push(x.toFixed(1) + ',' + y.toFixed(1));
-      var col = series[i] <= lo + 0.0005 ? C.violet : (series[i] >= hi - 0.0005 && n > 2 ? C.orange : C.white);
-      dot.setAttribute('cx', x.toFixed(1)); dot.setAttribute('cy', y.toFixed(1));
-      dot.setAttribute('fill', col); dot.setAttribute('visibility', 'visible');
-    }
-    var str = pts.join(' ');
-    if (sparkEls.line._pts !== str) { sparkEls.line._pts = str; sparkEls.line.setAttribute('points', str); }
-  }
-
-  // ═══ RELAIS (R3a) : tient-on jusqu'à l'arrivée ? ═════════════════════════════
-  // Autonomie = fuel.estimatedLaps (ressource limitante, calculée par le plugin) ou litres / conso moyenne. Tours restants =
-  // totalLaps − tour en cours, sinon temps restant / durée d'un tour. « Arrêt prévu » est CALCULÉ (tour actuel + autonomie) :
-  // le jeu ne donne pas de fenêtre d'arrêt. Rien d'inventé : une donnée absente laisse « -- ».
-  function remainingLaps(s) {
-    if (isNum(s.totalLaps) && s.totalLaps > 0 && isNum(s.lap) && s.lap > 0) return Math.max(0, s.totalLaps - s.lap + 1);
-    var lapT = isNum(s.averageLapSeconds) && s.averageLapSeconds > 0 ? s.averageLapSeconds
-             : (isNum(s.lastLapTimeSeconds) && s.lastLapTimeSeconds > 0 ? s.lastLapTimeSeconds : null);
-    if (lapT !== null && isNum(s.timeLeftSeconds) && s.timeLeftSeconds >= 0) return Math.ceil(s.timeLeftSeconds / lapT);
-    return null;
-  }
-  function renderRelay(d) {
-    var s = d.session || {}, f = d.fuel || {}, box = $('en-rel');
-    var A = fuelLaps(f), R = remainingLaps(s), lap = isNum(s.lap) ? s.lap : null;
-    var verdict = '--', sub = '', col = C.text2, fill = 0, stopAt = -1, mid = '', right = 'Arrivée --';
-    if (A !== null && R !== null) {
-      if (R <= 0) { verdict = 'Dernier tour passé'; }
-      else if (A >= R) { verdict = "Tient jusqu'à l'arrivée"; col = C.green; fill = 100; }
-      else {
-        var n = Math.floor(A);
-        verdict = n < 1 ? 'Arrêt maintenant' : 'Arrêt dans ' + n + (n > 1 ? ' tours' : ' tour');
-        col = n < 1 ? C.red : (n < 3 ? C.orange : C.white);
-        fill = clampPct(A / R * 100); stopAt = fill;
-        if (lap !== null) mid = 'Arrêt ~T' + (lap + n);
-        if (isNum(f.refuelLiters) && f.refuelLiters > 0) sub = 'à ajouter ' + f.refuelLiters.toFixed(1) + ' L';
-      }
-      right = 'Arrivée' + (lap !== null ? ' ~T' + (lap + R - 1) : ' · ' + R + ' t');
-    }
-    setText('en-rel-v', verdict); setColor('en-rel-v', col);
-    setText('en-rel-sub', sub);
-    setWidth('en-rel-fill', fill); setBg('en-rel-fill', fill >= 100 ? C.green : col);
-    var stop = $('en-rel-stop');
-    if (stop && stop._at !== stopAt) { stop._at = stopAt; if (stopAt >= 0) stop.style.left = stopAt + '%'; }
-    setClass(box, 'has-stop', stopAt >= 0);
-    setText('en-rel-l', lap !== null ? 'Tour ' + lap : 'Tour --');
-    setText('en-rel-m', mid); setText('en-rel-r', right);
-  }
-
   // ═══ CARTE DU CIRCUIT (R3b) ═══════════════════════════════════════════════
   // Tracé : GET /api/track-map?track=<circuit> (enregistré par le serveur au premier tour roulé, core/track_map.py) ;
   // l'indice d'un point = position sur la piste (0-1 × nombre de points). Voitures : trackMap.oppPct / oppClass / oppName
   // (tableaux JSON du plugin, sous forme de texte) ; vous : trackMap.playerPct (point blanc cerclé). Sans tracé : un message,
   // jamais un dessin approximatif.
-  var MAP_W = 640, MAP_H = 230, MAP_PAD = 22, MAP_MAX_CARS = 64, MAP_POLL_MS = 5000;
+  var MAP_W = 330, MAP_H = 280, MAP_PAD = 18, MAP_MAX_CARS = 64, MAP_POLL_MS = 5000;
   var mapTrack = '', mapPts = null, mapProj = null, mapEls = null, mapFetchAt = 0, mapBusy = false, mapStatus = '', mapProgress = 0;
   function mapBuild() {
     var svg = $('en-map-svg');
@@ -554,121 +678,6 @@ window.Endurance = (function () {
     } else { mapEls.me.setAttribute('visibility', 'hidden'); mapEls.ring.setAttribute('visibility', 'hidden'); }
   }
 
-  // ═══ BANDEAU DE SESSION (R2) ═════════════════════════════════════════════
-  function renderSession(d) {
-    var s = d.session || {}, list = d.standings || [], me = null, i;
-    for (i = 0; i < list.length; i++) if (list[i] && list[i].isPlayer) { me = list[i]; break; }
-    var pos = isNum(s.position) ? s.position : (me && isNum(me.position) ? me.position : null);
-    var total = isNum(s.totalCars) ? s.totalCars : (list.length || (isNum(s.totalOpponents) ? s.totalOpponents + 1 : null));
-    setText('en-s-pos', pos !== null ? 'P' + pos : '--');
-    setText('en-s-total', total ? '/' + total : '');
-    var cat = me ? catOf(me.vehicleClass) : '';
-    setText('en-s-class', cat ? (CAT_NAME[cat] || cat) + (isNum(s.positionInClass) ? ' · P' + s.positionInClass : '') : '');
-    setText('en-s-tl', isNum(s.timeLeftSeconds) && s.timeLeftSeconds >= 0 ? hmsShort(s.timeLeftSeconds) : '--:--');   // 3:41:12 (sans zéro devant les heures)
-    setText('en-s-lap', isNum(s.lap) ? String(s.lap) : '--');
-    setText('en-s-laps', isNum(s.totalLaps) && s.totalLaps > 0 ? '/' + s.totalLaps : '');
-    setText('en-s-clock', s.timeOfDay ? String(s.timeOfDay) : '--:--');
-    setText('en-s-track', isNum(s.trackTemp) ? Math.round(s.trackTemp) + '°' : '--');
-    setText('en-s-air', isNum(s.airTemp) ? Math.round(s.airTemp) + '°' : '');
-    var b = d.hypercarBatteryPercent, box = $('en-s-batt');
-    setText('en-s-batt-v', isNum(b) ? String(Math.round(b)) : '--');
-    setClass(box, 'is-low', isNum(b) && b < 20);
-    var cells = $('en-s-batt-c'), on = isNum(b) ? Math.round(clampPct(b) / 10) : 0;
-    if (cells && cells._on !== on) {
-      cells._on = on;
-      for (i = 0; i < cells.children.length; i++) cells.children[i].classList.toggle('is-on', i < on);
-    }
-  }
-
-  // ═══ CLASSEMENT DE LA PAGE COURSE (R2) ═══════════════════════════════════
-  // Le 1er (de la sélection), « ··· », puis vous et les 4 voitures devant / derrière (9 lignes). Filtre de catégorie
-  // (Tous / HY / P2 / GT3) : vous restez toujours affiché. Les 10 lignes et le séparateur sont créés une seule fois ;
-  // chaque trame ne change que leur texte. Écart = `gap` du plugin (gapLeader) ; Int. = gapNext, sinon calculé.
-  var STD_SLOTS = 10, stdFilter = 'all', stdEls = null, lastStd = null;
-  var STD_COLOR = { HY: 'var(--en-red)', P2: 'var(--en-blue)', GT3: 'var(--en-text)', P3: 'var(--en-violet)', GTE: 'var(--en-green)' };
-  function stdBuild() {
-    var host = $('en-std-rows');
-    if (!host) return null;
-    var rows = [], sep = document.createElement('div');
-    sep.className = 'en-sr en-sr--sep'; sep.textContent = '···';
-    for (var i = 0; i < STD_SLOTS; i++) {
-      var r = document.createElement('div');
-      r.className = 'en-sr is-empty';
-      r.innerHTML = '<span class="en-sr__bar"></span><span class="en-sr__p"></span><span class="en-sr__n"></span><span class="en-sr__nm"></span><span></span><span></span><span class="en-sr__pit"></span>';
-      host.appendChild(r);
-      if (i === 0) host.appendChild(sep);
-      rows.push(r);
-    }
-    return { rows: rows, sep: sep };
-  }
-  function lapsTxt(n) { return '+' + n + ' T'; }
-  function stdGap(e, first) {
-    if (first) return 'Tête';
-    if (isNum(e.lapsBehindLeader) && e.lapsBehindLeader > 0) return lapsTxt(e.lapsBehindLeader);
-    return isNum(e.gap) ? '+' + e.gap.toFixed(1) : '--';
-  }
-  function stdInt(list, i, e, first) {
-    if (first) return '—';
-    if (isNum(e.lapsBehindNext) && e.lapsBehindNext > 0) return lapsTxt(e.lapsBehindNext);
-    if (isNum(e.gapNext)) return '+' + e.gapNext.toFixed(1);
-    var v = intervalOf(list, i);
-    return v === null ? '--' : '+' + v.toFixed(1);
-  }
-  function renderStd(d) {
-    if (d) lastStd = d.standings || [];
-    if (!stdEls) stdEls = stdBuild();
-    if (!stdEls) return;
-    var all = (lastStd || []).slice().sort(byPosition), i, me = -1;
-    for (i = 0; i < all.length; i++) if (all[i].isPlayer) { me = i; break; }
-    var myCat = me >= 0 ? catOf(all[me].vehicleClass) : '';
-    var shown = [], sepAt = -1;          // indices dans « all » ; sepAt = ligne après laquelle s'affiche « ··· »
-    if (stdFilter === 'all' || stdFilter === myCat || me < 0) {
-      // Sélection (tous, ou ma catégorie) : le 1er, puis moi ±4
-      var list = [];
-      for (i = 0; i < all.length; i++) if (stdFilter === 'all' || catOf(all[i].vehicleClass) === stdFilter) list.push(i);
-      var mi = list.indexOf(me);
-      var a = Math.max(1, (mi < 0 ? 0 : mi) - 4), b = Math.min(list.length, a + STD_SLOTS - 1);
-      a = Math.max(1, b - (STD_SLOTS - 1));
-      if (list.length) shown.push(list[0]);
-      if (a > 1) sepAt = 0;
-      for (i = a; i < b; i++) shown.push(list[i]);
-    } else {
-      // Autre catégorie : ses 9 premières voitures, puis « ··· » et ma ligne (je reste toujours affiché)
-      for (i = 0; i < all.length && shown.length < STD_SLOTS - 1; i++) if (catOf(all[i].vehicleClass) === stdFilter) shown.push(i);
-      sepAt = shown.length - 1;
-      shown.push(me);
-    }
-    // « ··· » placé par l'ordre d'affichage (flex) : lignes en positions paires, séparateur entre deux
-    stdEls.sep.style.display = sepAt >= 0 && shown.length > 1 ? '' : 'none';
-    stdEls.sep.style.order = String(sepAt * 2 + 1);
-    for (var k = 0; k < STD_SLOTS; k++) {
-      var r = stdEls.rows[k], idx = shown[k];
-      r.style.order = String(k * 2);
-      if (idx === undefined) { if (!r.classList.contains('is-empty')) r.classList.add('is-empty'); continue; }
-      var e = all[idx], c = r.children;
-      r.classList.remove('is-empty');
-      r.classList.toggle('is-me', !!e.isPlayer);
-      var col = STD_COLOR[catOf(e.vehicleClass)] || 'transparent';
-      if (c[0]._bg !== col) { c[0]._bg = col; c[0].style.background = col; }
-      var lead = k === 0;                // 1re ligne = tête de la sélection
-      var vals = [isNum(e.position) ? String(e.position) : '--', e.vehicleNumber ? '#' + e.vehicleNumber : '',
-        e.teamName || e.name || '--', stdGap(e, lead && idx === 0), stdInt(all, idx, e, lead && idx === 0), e.inPits ? 'STAND' : ''];
-      for (var j = 0; j < vals.length; j++) if (c[j + 1].textContent !== vals[j]) c[j + 1].textContent = vals[j];
-    }
-  }
-  function initStdFilters() {
-    var bs = root.querySelectorAll('.en-filt');
-    for (var i = 0; i < bs.length; i++) {
-      (function (btn) {
-        btn.addEventListener('click', function () {
-          stdFilter = btn.getAttribute('data-f');
-          for (var j = 0; j < bs.length; j++) bs[j].classList.toggle('is-on', bs[j] === btn);
-          renderStd(null);
-        });
-      })(bs[i]);
-    }
-  }
-
   // ═══ OUTILS DE CLASSEMENT (catégorie, tri, intervalle) ═══════════════════════
   var CAT_NAME = { HY: 'Hypercar', P2: 'LMP2', P3: 'LMP3', GT3: 'LMGT3', GTE: 'GTE' };
   function catOf(vehicleClass) {
@@ -698,8 +707,8 @@ window.Endurance = (function () {
   }
 
   // Fonctions de rendu appelées à chaque trame de télémétrie (pendant LIVE seulement).
-  var RENDERERS = [renderTop, renderLapsFuel, renderChrono, renderRelay, renderMap, renderSession, renderStd];
-  var warned = {};
+  var RENDERERS = [renderHeader, renderEngineer, renderStd, renderTraffic, renderMap, renderBlock];
+  var lastData = {}, warned = {};
   function render(d) {
     if (!initialized) return;
     d = d || {};
@@ -778,7 +787,6 @@ window.Endurance = (function () {
     initialized = true;
     cache = {};
 
-    initFuelView();
     var back = $('en-back');
     if (back) back.addEventListener('click', function () {
       if (typeof exitAutomobileFullscreen === 'function') exitAutomobileFullscreen();
@@ -791,17 +799,6 @@ window.Endurance = (function () {
     setLive(!!(rs && rs.state === 'live'), rs ? rs.age : 0);
     render({});                     // état initial : tout à « -- »
     connect();
-  }
-
-  /* Widget Fuel / VE : un tap sur le widget bascule, un tap sur un onglet choisit. */
-  function initFuelView() {
-    var box = $('en-fv');
-    if (!box) return;
-    box.addEventListener('click', function () { setFvView(fvView === 'fuel' ? 've' : 'fuel'); });
-    ['fuel', 've'].forEach(function (id) {
-      var tb = $('en-fv-tab-' + id);
-      if (tb) tb.addEventListener('click', function (e) { e.stopPropagation(); setFvView(id); });
-    });
   }
 
   /* Appelés par activateTab() (app.js). */

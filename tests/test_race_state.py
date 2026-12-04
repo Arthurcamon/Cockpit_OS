@@ -35,6 +35,11 @@ def variant(**path_values):
 # ── 1. Machine d'état, fausse horloge ─────────────────────────────────────────
 ok, missing = evaluate(GOOD)
 check(ok and missing == [], "trame complète, à l'arrêt moteur coupé (rpm 0, vitesse 0) : cohérente")
+# Course au temps : au dernier tour le temps restant passe sous zéro (vu en jeu le 2026-12-04 : -0,2 puis -17,6 s)
+for left in (-0.198, -17.6, -600):
+    check(evaluate(variant(session__timeLeftSeconds=left))[0], f"temps restant {left} s (dernier tour, après l'arrivée) : toujours en course")
+check(evaluate(variant(session__timeLeftSeconds=-3600))[1] == ["temps restant"], "très négatif (-1 h) : valeur sans sens, toujours refusée")
+
 cases = {
     "pneus": variant(tires__rr__carcassTemp=0), "pneus (absent)": variant(tires__fl__carcassTemp=None),
     "circuit": variant(session__trackName=""), "heure de piste": variant(session__timeOfDay=None),
@@ -124,14 +129,23 @@ ok, miss = evaluate(GOOD, pause_standby=True)
 check(ok, "S7 : ancien plugin (champs absents) : ignorés même avec le réglage activé")
 
 
-# C2 : durées par défaut = 500 ms dans les deux sens
+# Durées par défaut : 500 ms pour passer en direct, 1 s pour passer en attente (2026-12-04)
 m = RaceStateMachine()
-check(m.enter_live_s == 0.5 and m.enter_standby_s == 0.5, f"durées par défaut : 500 / 500 ms ({m.enter_live_s}/{m.enter_standby_s})")
+check(m.enter_live_s == 0.5 and m.enter_standby_s == 1.0, f"durées par défaut : 500 ms / 1 s ({m.enter_live_s}/{m.enter_standby_s})")
 m.ingest(GOOD, 0.0)
 for ms in (100, 200, 300, 400):
     m.ingest(GOOD, ms / 1000)
 check(m.state == STANDBY and m.ingest(GOOD, 0.500) == LIVE, "LIVE seulement après 500 ms de données cohérentes")
-check(m.tick(0.999) is None and m.tick(1.000) == STANDBY, "ATTENTE seulement après 500 ms de silence (un à-coup plus court ne fait pas clignoter)")
+check(m.tick(1.499) is None and m.tick(1.500) == STANDBY, "ATTENTE seulement après 1 s de silence")
+m = RaceStateMachine()
+for k in range(3):
+    m.ingest(GOOD, k * 0.2)
+m.ingest(GOOD, 0.5)
+seen = []
+for k in range(1, 20):                      # jeu en pause : une trame toutes les 0,52 s (relevé en jeu)
+    seen.append(m.tick(0.5 + k * 0.52 - 0.01))
+    seen.append(m.ingest(GOOD, 0.5 + k * 0.52))
+check(m.state == LIVE and set(seen) == {None}, "pause du jeu : aucun passage en attente")
 
 
 # ── 2. Serveur de test ────────────────────────────────────────────────────────
@@ -168,7 +182,7 @@ async def stream(seconds, frame=GOOD, every=0.08):
 async def server():
     api("/api/race-state/force?state=auto", "POST")
     api("/api/race-state/auto-switch?enabled=true", "POST")
-    await asyncio.sleep(0.9)                                    # les tests précédents ont pu laisser LIVE : retombe en ATTENTE
+    await asyncio.sleep(1.4)                                    # les tests précédents ont pu laisser LIVE : retombe en ATTENTE
     diag = api("/api/race-state")
     check(diag["state"] == STANDBY and diag["forced"] is None, f"diagnostic : ATTENTE au repos ({diag['state']})")
     check(set(diag["missing"]) <= set(CRITERIA) and diag["enter_live_ms"] == 500, f"diagnostic : critères manquants listés ({diag['missing']})")
@@ -192,7 +206,7 @@ async def server():
         check(api("/api/race-state")["state"] == LIVE, "diagnostic : LIVE")
 
         # T-11 : silence → ATTENTE, sans autre message
-        a, b = await drain(sam, 0.9), await drain(ipad, 0.1)
+        a, b = await drain(sam, 1.4), await drain(ipad, 0.1)
         sb = [m for m in a + b if m["event"] == "standby"]
         check(len(sb) == 2 and all(m["switch"] is False for m in sb), f"silence : événement ATTENTE sur les deux tablettes ({len(sb)})")
 
@@ -212,7 +226,7 @@ async def server():
         a = await drain(sam, 0.2)
         live = [m for m in a if m["event"] == "live"]
         check(live and live[0]["switch"] is False, "bascules désactivées : LIVE signalé mais switch=false")
-        await asyncio.sleep(0.9); await drain(sam, 0.3); await drain(ipad, 0.2)
+        await asyncio.sleep(1.4); await drain(sam, 0.3); await drain(ipad, 0.2)
         await ipad.send(json.dumps({"type": "race.auto_switch", "enabled": True}))
         err = [m for m in await _all(ipad) if m.get("type") == "error"]
         check(err and "maître" in err[0]["message"], f"l'iPad ne peut pas régler les bascules ({err[:1]})")
@@ -226,7 +240,7 @@ async def server():
         api("/api/race-state/force?state=live", "POST")
         a = await drain(sam, 0.3)
         check([m for m in a if m["event"] == "live" and m["forced"] == LIVE], "forcer LIVE : événement diffusé, forced=live")
-        await asyncio.sleep(0.9)
+        await asyncio.sleep(1.4)
         check(api("/api/race-state")["state"] == LIVE, "forcé LIVE : le silence ne redescend pas")
         api("/api/race-state/force?state=auto", "POST")
         a = await drain(sam, 0.3)
@@ -247,7 +261,7 @@ async def server():
         api("/api/race-state/pause-standby?enabled=false", "POST")
         await stream(0.8, variant(gameRunning=True, gamePaused=True))
         check(api("/api/race-state")["state"] == LIVE, "S7 : réglage désactivé → la pause ne met plus en attente")
-        await asyncio.sleep(0.9); await drain(sam, 0.3)
+        await asyncio.sleep(1.4); await drain(sam, 0.3)
 
         # Demande d'instantané
         await ipad.send(json.dumps({"type": "race.state.request"}))

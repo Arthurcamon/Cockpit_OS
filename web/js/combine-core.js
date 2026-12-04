@@ -10,7 +10,8 @@
  *   l'iPad bascule sur l'onglet marqué `autoOnLive` (Course). Tout autre message ne change jamais d'onglet.
  *
  * REGISTRE D'ONGLETS : chaque onglet est un fichier js/combine-tab-XXX.js qui appelle
- *   Combine.registerTab({ id, label, order, autoOnLive, onShow, onHide, onRace(live, msg), longPress })
+ *   Combine.registerTab({ id, label, order, icon, header, autoOnLive, onShow, onHide, onRace(live, msg), longPress })
+ *   (`icon` = tracés SVG 24×24 de la barre du bas ; `header` vrai = en-tête commun au-dessus du panneau : titre, liaison, heure)
  * et dispose d'une <section class="tabpanel" id="tab-XXX"> dans combine.html. La barre du bas se construit toute seule.
  *
  * SERVICES POUR LES ONGLETS : Combine.send(obj), .on(type, fn) (messages du WebSocket principal), .onConnect(fn),
@@ -76,6 +77,9 @@
     var prev = tabById(S.tab);
     if (prev && prev !== next && prev.onHide) prev.onHide();
     S.tab = next.id;
+    $('#hd').hidden = !next.header;
+    $('#hd-title').textContent = next.label;
+    paintClock();
     $$('.tabpanel').forEach(function (p) { p.classList.toggle('on', p.id === 'tab-' + next.id); });
     $$('#nav [data-tab]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === next.id); });
     try { localStorage.setItem(TAB_KEY, next.id); } catch (e) { /* ignoré */ }
@@ -87,9 +91,12 @@
     nav.innerHTML = '';
     tabs.forEach(function (t) {
       var b = document.createElement('button'), timer = null, fired = false;
-      b.className = 'btn tab';
+      b.type = 'button';
+      b.className = 'tab';
       b.setAttribute('data-tab', t.id);
-      b.textContent = t.label;
+      b.setAttribute('aria-label', t.label);
+      b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + (t.icon || '<circle cx="12" cy="12" r="8"/>') + '</svg><em></em>';
+      b.querySelector('em').textContent = t.label;
       b.addEventListener('click', function () {
         if (fired) { fired = false; return; }          // le doigt est resté posé : c'était un appui long, pas un changement d'onglet
         selectTab(t.id);
@@ -101,6 +108,18 @@
       }
       nav.appendChild(b);
     });
+  }
+
+  // ═══ En-tête commun (comme la Samsung) : heure et date de la tablette ═══
+  var DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+  var MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  function paintClock() {
+    var d = new Date(), h = $('#hd-time'), day = $('#hd-date');
+    if (!h) return;
+    var time = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    var date = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+    if (h.textContent !== time) h.textContent = time;
+    if (day.textContent !== date) day.textContent = date;
   }
 
   // ═══ Modes ═══
@@ -187,7 +206,7 @@
     // Pas de zoom ni de menu au toucher long (Kiosk Browser / WebKit 15)
     document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
     document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    setInterval(function () { tickFns.forEach(function (fn) { fn(); }); }, 1000);
+    setInterval(function () { paintClock(); tickFns.forEach(function (fn) { fn(); }); }, 1000);
     render();
     connectMain();
   }

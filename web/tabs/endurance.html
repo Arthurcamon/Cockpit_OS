@@ -1,108 +1,80 @@
-<!-- ═══════════════════════════════════════════════════════════════════════════
-     Onglet Endurance v2 — référence : Design_code/mockups/Main.dc.html.
-     Styles : web/css/endurance.css · logique : web/js/endurance.js.
-     Ancienne version : archive/endurance-v1/.
-
-     REFONTE S2 (2026-11-25, docs/ipad/TRANSITIONS.md) : Endurance = PAGE UNIQUE (l'ancienne page Course). Plus
-     d'onglets, de page Média, de page Fanatec ni de bas d'écran (Média : onglet Média de l'iPad ; Fanatec : panneau
-     partagé, étape S6). LIVE / ATTENTE vient du serveur (race.state) : en ATTENTE, un écran d'attente animé remplace
-     la page ; « Quitter » reste toujours possible.
-
-     REFONTE R2 (2026-11-21) : page Course = bandeau de session (position, temps restant, tour, heure, piste/air +
-     drapeau, batterie) + classement (1er + vous ±4, filtre HY / P2 / GT3) ; bande jaune en haut sous drapeau jaune ;
-     onglet Classement provisoire retiré ; chronos et carburant gardés à droite jusqu'à R3 (carte, chronos, relais).
-
-     REFONTE R1 (2026-11-21, chantier combiné iPad, docs/ipad/) : design « Nothing sombre », barre du haut de la
-     maquette v8 (docs/ipad/maquette/Combine-T-maquette.html) : onglets Course · Média · Fanatec (+ Classement
-     provisoire jusqu'à R2), « Touches » (lettres sur les boutons de l'iPad), « Quitter » ; page Button box retirée
-     (elle est sur l'iPad) ; écran « En attente du jeu ». Onglets synchronisés avec l'iPad (scene.set / scene.goto).
-
-     ÉTAPES 1.1-1.6 — structure (bandeau du haut, changement de page, bandeau
-     course compact, bas d'écran commun) et les 5 pages : Course, Médias & son,
-     Button box, Classement, Fanatec (interface seule, valeurs fictives).
-
-     Aucune valeur de démonstration dans ce fichier : tout part à « -- » et
-     n'est rempli que par la télémétrie (Endurance.render, endurance.js).
-     ═══════════════════════════════════════════════════════════════════════════ -->
-<div class="en-root is-offline" id="en-root" data-page="course">
+<!-- Dash « Le Mans Ultimate » : ingénieur de course (phase 5, 2026-12-04).
+     Conception : docs/ipad/SPEC-ingenieur-LMU.md · maquettes : docs/ipad/maquette/ingenieur-2026-12/.
+     Styles : web/css/endurance.css · logique : web/js/endurance.js. Ancien dash : archive/avant_phase5_2026-12-04/.
+     Aucune valeur de démonstration : tout part à « -- » et n'est rempli que par la télémétrie. -->
+<div class="en-root is-offline" id="en-root">
   <div class="en-flagband" aria-hidden="true"></div>
 
-  <!-- ═══ BARRE DU HAUT (maquette v8) ═══ -->
-  <div class="en-top">
-    <span class="en-chip" id="en-stype">--</span>
-    <span class="en-top__grow"></span>
-    <button type="button" class="en-pill" id="en-keys" aria-pressed="false" title="Afficher les touches sur les boutons de l'iPad">Touches</button>
-    <button type="button" class="en-pill" id="en-back" aria-label="Quitter le plein écran (retour Automobile)">Quitter</button>
-  </div>
-
-  <!-- ═══ PAGES (construites une par une) ═══ -->
-  <div class="en-page en-page--course en-data">
-    <!-- Bandeau de session (maquette v8) -->
-    <div class="en-panel en-sess">
-      <div><span class="en-cap2">Position <span class="en-s-class" id="en-s-class"></span></span><span class="en-num en-num--big"><span id="en-s-pos">--</span><small id="en-s-total"></small></span></div>
-      <div><span class="en-cap2" id="en-s-tl-cap">Temps restant</span><span class="en-num en-num--big" id="en-s-tl">--:--</span></div>
-      <div><span class="en-cap2">Tour</span><span class="en-num en-num--sm"><span id="en-s-lap">--</span><small id="en-s-laps"></small></span></div>
-      <div><span class="en-cap2">Heure</span><span class="en-num en-num--sm" id="en-s-clock">--:--</span></div>
-      <div><span class="en-cap2">Piste · air</span><span class="en-num en-num--sm"><span id="en-s-track">--</span><small id="en-s-air"></small></span><span class="en-chip en-chip--flag" id="en-s-flag">--</span></div>
-      <div><span class="en-cap2">Batterie</span><span class="en-batt" id="en-s-batt"><span class="en-num en-num--sm" id="en-s-batt-v">--</span><span class="en-batt__cells" id="en-s-batt-c"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span></div>
+  <header class="en-hd">
+    <div class="en-who"><b id="en-stype">--</b><span class="en-k" id="en-where">--</span></div>
+    <span class="en-chip" id="en-s-flag" hidden></span>
+    <div class="en-stats en-data">
+      <div class="en-stat" data-k="pos"><span class="en-k">Position</span><span class="en-v" id="en-s-pos"><span id="en-s-posn">--</span><small id="en-s-total"></small></span></div>
+      <div class="en-stat" data-k="tl"><span class="en-k">Temps restant</span><span class="en-v" id="en-s-tl">--:--</span></div>
+      <div class="en-stat" data-k="lap"><span class="en-k">Tour</span><span class="en-v" id="en-s-lap"><span id="en-s-lapn">--</span><small id="en-s-laps"></small></span></div>
+      <div class="en-stat" data-k="last"><span class="en-k">Dernier</span><span class="en-v" id="en-s-last">--:--.---</span></div>
+      <div class="en-stat" data-k="best"><span class="en-k">Meilleur</span><span class="en-v is-violet" id="en-s-best">--:--.---</span></div>
+      <div class="en-stat" data-k="ideal"><span class="en-k">Idéal</span><span class="en-v" id="en-s-ideal">--:--.---</span></div>
+      <div class="en-stat" data-k="pole"><span class="en-k">Pole</span><span class="en-v" id="en-s-pole">--:--.---</span></div>
+      <div class="en-stat" data-k="fuel"><span class="en-k">Carburant</span><span class="en-v" id="en-s-fuel">--</span><span class="en-sub" id="en-s-fuel-sub"></span></div>
     </div>
-    <div class="en-cbody">
-      <!-- Classement : le 1er, puis vous et les 4 voitures devant / derrière ; lignes créées une fois (endurance.js) -->
-      <div class="en-panel en-std">
-        <div class="en-std__h"><span class="en-std__t">Classement</span>
-          <button type="button" class="en-filt is-on" data-f="all">Tous</button><button type="button" class="en-filt" data-f="HY">HY</button><button type="button" class="en-filt" data-f="P2">P2</button><button type="button" class="en-filt" data-f="GT3">GT3</button>
+    <button type="button" class="en-pill" id="en-keys" aria-pressed="false" title="Afficher les touches sur les boutons de l'iPad">Touches</button>
+    <button type="button" class="en-pill en-quit" id="en-back" aria-label="Quitter le plein écran (retour Automobile)">✕</button>
+  </header>
+
+  <div class="en-main en-data">
+    <section class="en-eng" id="en-eng" data-level="none" aria-live="polite">
+      <div class="en-eng__txt"><span class="en-k">Ingénieur</span><h2 id="en-eng-title">--</h2><p id="en-eng-reason"></p></div>
+      <div class="en-fig" hidden><span class="en-k" id="en-f1-k"></span><span class="en-fv" id="en-f1-v"></span></div>
+      <div class="en-fig" hidden><span class="en-k" id="en-f2-k"></span><span class="en-fv" id="en-f2-v"></span></div>
+    </section>
+
+    <div class="en-cols">
+      <section class="en-std">
+        <div class="en-head"><span class="en-k" id="en-std-title">Classement</span>
+          <span class="en-filters"><button type="button" class="en-filt is-on" data-f="all">Tous</button><button type="button" class="en-filt" data-f="HY">HY</button><button type="button" class="en-filt" data-f="P2">P2</button><button type="button" class="en-filt" data-f="GT3">GT3</button></span>
         </div>
-        <div class="en-sr en-sr--hd"><span></span><span>P</span><span>N°</span><span>Équipe</span><span>Écart</span><span>Int.</span><span></span></div>
+        <div class="en-sr en-sr--hd"><span>P</span><i></i><span>Pilote</span><span id="en-std-h1"></span><span id="en-std-h2"></span><span id="en-std-h3"></span><span></span></div>
         <div class="en-std__rows" id="en-std-rows"></div>
-      </div>
-      <!-- Colonne droite (R3a) : chronos + courbe des 10 derniers tours, relais (verdict + frise), carburant / VE.
-           La carte du circuit (R3b) est au-dessus. -->
-      <div class="en-col en-cright">
-      <!-- Carte du circuit (R3b) : tracé enregistré une fois par circuit (serveur), voitures placées par leur position sur la piste -->
-      <div class="en-panel en-map" id="en-map">
-        <svg class="en-map__svg" id="en-map-svg" viewBox="0 0 640 230" aria-hidden="true"></svg>
-        <span class="en-map__msg" id="en-map-msg">pas de circuit</span>
-      </div>
-      <div class="en-panel en-laps" id="en-laps">
-        <div class="en-laps__row">
-          <div class="en-laps__cell"><span class="en-laps__l">Prédit</span><span class="en-laps__v en-laps__v--pred" id="en-predicted">--:--.---</span></div>
-          <div class="en-laps__cell en-laps__cell--last" id="en-laps-last"><span class="en-laps__l">Dernier</span><span class="en-laps__v en-laps__v--last" id="en-last-lap">--:--.---</span></div>
-          <div class="en-laps__cell"><span class="en-laps__l">Meilleur</span><span class="en-laps__v en-laps__v--best" id="en-best-lap">--:--.---</span></div>
-        </div>
-        <div class="en-spark" id="en-spark"><span class="en-spark__l">10 derniers tours</span><svg class="en-spark__svg" id="en-spark-svg" viewBox="0 0 640 90" preserveAspectRatio="none" aria-hidden="true"></svg><span class="en-spark__e" id="en-spark-empty">pas encore de tour bouclé</span></div>
-      </div>
+        <p class="en-note"><b class="is-red">Rouge</b> : vous êtes plus lent que ce pilote · <b class="is-green">vert</b> : vous êtes plus rapide</p>
+      </section>
 
-      <!-- Relais : tient-on jusqu'à l'arrivée ? Frise tour actuel → arrêt prévu → arrivée (calcul sur les données du jeu) -->
-      <div class="en-panel en-rel" id="en-rel">
-        <div class="en-rel__top"><b class="en-rel__v" id="en-rel-v">--</b><span class="en-rel__sub" id="en-rel-sub"></span></div>
-        <div class="en-rel__bar"><i class="en-rel__fill" id="en-rel-fill"></i><i class="en-rel__stop" id="en-rel-stop"></i></div>
-        <div class="en-rel__lab"><span id="en-rel-l">Tour --</span><span id="en-rel-m"></span><span id="en-rel-r">Arrivée --</span></div>
-      </div>
+      <div class="en-right">
+        <section>
+          <div class="en-head"><span class="en-k">Trafic autour de vous</span><span class="en-k">écarts en piste ≈</span></div>
+          <div class="en-traffic">
+            <div class="en-map" id="en-map"><svg class="en-map__svg" id="en-map-svg" viewBox="0 0 330 280" aria-hidden="true"></svg><span class="en-map__msg" id="en-map-msg">pas de circuit</span></div>
+            <ul class="en-rel" id="en-rel-list"><li hidden><i></i><b></b><small></small><span></span></li><li hidden><i></i><b></b><small></small><span></span></li><li hidden><i></i><b></b><small></small><span></span></li><li hidden><i></i><b></b><small></small><span></span></li><li hidden><i></i><b></b><small></small><span></span></li></ul>
+          </div>
+        </section>
 
-      <!-- Fuel / VE : un seul affichage à la fois ; toucher le widget pour changer -->
-      <div class="en-panel en-fv" id="en-fv" role="button" tabindex="0" aria-label="Changer d'affichage carburant / énergie virtuelle" data-view="fuel">
-        <div class="en-fv__tabs" role="tablist" aria-label="Ressource affichée">
-          <div class="en-fv__tab is-selected" id="en-fv-tab-fuel" role="tab" aria-selected="true"><span class="en-fv__trow"><span class="en-fv__tl">FUEL</span><span class="en-fv__tm" id="en-fv-mini-fuel">--</span></span><span class="en-fv__tag" id="en-fv-tag-fuel">LIMITANT</span></div>
-          <div class="en-fv__tab" id="en-fv-tab-ve" role="tab" aria-selected="false"><span class="en-fv__trow"><span class="en-fv__tl">VE</span><span class="en-fv__tm" id="en-fv-mini-ve">--</span></span><span class="en-fv__tag" id="en-fv-tag-ve">LIMITANT</span></div>
-        </div>
-        <div class="en-fv__body">
-          <span class="en-fv__gauge" aria-hidden="true"><span class="en-fv__gfill" id="en-fv-gauge"></span></span>
-          <div class="en-fv__main">
-            <span class="en-fv__big"><span class="en-fv__bv" id="en-fv-value">--</span><span class="en-fv__bu" id="en-fv-unit">L</span></span>
-            <span class="en-fv__laps"><b id="en-fv-laps">--</b><span>tours estimés</span></span>
-            <div class="en-fv__grid">
-              <div class="en-fv__box"><span class="en-fv__bl">À ajouter</span><span class="en-fv__bn"><b id="en-fv-add">--</b><small id="en-fv-add-u">L</small></span></div>
-              <div class="en-fv__box" id="en-fv-box-time"><span class="en-fv__bl">Tenable</span><span class="en-fv__bn"><b id="en-fuel-time">--</b></span></div>
-              <div class="en-fv__box" id="en-fv-box-ratio"><span class="en-fv__bl">Ratio VE / Fuel</span><span class="en-fv__bn"><b id="en-fv-ratio">--</b></span></div>
-              <div class="en-fv__box"><span class="en-fv__bl">Dernier tour</span><span class="en-fv__bn"><b id="en-fv-last">--</b><small class="en-fv-cu">L</small></span></div>
-              <div class="en-fv__box"><span class="en-fv__bl">Moy. 5 tours</span><span class="en-fv__bn"><b id="en-fv-avg">--</b><small class="en-fv-cu">L</small></span></div>
+        <section class="en-block" id="en-block" data-view="race">
+          <div class="en-pace">
+            <div class="en-head"><span class="en-k" id="en-pace-t">Votre rythme</span><span class="en-k">haut = rapide</span></div>
+            <svg id="en-pace-svg" viewBox="0 0 542 150" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="en-legend"><span id="en-pace-l"></span><span id="en-pace-m">pas encore de tour chronométré</span><span id="en-pace-r"></span></div>
+          </div>
+          <div class="en-group">
+            <div class="en-head"><span class="en-k" id="en-bt1"></span></div>
+            <div class="en-trio">
+            <div class="en-tile"><span class="en-k" id="en-b1-k">--</span><span class="en-tv" id="en-b1-v">--</span><span class="en-ts" id="en-b1-s"></span></div>
+            <div class="en-tile"><span class="en-k" id="en-b2-k">--</span><span class="en-tv" id="en-b2-v">--</span><span class="en-ts" id="en-b2-s"></span></div>
+            <div class="en-tile"><span class="en-k" id="en-b3-k">--</span><span class="en-tv" id="en-b3-v">--</span><span class="en-ts" id="en-b3-s"></span></div>
             </div>
           </div>
-        </div>
-      </div>
+          <div class="en-group en-group--c">
+            <div class="en-head"><span class="en-k" id="en-bt2"></span></div>
+            <div class="en-trio">
+            <div class="en-tile"><span class="en-k" id="en-c1-k">--</span><span class="en-tv" id="en-c1-v">--</span><span class="en-ts" id="en-c1-s"></span></div>
+            <div class="en-tile"><span class="en-k" id="en-c2-k">--</span><span class="en-tv" id="en-c2-v">--</span><span class="en-ts" id="en-c2-s"></span></div>
+            <div class="en-tile"><span class="en-k" id="en-c3-k">--</span><span class="en-tv" id="en-c3-v">--</span><span class="en-ts" id="en-c3-s"></span></div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   </div>
+
   <!-- Écran d'ATTENTE animé (S2) : remplace la page Course tant que le serveur est en ATTENTE (race.state).
        Seules la rotation et l'opacité sont animées (pas de flou ni d'ombre : tablettes modestes). -->
   <div class="en-wait" role="status" aria-live="polite">
@@ -121,5 +93,4 @@
 <script>
 /* Le fragment vient d'être injecté : on branche la logique (web/js/endurance.js). */
 if (window.Endurance) window.Endurance.init();
-
 </script>

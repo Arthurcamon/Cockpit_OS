@@ -48,11 +48,16 @@ def start_server():
     # COCKPIT_KEYS_DRY_RUN : la button box du combiné iPad ne tape AUCUNE touche réelle pendant les tests.
     # COCKPIT_RACE_SETTINGS : réglage « bascules automatiques » écrit dans un fichier de test, jamais dans data/.
     # COCKPIT_TRACKS_DIR : les tracés enregistrés par les tests vont dans tests/.output/tracks, jamais dans data/tracks.
+    # COCKPIT_RECORD_DIR : les relevés de la boîte noire des tests vont dans tests/.output/recordings, jamais dans data/diag.
+    # COCKPIT_FANATEC_FAVORITES : les favoris Fanatec des tests ne touchent pas ceux de l'utilisateur.
     # COCKPIT_BUTTONBOX_CONFIG : les tests ne modifient JAMAIS le vrai buttonbox_config.json.
     # COCKPIT_QUEUE_DRY_RUN : la file d'attente musicale n'envoie AUCUNE commande à Deezer pendant les tests (elle note les lancements).
     env = dict(os.environ, PYTHONIOENCODING="utf-8", COCKPIT_KEYS_DRY_RUN="1", COCKPIT_QUEUE_DRY_RUN="1", COCKPIT_RACE_SETTINGS=str(OUT / "race_settings.json"),
                COCKPIT_TRACKS_DIR=str(OUT / "tracks"),
-               COCKPIT_BUTTONBOX_CONFIG=str(OUT / "buttonbox_config.json"))
+               COCKPIT_RECORD_DIR=str(OUT / "recordings"),
+               COCKPIT_BUTTONBOX_CONFIG=str(OUT / "buttonbox_config.json"),
+               COCKPIT_FANATEC_FAVORITES=str(OUT / "fanatec_favorites.json"))
+    (OUT / "fanatec_favorites.json").unlink(missing_ok=True)
     (OUT / "buttonbox_config.json").unlink(missing_ok=True)      # touches par défaut à chaque démarrage
     code = (
         "import uvicorn; from core.app import create_app; "

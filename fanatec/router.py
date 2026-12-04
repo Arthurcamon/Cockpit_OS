@@ -19,6 +19,13 @@ Commandes acceptées :
   l'état a changé depuis). Résultat : {"type": "fanatec.saveResult", ...}.
   {"type": "fanatec.revert", "file": "Nom.pws", "id": 4, "ack": "voiture"}
 → sous-étape C : ramène la base aux valeurs du .pws, un pas à la fois (file d'écriture).
+  {"type": "fanatec.ramp", "key": "sen", "target": 540, "id": 7}
+→ D2b : amène la rotation à la valeur demandée PAS À PAS (rotation seulement). Progression {"type": "fanatec.ramp",
+  "active", "from", "target", "value", "done", "total"} à tous, puis {"type": "fanatec.rampResult", ...}. S'arrête avec
+  {"type": "fanatec.ramp.cancel"} (n'importe quel écran), si l'écran demandeur se déconnecte, ou à la moindre anomalie.
+  {"type": "fanatec.favorites.set", "key": "ffb", "on": true}
+→ réglage favori ajouté / retiré (préférence d'affichage, fanatec/favorites.py ; rien n'est écrit sur la base). La liste
+  {"type": "fanatec.favorites", "keys": [...]} est envoyée à la connexion puis à tous après chaque changement.
   `ack` = méthode d'identification affichée à l'utilisateur ; obligatoire (et égale à la méthode courante) quand le
   profil vient de la télémétrie (« voiture » / « equipe »), sinon refus « confirm » (audit FAN-02).
 """
@@ -31,6 +38,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from config import settings  # noqa: F401
 from core.security import token_ok
 from core.logger import get_logger
+from fanatec import favorites
 from fanatec.service import fanatec_service
 
 logger = get_logger(__name__)
@@ -47,6 +55,10 @@ async def websocket_fanatec_endpoint(websocket: WebSocket):
     fanatec_service.add_listener(websocket)
     try:
         await websocket.send_text(json.dumps(fanatec_service.state))
+        await websocket.send_text(json.dumps(await asyncio.to_thread(favorites.message)))
+        ramp = fanatec_service.ramp_message()
+        if ramp["active"]:                        # un écran qui arrive pendant un changement le voit et peut l'arrêter
+            await websocket.send_text(json.dumps(ramp))
         while True:
             raw = await websocket.receive_text()
             try:
@@ -64,6 +76,18 @@ async def websocket_fanatec_endpoint(websocket: WebSocket):
                 refused = fanatec_service.submit(msg.get("key"), msg.get("value"), msg.get("id"))
                 if refused:                       # refus immédiat : rien n'est mis en file
                     await fanatec_service.broadcast_json(refused)
+            elif kind == "fanatec.ramp":
+                refused = fanatec_service.submit_ramp(msg.get("key"), msg.get("target"), msg.get("id"), owner=websocket)
+                if refused:
+                    await websocket.send_text(json.dumps(refused))
+            elif kind == "fanatec.ramp.cancel":
+                fanatec_service.cancel_ramp()
+            elif kind == "fanatec.favorites.set":
+                keys = await asyncio.to_thread(favorites.set_favorite, msg.get("key"), msg.get("on"))
+                if keys is None:                  # refus : l'écran qui a demandé reçoit la liste réelle
+                    await websocket.send_text(json.dumps(await asyncio.to_thread(favorites.message)))
+                else:
+                    await fanatec_service.broadcast_json(favorites.message(keys))
             elif kind == "fanatec.unlock":
                 await asyncio.to_thread(fanatec_service.unlock)
                 await fanatec_service.broadcast()

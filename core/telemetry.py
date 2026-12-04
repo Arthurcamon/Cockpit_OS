@@ -6,7 +6,7 @@ WebSocket en direct via /ws/telemetry.
 
 from typing import Optional, Any, Dict, Set, List
 from pydantic import BaseModel
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -79,8 +79,94 @@ class BrakesData(BaseModel):
     rr: Optional[float] = None
 
 
+# ── Phase 3 (2026-12-04) : données de l'ingénieur de course, transmises telles quelles (unités à vérifier sur un relevé) ──
+class DamageData(BaseModel):
+    aero: Optional[float] = None
+    suspFL: Optional[float] = None
+    suspFR: Optional[float] = None
+    suspRL: Optional[float] = None
+    suspRR: Optional[float] = None
+    flatFL: Optional[bool] = None
+    wheelOffFL: Optional[bool] = None
+    flatFR: Optional[bool] = None
+    wheelOffFR: Optional[bool] = None
+    flatRL: Optional[bool] = None
+    wheelOffRL: Optional[bool] = None
+    flatRR: Optional[bool] = None
+    wheelOffRR: Optional[bool] = None
+    dent1: Optional[float] = None
+    dent2: Optional[float] = None
+    dent3: Optional[float] = None
+    dent4: Optional[float] = None
+    dent5: Optional[float] = None
+    dent6: Optional[float] = None
+    dent7: Optional[float] = None
+    dent8: Optional[float] = None
+    partDetached: Optional[bool] = None
+    overheating: Optional[bool] = None
+    carMax: Optional[float] = None
+
+
+class WeatherData(BaseModel):
+    rainIntensity: Optional[float] = None
+    raining: Optional[float] = None
+    cloud: Optional[float] = None
+    humidity: Optional[float] = None
+    rainChance: Optional[float] = None
+    trackWetness: Optional[float] = None
+    wetnessText: Optional[str] = None
+    sessionMinutes: Optional[float] = None
+    n0Rain: Optional[float] = None
+    n0Temp: Optional[float] = None
+    n0Sky: Optional[str] = None
+    n1Rain: Optional[float] = None
+    n1Temp: Optional[float] = None
+    n1Sky: Optional[str] = None
+    n2Rain: Optional[float] = None
+    n2Temp: Optional[float] = None
+    n2Sky: Optional[str] = None
+    n3Rain: Optional[float] = None
+    n3Temp: Optional[float] = None
+    n3Sky: Optional[str] = None
+    n4Rain: Optional[float] = None
+    n4Temp: Optional[float] = None
+    n4Sky: Optional[str] = None
+
+
+class PenaltiesData(BaseModel):
+    countLapFlag: Optional[float] = None
+    stepsPerPenalty: Optional[float] = None
+    lapInvalidNative: Optional[bool] = None
+    lapInvalidLovely: Optional[bool] = None
+    count: Optional[float] = None
+    driveThrough: Optional[float] = None
+    stopGo: Optional[float] = None
+    time: Optional[float] = None
+    trackLimitSteps: Optional[float] = None
+    pointsAllowed: Optional[float] = None
+    stepsPerPoint: Optional[float] = None
+
+
+class PitEstimateData(BaseModel):
+    totalSeconds: Optional[float] = None
+    damageSeconds: Optional[float] = None
+    tyresSeconds: Optional[float] = None
+    fuelSeconds: Optional[float] = None
+    veSeconds: Optional[float] = None
+    penaltySeconds: Optional[float] = None
+    lastStopSeconds: Optional[float] = None
+
+
+class TyreOptimalData(BaseModel):
+    soft: Optional[float] = None
+    medium: Optional[float] = None
+    hard: Optional[float] = None
+    wet: Optional[float] = None
+
+
 class SessionData(BaseModel):
     type: Optional[str] = None
+    lapInvalidated: Optional[bool] = None
     timeLeftSeconds: Optional[float] = None
     lap: Optional[int] = None
     totalLaps: Optional[int] = None
@@ -151,6 +237,31 @@ class OpponentData(BaseModel):
     gap: Optional[float] = None
 
 
+class OpponentsData(BaseModel):
+    """Phase 2 (2026-12-04) : une liste par information (tableaux JSON de LovelyPlugin sous forme de texte, même ordre). Le serveur
+    en reconstruit le classement (core/standings.py) puis les retire de la diffusion."""
+    driverName: Optional[str] = None
+    isPlayer: Optional[str] = None
+    position: Optional[str] = None
+    carClass: Optional[str] = None
+    number: Optional[str] = None
+    teamName: Optional[str] = None
+    bestLapTime: Optional[str] = None
+    lastLapTime: Optional[str] = None
+    currentLap: Optional[str] = None
+    currentLapPrecise: Optional[str] = None
+    gapToLeader: Optional[str] = None
+    isInPit: Optional[str] = None
+    isInPitLane: Optional[str] = None
+    isInGarage: Optional[str] = None
+    isConnected: Optional[str] = None
+    pitCount: Optional[str] = None
+    tyreCompound: Optional[str] = None
+    ve: Optional[str] = None
+    sectorsBestSplits: Optional[str] = None
+    sectorsBestLap: Optional[str] = None
+
+
 class StandingEntry(BaseModel):
     position: Optional[int] = None
     name: Optional[str] = None
@@ -212,6 +323,12 @@ class TelemetryIngestModel(BaseModel):
     opponentAhead: Optional[OpponentData] = None
     opponentBehind: Optional[OpponentData] = None
     trackMap: Optional[TrackMapData] = None          # R3b : carte du circuit
+    opponents: Optional[OpponentsData] = None        # phase 2 : listes des concurrents (classement)
+    damage: Optional[DamageData] = None
+    weather: Optional[WeatherData] = None
+    penalties: Optional[PenaltiesData] = None
+    pit: Optional[PitEstimateData] = None
+    tyreOptimal: Optional[TyreOptimalData] = None
 
 
 # ── Flux allégé du combiné iPad (chantier docs/ipad/, phase 4) ────────────────
@@ -288,7 +405,34 @@ telemetry_manager = TelemetryManager()
 
 # ── Endpoints HTTP & WebSocket ─────────────────────────────────────────────────
 
-@router.post("/telemetry/ingest")
+async def _record_raw(request: Request) -> None:
+    """Boîte noire : garde le corps BRUT. Une dépendance s'exécute aussi quand le corps est ensuite refusé (422)."""
+    from core.recorder import recorder
+    recorder.ingest_raw(await request.body())
+
+
+_engineer_last = None
+
+
+def _feed_engineer(frame: Dict[str, Any]) -> None:
+    """L'ingénieur ne doit jamais gêner la télémétrie ; chaque changement de message est noté dans la boîte noire."""
+    global _engineer_last
+    try:
+        from core.engineer import engineer
+        from core.recorder import recorder
+        engineer.ingest(frame)
+        frame["engineer"] = engineer.state()          # diffusé au flux complet (la Samsung) ; absent du flux allégé de l'iPad
+        m = frame["engineer"]["message"]
+        key = None if m is None else (m["key"], m["level"], m["title"])
+        if key != _engineer_last:
+            _engineer_last = key
+            if m is not None:
+                recorder.event("ingenieur", message=f"[{m['level']}] {m['title']} — {m['reason']}")
+    except Exception as e:
+        logger.warning(f"Ingénieur : trame ignorée ({e})")
+
+
+@router.post("/telemetry/ingest", dependencies=[Depends(_record_raw)])
 async def ingest_telemetry(payload: TelemetryIngestModel):
     """
     1. Reçoit le JSON de télémétrie (~12Hz / 80ms)
@@ -296,10 +440,13 @@ async def ingest_telemetry(payload: TelemetryIngestModel):
     3. Broadcast à tous les clients WebSocket connectés
     """
     data_dict = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    from core import standings                       # classement reconstruit à partir des listes des concurrents
+    standings.apply(data_dict)
     from core.race_state import race_state          # état LIVE / ATTENTE (docs/ipad/TRANSITIONS.md)
     await race_state.on_frame(data_dict)
     from core.track_map import track_map            # enregistrement du tracé du circuit (R3b)
     track_map.ingest(data_dict)
+    _feed_engineer(data_dict)                         # phase 4 : l'ingénieur de course ; son état part avec la trame (phase 5)
     await telemetry_manager.update_and_broadcast(data_dict)
     return {"status": "ok"}
 

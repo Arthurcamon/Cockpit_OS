@@ -1,6 +1,6 @@
 # Transitions de l'app — combiné iPad + Endurance (Samsung)
 
-> Rédigé le 2026-11-25, **mis à jour avec vos décisions ; S1 à S5 faites (statuts « ✅ » ci-dessous)** (500 ms à l'entrée comme à la sortie de
+> Rédigé le 2026-11-25, **tenu à jour avec vos décisions (dernière mise à jour : corrections C1 à C4, 2026-11-26)** (500 ms à l'entrée comme à la sortie de
 > l'attente, file d'attente Deezer sur le serveur, onglets de l'iPad toujours visibles et sans synchronisation,
 > Fanatec à deux affichages, bascules automatiques depuis n'importe où). **Tout est codé (S1 à S7, R1 à R3b) ; reste la séance d'essais sur matériel ; T-14 abandonné.**
 > La partie « EXISTANT » décrit ce qui tourne aujourd'hui. Journal : [JOURNAL-combine-ipad.md](JOURNAL-combine-ipad.md).
@@ -49,7 +49,7 @@
                   ▼                                             │
           ┌───────────────┐                           ┌─────────┴──────┐
  démarrage│               │  aucune donnée cohérente  │                │
- serveur ►│    ATTENTE    │ ◄─────── 500 ms ───────── │      LIVE      │
+ serveur ►│    ATTENTE    │ ◄──────── 1 s ─────────── │      LIVE      │
  (T-12)   │               │          (T-11)           │                │
           └───────────────┘                           └────────────────┘
           effets de T-10 (front montant)                effets de T-11 : écran d'attente sur
@@ -66,7 +66,7 @@
 | T-03 | Le dernier maître part (fermeture, perte réseau, « Déconnecter ») | plus aucun maître | iPad : ACTIF → MAÎTRE ABSENT, immédiat | serveur | ✅ S3 |
 | T-04 | Connexion de l'iPad au PC perdue | WebSocket fermé | même écran que MAÎTRE ABSENT (« Connexion au PC… »), reconnexion avec délai croissant (≤ 8 s) | iPad | ✅ S3 |
 | T-10 | ATTENTE → LIVE | **données cohérentes** (§4) sans interruption pendant **500 ms** | `race.state = live` diffusé ; **front montant seulement** : iPad (ACTIF) bascule sur [Course] ; Samsung ouvre Endurance **depuis n'importe où** ; les pages quittent l'attente | serveur | ✅ S1 (serveur) · S2 (Samsung) · S3 (iPad) |
-| T-11 | LIVE → ATTENTE | **aucune donnée cohérente pendant 500 ms** (absentes ou incohérentes) | `race.state = standby` diffusé ; écran d'attente animé sur [Course] (iPad) et sur Endurance (Samsung) ; **pas de changement d'onglet** ; iPad : on change d'onglet librement ; Samsung : on peut quitter Endurance | serveur | ✅ S1 · S2 · S3 |
+| T-11 | LIVE → ATTENTE | **aucune donnée cohérente pendant 1 s** (absentes ou incohérentes) | `race.state = standby` diffusé ; écran d'attente animé sur [Course] (iPad) et sur Endurance (Samsung) ; **pas de changement d'onglet** ; iPad : on change d'onglet librement ; Samsung : on peut quitter Endurance | serveur | ✅ S1 · S2 · S3 |
 | T-12 | Démarrage du serveur | — | état initial ATTENTE (la dernière trame mémorisée est ignorée : elle peut dater de plusieurs heures) | serveur | ✅ S1 |
 | T-13 | Jeu fermé / SimHub arrêté | plus aucune trame | = T-11 | serveur | ✅ S1 |
 | T-15 | Fanatec : base connectée ↔ non connectée | état de `/ws/fanatec` | onglet Fanatec : réglages complets / message « base non connectée » (iPad et onglet Fanatec de la Samsung) | Fanatec | ✅ S6 (`fanatec-panel.js`, test_combine_fanatec) |
@@ -104,12 +104,20 @@ La file est gardée en mémoire du serveur (perdue au redémarrage). Le suivi co
 
 **Ajouts C2 (2026-11-26)** : les durées d'entrée et de sortie d'attente passent de 250 à **500 ms** ; le mode nuit n'est plus automatique (bouton seul, mémorisé sur l'iPad).
 
+**Ajouts D1 (2026-12-01)** : barre d'onglets en capsule (icône ; nom sur l'onglet actif), en-tête sur Média ; accueil Média : tri des playlists (Récentes comme la Samsung, A-Z, Nb de titres), filtres de recherche visibles dès l'accueil, chevron du mini-lecteur = lecteur plein écran.
+
+**Ajouts D2a (2026-12-01)** : onglet Fanatec de l'iPad en deux vues (Favoris / Tous, dernière vue mémorisée) ; `fanatec.favorites` / `fanatec.favorites.set` sur `/ws/fanatec` (liste unique sur le PC) ; sur les deux écrans, un réglage n'est envoyé qu'au relâchement d'un appui immobile (un défilement n'écrit rien).
+
+**Ajouts D2b (2026-12-01)** : curseur SEN (iPad) : choisir n'écrit rien ; « Appliquer » = `fanatec.ramp` → le PC avance d'un pas de 10° à la fois ; arrêt par « Arrêter » (iPad ou Samsung), en quittant l'onglet Fanatec (donc aussi à la bascule automatique vers Course) ou à la moindre anomalie ; les autres réglages sont bloqués pendant ce temps.
+
+**Ajouts D3 (2026-12-01)** : onglet Course au nouveau style (aucun changement de comportement ; le bouton Limiteur affiche « activé » d'après le jeu).
+
 ### 3 ter. Onglet Média de l'iPad — navigation (✅ S5, `web/js/combine-tab-media.js`)
 Une pile de vues avec un bouton **Retour** ; le mini-lecteur reste en bas (masqué dans le lecteur plein écran et quand le clavier est ouvert).
 
 | Depuis | Action | Vers / message envoyé |
 |---|---|---|
-| Accueil | tuile **Flow** | `deezer.play` (flow) |
+| Accueil / Recherche | carte **Mon Flow** (D1) | `deezer.play` (flow) |
 | Accueil | tuile playlist | vue **Pistes** + `deezer.playlist.tracks` (100 pistes tout de suite, la liste complète ensuite) |
 | partout | saisie dans la barre (350 ms) ou Entrée | vue **Recherche** + `deezer.search` {query, filter} ; filtres Titres / Artistes / Albums / Playlists ; croix = retour |
 | Recherche (Titres) | toucher un titre | `deezer.play` (comme la Samsung : lecture hors file → Q-07) |
@@ -126,7 +134,7 @@ Chaque vue Pistes / Albums garde ses propres données dans la pile : revenir en 
 2. `session.trackName` non vide.
 3. `session.timeOfDay` non vide.
 4. `fuel.maxCapacity` > 0.
-5. `session.timeLeftSeconds` est un nombre ≥ 0.
+5. `session.timeLeftSeconds` est un nombre ≥ −900 (**2026-12-04** : en course au temps il passe sous zéro au dernier tour ; l'ancienne règle « ≥ 0 » mettait les tablettes en attente en pleine course).
 
 À **éviter** : régime, vitesse, pédales (nuls au garage moteur coupé ou à l'arrêt alors que la session tourne).
 Le jeu **en pause** n'est pas détecté par la cohérence ; SimHub a `DataCorePlugin.GamePaused` / `GameRunning` (catalogue) :
@@ -137,8 +145,8 @@ ajustés si un relevé montre qu'ils sont présents hors session.
 ## 5. CIBLE — paramètres (réglables, une constante chacun)
 | Paramètre | Valeur | Remarque |
 |---|---|---|
-| Entrée en ATTENTE | **500 ms** sans donnée cohérente | ≈ 6 trames manquées à 12 Hz : 250 ms clignotait en essai réel (C2) ; un à-coup plus long peut encore faire clignoter l'écran d'attente ; le diagnostic (T-36 / panneau du compagnon) servira à ajuster |
-| Sortie de l'ATTENTE | **500 ms** de données cohérentes continues | même durée que l'entrée (votre choix) |
+| Entrée en ATTENTE | **1 s** sans donnée cohérente (2026-12-04, jeu en pause : une trame toutes les 0,52 s) | ≈ 6 trames manquées à 12 Hz : 250 ms clignotait en essai réel (C2) ; un à-coup plus long peut encore faire clignoter l'écran d'attente ; le diagnostic (T-36 / panneau du compagnon) servira à ajuster |
+| Sortie de l'ATTENTE | **500 ms** de données cohérentes continues | entrée en direct inchangée |
 | Qui décide | le **serveur**, une seule fois | les deux tablettes restent d'accord |
 | Bascule automatique | front montant seulement ; désactivable (T-35) | ne pas arracher l'utilisateur à ce qu'il fait |
 

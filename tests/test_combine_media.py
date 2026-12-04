@@ -11,7 +11,7 @@ from _common import BASE, OUT, TOKEN, check, finish
 
 errors, sent = [], []
 COVER = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'/>"
-PLAYLISTS = [{"id": 100 + i, "title": f"Playlist {i + 1}", "picture_medium": COVER, "nb_tracks": 10 + i} for i in range(7)]
+PLAYLISTS = [{"id": 100 + i, "title": f"Playlist {i + 1}", "picture_medium": COVER, "nb_tracks": 10 + i, "last_track_added_at": 1700000000 - i} for i in range(7)]
 
 
 def trk(i, album=True):
@@ -98,9 +98,24 @@ with sync_playwright() as p:
 
     # ── Accueil, mini-lecteur ──
     check(ev("Combine.state.mode") == "active" and ev("Combine.state.tab") == "media" and view() == ["mv-home"], f"onglet Média, vue Accueil ({view()})")
+    # ── D1 : en-tête, barre d'onglets, tri des playlists ──
+    hd = ev("[document.getElementById('hd').hidden, document.getElementById('hd-title').textContent, document.getElementById('hd-time').textContent]")
+    check(not hd[0] and hd[1] == "Média" and len(hd[2]) == 5 and hd[2][2] == ":", f"en-tête : titre et heure ({hd})")
+    labels = ev("[...document.querySelectorAll('#nav .tab')].map(b => [b.dataset.tab, getComputedStyle(b.querySelector('em')).display !== 'none', !!b.querySelector('svg'), b.getAttribute('aria-label')])")
+    check([x[1] for x in labels] == [True, False, False] and all(x[2] and x[3] for x in labels), f"barre : icônes ; seul l'onglet actif montre son nom ({labels})")
+    check(texts("#m-plsort") == ["Récentes ▾"], "tri des playlists : « Récentes » par défaut")
+    pg.click("#m-plsort"); pg.wait_for_timeout(100)
+    check(texts("#m-plsort") == ["A-Z ▾"], "appui : A-Z")
+    pg.click("#m-plsort"); pg.wait_for_timeout(100)
+    check(texts("#m-grid .m-tile b")[0] == "Playlist 7" and ev("localStorage.getItem('combine_pl_sort')") == "tracks", "par nombre de titres, choix mémorisé")
+    pg.click("#m-plsort"); pg.wait_for_timeout(100)
+    check(texts("#m-grid .m-tile b")[0] == "Playlist 1" and texts("#m-plsort") == ["Récentes ▾"], "retour à « Récentes »")
+    pg.click("#m-expand"); pg.wait_for_timeout(150)
+    check(view() == ["mv-player"], "chevron du mini-lecteur : lecteur plein écran")
+    pg.click("#m-back"); pg.wait_for_timeout(150)
     check(of("media.state.request") and of("audio.state.request") and of("deezer.playlists") and of("queue.state.request"), "états média / audio / playlists / file demandés")
     tiles = texts(".m-tile b")
-    check(tiles[0] == "Flow" and len(tiles) == 8 and tiles[1] == "Playlist 1", f"tuiles : Flow puis les 7 playlists ({tiles[:3]})")
+    check(len(tiles) == 7 and tiles[0] == "Playlist 1" and tiles[-1] == "Playlist 7", f"7 playlists, les plus récentes d'abord ({tiles[:3]})")
     check(ev("document.querySelector('#m-mini .js-title').textContent") == "Route de nuit" and ev("getComputedStyle(document.getElementById('m-mini')).display") != "none", "mini-lecteur : titre affiché")
     check(ev("document.querySelector('#m-mctl [data-mc=toggle]').getAttribute('aria-label')") == "Pause", "mini-lecteur : en lecture → bouton Pause")
     fill = ev("document.getElementById('m-mfill').style.width")
@@ -108,8 +123,8 @@ with sync_playwright() as p:
     pg.screenshot(path=str(OUT / "combine_media.png"))
     pg.click("#m-mctl [data-mc=next]"); pg.wait_for_timeout(120)
     check(of("media.command", command="next") and not of("queue.next"), "mini-lecteur : Suivant = media.command (le serveur choisit la file)")
-    pg.click("#m-grid .m-tile.flow"); pg.wait_for_timeout(120)
-    check(of("deezer.play", source="flow"), "tuile Flow : deezer.play flow")
+    pg.click("#m-flow"); pg.wait_for_timeout(120)
+    check(of("deezer.play", source="flow"), "carte « Mon Flow » : deezer.play flow")
 
     # ── Playlist → pistes (partiel puis complet) → lecture dans la file ──
     pg.click("#m-grid [data-i='2']"); pg.wait_for_timeout(500)

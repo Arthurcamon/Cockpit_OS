@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette iPad — Média aux proportions de la Samsung</title>
+<!-- MAQUETTE (2026-12-01), hors application. 768 × 1024. Tailles = taille réelle des éléments de la Samsung × 1,1.
+     Pochettes et titres fictifs. -->
+<style>
+@font-face { font-family: 'Doto'; src: url('../../../../assets/fonts/Doto-variable-latin.woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Outfit'; src: url('../../../../assets/fonts/Outfit-variable-latin.woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Space Mono'; src: url('../../../../assets/fonts/SpaceMono-400-latin.woff2'); }
+:root { --bg: #0f0f0f; --card: #1c1c1c; --card2: #262626; --line: rgba(255,255,255,.09); --text: #f2f2f0; --text-3: #8f8f8b; --red: #ed2630; --green: #2fd27a; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 768px; height: 1024px; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Outfit', sans-serif; }
+.screen { width: 768px; height: 1024px; display: flex; flex-direction: column; padding: 14px 20px 14px; gap: 12px; }
+.ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ic.fill { fill: currentColor; stroke: none; }
+header { flex: none; height: 56px; display: flex; align-items: center; justify-content: space-between; }
+h1 { font: 700 34px 'Doto', monospace; text-transform: uppercase; letter-spacing: .02em; }
+.right { display: flex; align-items: center; gap: 14px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+.clock { text-align: right; }
+.clock b { display: block; font: 700 28px/1 'Doto', monospace; }
+.clock em { font: normal 11px 'Space Mono', monospace; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.round { width: 52px; height: 52px; border-radius: 50%; background: var(--card); display: flex; align-items: center; justify-content: center; flex: none; }
+.row { flex: none; display: flex; gap: 12px; align-items: center; }
+.search { flex: 1; height: 58px; border-radius: 99px; background: var(--card); display: flex; align-items: center; gap: 14px; padding: 0 22px; color: var(--text-3); font-size: 17px; }
+.flow { width: 230px; height: 58px; border-radius: 99px; background: var(--card); display: flex; align-items: center; gap: 10px; padding: 0 5px 0 8px; }
+.flow .bolt { width: 42px; height: 42px; border-radius: 50%; background: var(--card2); display: flex; align-items: center; justify-content: center; }
+.flow div { flex: 1; } .flow b { display: block; font-size: 16px; font-weight: 600; } .flow em { font-style: normal; font-size: 12px; color: var(--text-3); }
+.flow .go { width: 46px; height: 46px; border-radius: 50%; background: var(--text); color: var(--bg); display: flex; align-items: center; justify-content: center; }
+.chip { height: 50px; padding: 0 24px; border-radius: 99px; background: var(--card); display: flex; align-items: center; font-size: 17px; font-weight: 500; }
+.chip.on { background: var(--text); color: var(--bg); }
+.grow { flex: 1; }
+.chip.with { gap: 8px; padding: 0 18px; }
+.sect { flex: none; display: flex; justify-content: space-between; align-items: center; height: 36px; }
+.sect span { font: 15px 'Space Mono', monospace; text-transform: uppercase; letter-spacing: .08em; color: #c8c8c4; }
+.sect .chip { height: 36px; font-size: 14px; padding: 0 16px; }
+.grid { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 18px; align-content: start; }
+.tile i { display: block; width: 100%; aspect-ratio: 1; border-radius: 22px; }
+.tile b { display: block; margin-top: 7px; font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini { flex: none; height: 76px; border-radius: 22px; background: var(--card2); display: flex; align-items: center; gap: 12px; padding: 0 12px 0 10px; }
+.mini .cv { width: 56px; height: 56px; border-radius: 14px; background: linear-gradient(135deg, #3a4a7a, #7a3a6a); }
+.mini div { flex: 1; min-width: 0; } .mini b { display: block; font-size: 17px; font-weight: 600; } .mini em { font-style: normal; font-size: 14px; color: var(--text-3); }
+.mini .b { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.mini .b.main { border: 1.5px solid var(--text); }
+/* Barre d'onglets : la capsule noire de la Samsung, couchée. Actif = pastille rouge icône + nom. */
+nav { flex: none; height: 88px; border-radius: 99px; background: #000; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; padding: 8px; gap: 8px; }
+nav span { border-radius: 99px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #c8c8c4; font-size: 15px; font-weight: 600; }
+nav span .ic { width: 28px; height: 28px; }
+nav span.on { background: var(--red); color: #0f0f0f; }
+nav { grid-template-columns: repeat(3, 1fr); }
+nav span em { display: none; font-style: normal; }
+nav span.on em { display: block; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 010 6M18 6.500a8 8 0 010 11"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.500" cy="16" r="2.500"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 12l2-5h10l2 5M3 12h18v5H3zM6 17v2M18 17v2"/></symbol>
+  <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10.500l6.500.8M20.500 10.500l-6.500.8M12 14.500V21"/></symbol>
+</svg>
+<div class="screen">
+  <header>
+    <h1>Média</h1>
+    <div class="right"><span class="dot"></span><div class="clock"><b>12:24</b><em>Mardi 1 décembre</em></div></div>
+  </header>
+  <div class="row">
+    <div class="search"><svg class="ic"><use href="#i-search"/></svg>Rechercher un titre, artiste, album…</div>
+    <div class="flow"><span class="bolt"><svg class="ic"><use href="#i-bolt"/></svg></span><div><b>Mon Flow</b><em>Mix infini</em></div><span class="go"><svg class="ic fill"><use href="#i-play"/></svg></span></div>
+  </div>
+  <div class="row">
+    <span class="chip on">Titre</span><span class="chip">Artiste</span><span class="chip">Album</span><span class="chip">Playlist</span>
+    <span class="grow"></span>
+    <span class="chip with"><svg class="ic"><use href="#i-list"/></svg>File</span>
+    <span class="round"><svg class="ic"><use href="#i-vol"/></svg></span>
+  </div>
+  <div class="sect"><span>Mes playlists</span><span class="chip">Récentes ▾</span></div>
+  <div class="grid">
+    <div class="tile"><i style="background:#36005c"></i><b>Coups de cœur</b></div>
+    <div class="tile"><i style="background:#2a2fe8"></i><b>House 2026</b></div>
+    <div class="tile"><i style="background:radial-gradient(circle,#ffd36a,#a34a08 65%,#1c0c02)"></i><b>Synthés</b></div>
+    <div class="tile"><i style="background:#df66e8"></i><b>Sim</b></div>
+    <div class="tile"><i style="background:linear-gradient(#3b5273,#8a97a8)"></i><b>House 2025</b></div>
+    <div class="tile"><i style="background:linear-gradient(135deg,#1a1410,#6b4a2c)"></i><b>Années 90</b></div>
+    <div class="tile"><i style="background:linear-gradient(135deg,#241a08,#9a7424)"></i><b>Disco</b></div>
+    <div class="tile"><i style="background:linear-gradient(#2c2a44,#0b0b12)"></i><b>Phonk</b></div>
+    <div class="tile"><i style="background:linear-gradient(#7a1010,#c0301a)"></i><b>Rock</b></div>
+    <div class="tile"><i style="background:linear-gradient(135deg,#0d5560,#7ac0b0)"></i><b>Balade</b></div>
+    <div class="tile"><i style="background:linear-gradient(135deg,#4a2c00,#e0a030)"></i><b>Blues</b></div>
+    <div class="tile"><i style="background:linear-gradient(#0a2038,#c06a80)"></i><b>Soirée</b></div>
+  </div>
+  <div class="mini">
+    <span class="cv"></span><div><b>Route de nuit</b><em>Les Nocturnes</em></div>
+    <span class="b"><svg class="ic"><use href="#i-prev"/></svg></span>
+    <span class="b main"><svg class="ic fill"><use href="#i-play"/></svg></span>
+    <span class="b"><svg class="ic"><use href="#i-next"/></svg></span>
+    <span class="b"><svg class="ic"><use href="#i-up"/></svg></span>
+  </div>
+  <nav>
+    <span class="on"><svg class="ic"><use href="#i-music"/></svg><em>Média</em></span>
+    <span><svg class="ic"><use href="#i-car"/></svg><em>Course</em></span>
+    <span><svg class="ic"><use href="#i-wheel"/></svg><em>Fanatec</em></span>
+  </nav>
+</div>
+</body>
+</html>

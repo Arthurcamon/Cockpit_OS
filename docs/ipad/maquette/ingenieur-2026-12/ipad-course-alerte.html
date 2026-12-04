@@ -1,0 +1,50 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Maquette ingénieur LMU</title><style>
+@font-face { font-family: 'Doto'; src: url('../../../../assets/fonts/Doto-variable-latin.woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Outfit'; src: url('../../../../assets/fonts/Outfit-variable-latin.woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Space Mono'; src: url('../../../../assets/fonts/SpaceMono-400-latin.woff2'); }
+:root { --bg:#0a0a0a; --s1:#121212; --s2:#1b1b1b; --line:rgba(255,255,255,.08); --t:#f4f4f2; --m:#8a8a86; --m2:#55554f;
+  --red:#ed2630; --amber:#ffb020; --green:#2fd27a; --violet:#b061ff; --blue:#3d8bff; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--bg); color:var(--t); font-family:'Outfit',sans-serif; font-variant-numeric:tabular-nums; overflow:hidden; }
+.k { font:400 var(--ks,14px) 'Space Mono',monospace; text-transform:uppercase; letter-spacing:.14em; color:var(--m); }
+.v { font-weight:300; letter-spacing:-.02em; line-height:1; }
+.green { color:var(--green); } .amber { color:var(--amber); } .red { color:var(--red); } .violet { color:var(--violet); } .mut { color:var(--m); }
+
+body { width:768px; height:1024px; --ks:12px; }
+.page { width:768px; height:1024px; display:flex; flex-direction:column; gap:10px; padding:12px 20px; }
+.state { height:300px; display:grid; grid-template-columns:1fr 200px 1fr; grid-template-rows:1fr 1fr; gap:10px; }
+.ty { background:var(--s1); border-radius:22px; padding:14px 18px; display:flex; flex-direction:column; justify-content:space-between; }
+.ty .top { display:flex; justify-content:space-between; }
+.ty .temp { display:flex; align-items:baseline; gap:6px; } .ty .temp .v { font-size:68px; } .ty .temp small { font-size:18px; color:var(--m); }
+.bar { height:6px; border-radius:3px; background:var(--s2); overflow:hidden; } .bar u { display:block; height:100%; background:var(--t); }
+.ty .wr { display:flex; justify-content:space-between; font-size:15px; color:var(--m); margin-top:6px; } .ty .wr b { color:var(--t); font-weight:400; }
+.mid { grid-column:2; grid-row:1 / 3; background:var(--s1); border-radius:22px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; padding:14px; }
+.mid .v { font-size:70px; } .mid .sub { font-size:15px; color:var(--m); line-height:1.35; }
+.tag { height:28px; padding:0 14px; border-radius:99px; display:flex; align-items:center; font-size:13px; font-weight:500; background:var(--s2); }
+.tag.ok { background:rgba(47,210,122,.14); color:var(--green); } .tag.warn { background:rgba(255,176,32,.16); color:var(--amber); }
+.elA, .elB { display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:70px 70px; gap:10px; }
+.elA div { position:relative; background:#1b1b1b; border-radius:22px; padding:6px 10px 6px 24px; display:flex; flex-direction:column; justify-content:center; gap:5px; }
+.elA div::before { content:""; position:absolute; left:9px; top:14px; bottom:14px; width:5px; border-radius:3px; background:var(--g); }
+.elA .v { font:600 36px/1 'Doto',monospace; letter-spacing:0; } .elA .k { --ks:13px; }
+.elB div { background:var(--s1); border-radius:22px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; }
+.elB .v { font-size:40px; font-weight:400; } .elB .k { color:var(--g); --ks:13px; }
+.elC { display:flex; gap:10px; height:150px; }
+.elC section { background:var(--s1); border-radius:22px; display:flex; flex-direction:column; padding:12px 6px 8px; min-width:0; min-height:0; }
+.elC h4 { font:400 13px 'Space Mono',monospace; text-transform:uppercase; letter-spacing:.12em; color:var(--g); text-align:center; line-height:18px; padding-bottom:8px; border-bottom:2px solid var(--g); margin:0 8px; }
+.elC .r { flex:1; display:flex; min-height:0; } .elC .r > div { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; }
+.elC .v { font-size:38px; font-weight:400; } .elC .k { --ks:12px; letter-spacing:.06em; line-height:16px; }
+.bbx { flex:1; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:10px; }
+.btn { background:var(--s2); border-radius:26px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; font-size:21px; font-weight:500; }
+.btn svg { width:34px; height:34px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.btn small { font:400 12px 'Space Mono',monospace; letter-spacing:.08em; text-transform:uppercase; color:var(--m); height:15px; }
+.btn.on { background:var(--t); color:var(--bg); }
+nav { height:88px; border-radius:99px; background:#000; display:grid; grid-template-columns:repeat(3,1fr); padding:8px; gap:8px; margin-bottom:2px; }
+nav span { border-radius:99px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:15px; font-weight:600; color:#c8c8c4; }
+nav svg { width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+nav span.on { background:var(--red); color:#0f0f0f; }
+.damage { grid-column:1 / -1; grid-row:1 / 3; min-height:0; overflow:hidden; align-items:center; background:var(--s1); border-radius:22px; display:grid; grid-template-columns:240px 1fr; gap:16px; padding:18px 20px; }
+.damage svg { width:240px; height:264px; }
+.damage .list { display:flex; flex-direction:column; justify-content:center; gap:4px; }
+.damage .list div { display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--line); height:40px; font-size:19px; } .damage .list b { font-weight:400; }
+.damage h3 { font-size:26px; font-weight:500; color:var(--amber); margin-bottom:6px; }
+</style></head><body><div class="page"><div class="state"><div class="damage"><svg viewBox="0 0 240 264"><g fill="none" stroke="#55554f" stroke-width="2"><path d="M82 18h76l14 40v150l-14 38H82l-14-38V58z"/><path d="M90 78h60v70H90z"/><rect x="34" y="52" width="28" height="52" rx="7"/><rect x="178" y="52" width="28" height="52" rx="7"/><rect x="34" y="170" width="28" height="52" rx="7"/><rect x="178" y="170" width="28" height="52" rx="7"/></g><path d="M82 18h76l14 40H68z" fill="rgba(255,176,32,.35)" stroke="#ffb020" stroke-width="2"/><rect x="178" y="52" width="28" height="52" rx="7" fill="rgba(255,176,32,.22)" stroke="#ffb020" stroke-width="2"/></svg><div class="list"><h3>Dégâts après un choc</h3><div><span>Carrosserie (aéro)</span><b class="amber">abîmée</b></div><div><span>Suspension AVD</span><b class="amber">touchée</b></div><div><span>Pneus et roues</span><b>intacts</b></div><div><span>Réparation au stand</span><b>≈ 18 s</b></div><div><span>Carburant</span><b>6,4 tours</b></div></div></div></div><div class="elC"><section style="--g:var(--red);flex:3"><h4>Freinage</h4><div class="r"><div><span class="v">3</span><span class="k">ABS</span></div><div><span class="v">54.2</span><span class="k">BB</span></div><div><span class="v">2</span><span class="k">MIG</span></div></div></section><section style="--g:var(--blue);flex:3"><h4>Antipatinage</h4><div class="r"><div><span class="v">4</span><span class="k">TC</span></div><div><span class="v">5</span><span class="k">Slip</span></div><div><span class="v">3</span><span class="k">Cut</span></div></div></section><section style="--g:#ff7a1a;flex:2"><h4>Barres</h4><div class="r"><div><span class="v">P4</span><span class="k">AV</span></div><div><span class="v">P6</span><span class="k">AR</span></div></div></section></div><div class="bbx"><div class="btn "><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Limiteur stand<small></small></div><div class="btn on"><svg viewBox="0 0 24 24"><path d="M3 8h6M3 12h6M3 16h6M13 6c5 0 8 2.5 8 6s-3 6-8 6z"/></svg>Phares<small></small></div><div class="btn "><svg viewBox="0 0 24 24"><path d="M4 17a12 12 0 0116 0M12 17 8 8"/></svg>Essuie-glace<small>arrêt</small></div><div class="btn "><svg viewBox="0 0 24 24"><path d="M7 21V4M7 5h10l-2.5 3.5L17 12H7"/></svg>Demande d'arrêt<small></small></div><div class="btn "><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Reset FFB<small></small></div><div class="btn "><svg viewBox="0 0 24 24"><path d="M20 15A8 8 0 019 4a8 8 0 1011 11z"/></svg>Mode nuit<small>désactivé</small></div><div class="btn on"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M12 7v4"/></svg>Contact<small></small></div><div class="btn "><svg viewBox="0 0 24 24"><path d="M12 3v9M6.3 6.8a8 8 0 1011.4 0"/></svg>Démarreur<small>maintenir</small></div><div class="btn "><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>Échap<small>menu du jeu</small></div></div><nav><span><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><span class="on"><svg viewBox="0 0 24 24"><path d="M5 12l2-5h10l2 5M3 12h18v5H3zM6 17v2M18 17v2"/></svg>Course</span><span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10.5l6.5.8M20.5 10.5l-6.5.8M12 14.5V21"/></svg></span></nav></div></body></html>

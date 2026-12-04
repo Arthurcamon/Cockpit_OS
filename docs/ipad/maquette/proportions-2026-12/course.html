@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette iPad — Course</title>
+<!-- MAQUETTE (2026-12-01), hors application. 768 × 1024. Tailles = taille réelle des éléments de la Samsung × 1,1.
+     Pochettes et titres fictifs. -->
+<style>
+@font-face { font-family: 'Doto'; src: url('../../../../assets/fonts/Doto-variable-latin.woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Outfit'; src: url('../../../../assets/fonts/Outfit-variable-latin.woff2'); font-weight: 100 900; }
+@font-face { font-family: 'Space Mono'; src: url('../../../../assets/fonts/SpaceMono-400-latin.woff2'); }
+:root { --bg: #0f0f0f; --card: #1c1c1c; --card2: #262626; --line: rgba(255,255,255,.09); --text: #f2f2f0; --text-3: #8f8f8b; --red: #ed2630; --green: #2fd27a; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 768px; height: 1024px; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'Outfit', sans-serif; }
+.screen { width: 768px; height: 1024px; display: flex; flex-direction: column; padding: 14px 20px 14px; gap: 12px; }
+.ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ic.fill { fill: currentColor; stroke: none; }
+header { flex: none; height: 56px; display: flex; align-items: center; justify-content: space-between; }
+h1 { font: 700 34px 'Doto', monospace; text-transform: uppercase; letter-spacing: .02em; }
+.right { display: flex; align-items: center; gap: 14px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+.clock { text-align: right; }
+.clock b { display: block; font: 700 28px/1 'Doto', monospace; }
+.clock em { font: normal 11px 'Space Mono', monospace; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.round { width: 52px; height: 52px; border-radius: 50%; background: var(--card); display: flex; align-items: center; justify-content: center; flex: none; }
+.row { flex: none; display: flex; gap: 12px; align-items: center; }
+.search { flex: 1; height: 58px; border-radius: 99px; background: var(--card); display: flex; align-items: center; gap: 14px; padding: 0 22px; color: var(--text-3); font-size: 17px; }
+.flow { width: 230px; height: 58px; border-radius: 99px; background: var(--card); display: flex; align-items: center; gap: 10px; padding: 0 5px 0 8px; }
+.flow .bolt { width: 42px; height: 42px; border-radius: 50%; background: var(--card2); display: flex; align-items: center; justify-content: center; }
+.flow div { flex: 1; } .flow b { display: block; font-size: 16px; font-weight: 600; } .flow em { font-style: normal; font-size: 12px; color: var(--text-3); }
+.flow .go { width: 46px; height: 46px; border-radius: 50%; background: var(--text); color: var(--bg); display: flex; align-items: center; justify-content: center; }
+.chip { height: 50px; padding: 0 24px; border-radius: 99px; background: var(--card); display: flex; align-items: center; font-size: 17px; font-weight: 500; }
+.chip.on { background: var(--text); color: var(--bg); }
+.grow { flex: 1; }
+.chip.with { gap: 8px; padding: 0 18px; }
+.sect { flex: none; display: flex; justify-content: space-between; align-items: center; height: 36px; }
+.sect span { font: 15px 'Space Mono', monospace; text-transform: uppercase; letter-spacing: .08em; color: #c8c8c4; }
+.sect .chip { height: 36px; font-size: 14px; padding: 0 16px; }
+.grid { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 18px; align-content: start; }
+.tile i { display: block; width: 100%; aspect-ratio: 1; border-radius: 22px; }
+.tile b { display: block; margin-top: 7px; font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini { flex: none; height: 76px; border-radius: 22px; background: var(--card2); display: flex; align-items: center; gap: 12px; padding: 0 12px 0 10px; }
+.mini .cv { width: 56px; height: 56px; border-radius: 14px; background: linear-gradient(135deg, #3a4a7a, #7a3a6a); }
+.mini div { flex: 1; min-width: 0; } .mini b { display: block; font-size: 17px; font-weight: 600; } .mini em { font-style: normal; font-size: 14px; color: var(--text-3); }
+.mini .b { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.mini .b.main { border: 1.5px solid var(--text); }
+/* Barre d'onglets : la capsule noire de la Samsung, couchée. Actif = pastille rouge icône + nom. */
+nav { flex: none; height: 88px; border-radius: 99px; background: #000; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; padding: 8px; gap: 8px; }
+nav span { border-radius: 99px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: #c8c8c4; font-size: 15px; font-weight: 600; }
+nav span .ic { width: 28px; height: 28px; }
+nav span.on { background: var(--red); color: #0f0f0f; }
+nav { grid-template-columns: repeat(3, 1fr); }
+nav span em { display: none; font-style: normal; }
+nav span.on em { display: block; }
+
+.screen { gap: 10px; }
+.tyres { flex: none; height: 300px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 10px; }
+.ty { background: var(--card); border-radius: 22px; padding: 12px 18px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; }
+.ty .lb { grid-column: 1 / -1; display: flex; justify-content: space-between; }
+.cap { font: 13px 'Space Mono', monospace; color: var(--text-3); text-transform: uppercase; letter-spacing: .08em; }
+.num { font-family: 'Doto', monospace; font-weight: 700; line-height: .9; }
+.ty .t { align-self: center; display: flex; align-items: baseline; gap: 6px; } .ty .t .num { font-size: 92px; } .ty small { font: 14px 'Space Mono', monospace; color: var(--text-3); }
+.ty .w { align-self: center; } .ty .w .num { font-size: 52px; }
+.cold .t .num { color: #3d8bff; } .hot .t .num { color: var(--red); } .low .w .num { color: #ffb020; }
+.elec { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: 70px 70px; gap: 10px; }
+.elec div { position: relative; background: var(--card); border-radius: 22px; padding: 6px 14px 6px 22px; display: flex; flex-direction: column; justify-content: center; gap: 5px; overflow: hidden; }
+.elec div::before { content: ""; position: absolute; left: 9px; top: 14px; bottom: 14px; width: 5px; border-radius: 3px; background: var(--gc); }
+.elec .num { font-size: 36px; }
+.bbx { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 10px; }
+.btn { background: var(--card2); border-radius: 26px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 21px; font-weight: 600; }
+.btn .ic { width: 34px; height: 34px; }
+.btn small { font: 12px 'Space Mono', monospace; color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; height: 15px; }
+.btn.on { background: var(--text); color: var(--bg); } .btn.on small { color: #555; }
+.btn.amber { background: #ffb020; color: #0f0f0f; } .btn.amber small { color: #3a2800; }
+nav { margin-top: 2px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14M19 5 9 12l10 7z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 010 6M18 6.500a8 8 0 010 11"/></symbol>
+  <symbol id="c-limit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+  <symbol id="c-light" viewBox="0 0 24 24"><path d="M3 8h6M3 12h6M3 16h6M13 6c5 0 8 2.500 8 6s-3 6-8 6z"/></symbol>
+  <symbol id="c-wiper" viewBox="0 0 24 24"><path d="M4 17a12 12 0 0116 0M12 17 8 8"/></symbol>
+  <symbol id="c-flag" viewBox="0 0 24 24"><path d="M7 21V4M7 5h10l-2.500 3.500L17 12H7"/></symbol>
+  <symbol id="c-ffb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></symbol>
+  <symbol id="c-moon" viewBox="0 0 24 24"><path d="M20 15A8 8 0 019 4a8 8 0 1011 11z"/></symbol>
+  <symbol id="c-key" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="3"/><path d="M12 7v4"/></symbol>
+  <symbol id="c-power" viewBox="0 0 24 24"><path d="M12 3v9M6.300 6.800a8 8 0 1011.400 0"/></symbol>
+  <symbol id="c-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.500" cy="16" r="2.500"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 12l2-5h10l2 5M3 12h18v5H3zM6 17v2M18 17v2"/></symbol>
+  <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M3.5 10.500l6.500.8M20.500 10.500l-6.500.8M12 14.500V21"/></symbol>
+</svg>
+<div class="screen">
+  <div class="tyres"><div class="ty cold low"><div class="lb"><span class="cap">AVG · carcasse</span><span class="cap">Usure</span></div><div class="t"><b class="num">72</b><small>°C</small></div><div class="w"><b class="num">71</b><small>%</small></div></div><div class="ty low"><div class="lb"><span class="cap">AVD · carcasse</span><span class="cap">Usure</span></div><div class="t"><b class="num">86</b><small>°C</small></div><div class="w"><b class="num">71</b><small>%</small></div></div><div class="ty "><div class="lb"><span class="cap">ARG · carcasse</span><span class="cap">Usure</span></div><div class="t"><b class="num">86</b><small>°C</small></div><div class="w"><b class="num">96</b><small>%</small></div></div><div class="ty hot low"><div class="lb"><span class="cap">ARD · carcasse</span><span class="cap">Usure</span></div><div class="t"><b class="num">99</b><small>°C</small></div><div class="w"><b class="num">71</b><small>%</small></div></div></div>
+  <div class="elec"><div style="--gc:var(--green)"><span class="cap">ABS</span><b class="num">3</b></div><div style="--gc:var(--red)"><span class="cap">BB</span><b class="num">54.2</b></div><div style="--gc:var(--red)"><span class="cap">BB-MIG</span><b class="num">2</b></div><div style="--gc:#3d8bff"><span class="cap">TC</span><b class="num">4</b></div><div style="--gc:#3d8bff"><span class="cap">TC-SLIP</span><b class="num">5</b></div><div style="--gc:#3d8bff"><span class="cap">TC-CUT</span><b class="num">3</b></div><div style="--gc:#ff7a1a"><span class="cap">ARB AV</span><b class="num">P4</b></div><div style="--gc:#ff7a1a"><span class="cap">ARB AR</span><b class="num">P6</b></div></div>
+  <div class="bbx"><span class="btn amber"><svg class="ic"><use href="#c-limit"/></svg>Limiteur stand<small>activé</small></span><span class="btn on"><svg class="ic"><use href="#c-light"/></svg>Phares<small>&nbsp;</small></span><span class="btn "><svg class="ic"><use href="#c-wiper"/></svg>Essuie-glace<small>auto</small></span><span class="btn "><svg class="ic"><use href="#c-flag"/></svg>Demande d'arrêt<small>&nbsp;</small></span><span class="btn "><svg class="ic"><use href="#c-ffb"/></svg>Reset FFB<small>&nbsp;</small></span><span class="btn "><svg class="ic"><use href="#c-moon"/></svg>Mode nuit<small>désactivé</small></span><span class="btn on"><svg class="ic"><use href="#c-key"/></svg>Contact<small>&nbsp;</small></span><span class="btn "><svg class="ic"><use href="#c-power"/></svg>Démarreur<small>maintenir</small></span><span class="btn "><svg class="ic"><use href="#c-x"/></svg>Échap<small>menu du jeu</small></span></div>
+  <nav>
+    <span><svg class="ic"><use href="#i-music"/></svg><em>Média</em></span>
+    <span class="on"><svg class="ic"><use href="#i-car"/></svg><em>Course</em></span>
+    <span><svg class="ic"><use href="#i-wheel"/></svg><em>Fanatec</em></span>
+  </nav>
+</div>
+</body>
+</html>

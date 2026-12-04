@@ -139,8 +139,8 @@ var TAB_CRUMB_LABELS = {
   setup: 'Setup',
   deezer: 'Deezer',
   automobile: 'Automobile',
-  dashboard: 'Cockpit',
-  endurance: 'Endurance',
+  dashboard: 'Forza Horizon 5',
+  endurance: 'Le Mans Ultimate',
   remote: 'Remote',
   fanatec: 'Fanatec',
   settings: 'Réglages'

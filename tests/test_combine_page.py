@@ -47,7 +47,7 @@ with sync_playwright() as p:
     browser = p.chromium.launch(channel="msedge", headless=True)
     api("/api/race-state/force?state=auto", "POST")
     api("/api/race-state/auto-switch?enabled=true", "POST")
-    time.sleep(0.7)                                          # les tests précédents ont pu laisser LIVE : retombe en ATTENTE
+    time.sleep(1.3)                                          # les tests précédents ont pu laisser LIVE : retombe en ATTENTE
 
     ipad = browser.new_page(viewport={"width": 768, "height": 921}, device_scale_factor=2, has_touch=True)
     ipad.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
@@ -103,6 +103,7 @@ with sync_playwright() as p:
     check(not [m for m in sent[n:] if str(m.get("type", "")).startswith("scene.")], "changer d'onglet n'envoie aucun message à la Samsung")
     check(ev("getComputedStyle(document.getElementById('nav')).display") != "none", "barre d'onglets toujours visible")
     ipad.tap("#nav [data-tab=course]"); ipad.wait_for_timeout(200)
+    check(ev("document.getElementById('hd').hidden"), "Course : pas d'en-tête (toute la hauteur pour la conduite)")
 
     # ── ATTENTE sur Course : écran animé ──
     check(ev("document.getElementById('tab-course').classList.contains('standby')") and ev("getComputedStyle(document.querySelector('.att')).display") == "flex",
@@ -146,11 +147,36 @@ with sync_playwright() as p:
     # Mise en page : tout tient dans 921 px, boutons ≥ 88 px, barre toujours visible
     stream(0.2)
     box = ev("""(() => { const b = document.querySelector('[data-b=escape]').getBoundingClientRect(), t = document.getElementById('nav').getBoundingClientRect();
-        const n = document.querySelector('#nav .btn').getBoundingClientRect(); return [Math.round(b.height), Math.round(t.bottom), innerHeight, Math.round(n.height)]; })()""")
+        const n = document.querySelector('#nav .tab').getBoundingClientRect(); return [Math.round(b.height), Math.round(t.bottom), innerHeight, Math.round(n.height)]; })()""")
     check(box[1] <= box[2], f"rien ne dépasse en bas ({box[1]} ≤ {box[2]})")
     check(box[0] >= 88, f"boutons de la button box ≥ 88 px ({box[0]} px)")
     check(box[3] >= 72, f"boutons de la barre d'onglets ≥ 72 px ({box[3]} px)")
     check(ev("document.fonts.check('40px Doto') && document.fonts.check('20px \"Space Mono\"')"), "polices Doto et Space Mono chargées")
+
+    # ── D3 : présentation de Course ──
+    stream(2.6, frame(tc=5, tc_max=11, limiter=True, arb=("P4", "Detached")))   # en continu : le cadran de réglage se referme
+    lim = ev("[document.getElementById('lim-l').textContent, document.querySelector('[data-b=pit_limiter]').classList.contains('amber')]")
+    check(lim == ["activé", True], f"limiteur : orange et « activé », d'après le jeu ({lim})")
+    cut = ev("""[...document.querySelectorAll('#elec .num, #elec .cap, .ty .num, .ty .cap, .bbx .btn, .bbx small')].filter(e => {
+        const box = e.closest('#elec [data-e], .ty, .btn'); if (!box) return false; const r = e.getBoundingClientRect(), b = box.getBoundingClientRect();
+        return r.right > b.right + .5 || r.bottom > b.bottom + .5 || r.left < b.left - .5; }).map(e => (e.textContent || '').trim().slice(0, 18))""")
+    check(not cut, f"Course : aucun texte ne sort de sa case, même « Detached » ({cut})")
+    style = ev("(() => { const b = document.querySelector('[data-b=ffb_reset]'), s = getComputedStyle(b), r = b.getBoundingClientRect(); return [s.borderTopWidth, Math.round(r.width), Math.round(r.height)]; })()")
+    check(style[0] == "0px" and style[1] >= 230 and style[2] >= 96, f"boutons : fond plein sans contour, toujours grands ({style})")
+    ipad.screenshot(path=str(OUT / "combine_course_d3.png"))
+    # ── Électronique, style C (2026-12-04) ──
+    grp = ev("""[...document.querySelectorAll('#elec section')].map(s => [s.querySelector('h4').textContent,
+        [...s.querySelectorAll('[data-e]')].map(c => c.dataset.e + ':' + c.querySelector('.cap').textContent)])""")
+    check(grp == [["Freinage", ["abs:ABS", "bb:BB", "bbm:MIG"]], ["Antipatinage", ["tc:TC", "tcs:Slip", "tcc:Cut"]], ["Barres", ["arbf:AV", "arbr:AR"]]],
+          f"électronique en trois blocs ({grp})")
+    h = ev("Math.round(document.getElementById('elec').getBoundingClientRect().height)")
+    check(h == 150, f"bloc électronique : 150 px comme avant, la button box ne bouge pas ({h})")
+    sans_abs = frame(tc=5, tc_max=11)
+    del sans_abs["electronics"]["abs"]
+    stream(0.4, sans_abs)
+    check(ev("document.querySelector('[data-e=abs] .num').textContent") == "—", "ABS non transmis : —")
+    stream(0.4, frame(tc=5, tc_max=11))
+    check(ev("document.getElementById('lim-l').textContent.trim()") == "", "limiteur coupé : mention retirée")
 
     # ── Essuie-glaces (C2) ──
     for wm, label in ((1, "auto"), (2, "lent"), (3, "rapide"), (0, "arrêt")):
@@ -172,7 +198,7 @@ with sync_playwright() as p:
     ipad.screenshot(path=str(OUT / "combine_night.png"))
 
     # ── T-11 : silence → ATTENTE : on reste sur l'onglet, valeurs remises à « — » ; navigation libre ──
-    ipad.wait_for_timeout(700)
+    ipad.wait_for_timeout(1300)
     check(tab() == "course" and ev("document.getElementById('tab-course').classList.contains('standby')"), f"silence : écran d'attente sur Course, pas de changement d'onglet ({tab()})")
     check(ev("document.querySelector('#tyres .ty .t .num').textContent") == "—" and ev("document.querySelector('[data-e=tc] .num').textContent") == "—", "ATTENTE : valeurs remises à « — » (aucune donnée périmée)")
     check(ev("document.getElementById('att-track').textContent") == "Bahrain", "écran d'attente : dernier circuit rappelé")
@@ -183,13 +209,13 @@ with sync_playwright() as p:
     api("/api/race-state/auto-switch?enabled=false", "POST")
     stream(0.9)
     check(tab() == "media" and ev("Combine.raceLive()"), f"bascules désactivées : LIVE, mais l'iPad reste sur son onglet ({tab()})")
-    ipad.wait_for_timeout(700)
+    ipad.wait_for_timeout(1300)
     api("/api/race-state/auto-switch?enabled=true", "POST")
 
     # ── Nouveau front montant → bascule de nouveau ──
     stream(0.9)
     check(tab() == "course", f"nouveau LIVE après une ATTENTE : bascule sur Course ({tab()})")
-    ipad.wait_for_timeout(700)
+    ipad.wait_for_timeout(1300)
 
     # ── T-03 : le maître part → MAÎTRE ABSENT ; T-02 : il revient pendant LIVE → onglet Course ──
     master.close(); ipad.wait_for_timeout(800)

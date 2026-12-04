@@ -72,7 +72,9 @@
       // Pas d'ABS sur la voiture (maximum annoncé à 0) : « — »
       var txt = num(max) && max === 0 ? '—' : (label || fmt(raw, def[3]));
       next[k] = txt;
-      $('[data-e="' + k + '"] .num').textContent = txt;
+      var cell = $('[data-e="' + k + '"] .num');
+      cell.textContent = txt;
+      cell.classList.toggle('long', txt.length > 5);          // libellé long du jeu : plus petit pour tenir dans la case
       if (prev && prev[k] !== txt && txt !== '—' && prev[k] !== '—') changed = { key: k, raw: raw, max: max, txt: txt };
     });
     S.elec = next;
@@ -107,6 +109,7 @@
   function paintButtons(d) {
     function btn(id) { return $('[data-b="' + id + '"]'); }
     btn('pit_limiter').classList.toggle('amber', d.pitLimiterOn === true);
+    $('#lim-l').textContent = d.pitLimiterOn === true ? 'activé' : '\u00a0';      // état réel du jeu
     btn('headlights').classList.toggle('on', d.headlightsOn === true);
     var w = d.wipersMode;
     btn('wipers').classList.toggle('on', num(w) && w > 0);
@@ -205,7 +208,7 @@
     if (!live) { reset(); paintAttente(); }
   }
   C.registerTab({
-    id: 'course', label: 'Course', order: 20, autoOnLive: true,
+    id: 'course', icon: '<path d="M5 12l2-5h10l2 5M3 12h18v5H3zM6 17v2M18 17v2"/>', label: 'Course', order: 20, autoOnLive: true,
     longPress: function () { C.setKeysShown(!document.body.classList.contains('keys-on')); },   // lettres des touches
     onShow: function () { applyRace(C.raceLive()); },
     onRace: function (live) { applyRace(live); }

@@ -4,7 +4,7 @@ Cockpit OS — Tracé des circuits pour la carte de la page Endurance (R3b, 2026
 SimHub ne fournit pas le dessin d'un circuit. Le tracé est donc ENREGISTRÉ UNE FOIS par circuit à partir de ce que le jeu
 envoie du joueur : sa position sur la piste (0 à 1, `trackMap.playerPct`) et ses coordonnées dans le monde (X et Z,
 `trackMap.playerX` / `playerZ`). La piste est découpée en N_BINS tranches ; chaque tranche garde le premier point reçu
-(hors passage aux stands). Dès que COVERAGE_MIN des tranches sont remplies, le tracé est écrit dans
+(hors passage aux stands). Dès que COVERAGE_MIN des tranches sont remplies (sans grand trou), le tracé est écrit dans
 `data/tracks/<circuit>.json` (variable COCKPIT_TRACKS_DIR pour les tests) et ne change plus.
 
 Les autres voitures n'ont pas besoin de coordonnées : leur position sur la piste (0 à 1) suffit pour les placer sur le tracé.
@@ -23,7 +23,8 @@ from core.logger import get_logger
 logger = get_logger(__name__)
 
 N_BINS = 400
-COVERAGE_MIN = 0.95           # part des tranches à remplir avant d'enregistrer
+COVERAGE_MIN = 0.85           # part des tranches à remplir avant d'enregistrer (0,95 n'était pas atteint en 3 tours, 2026-12-04)
+MAX_GAP = 12                  # … à condition qu'aucun trou ne dépasse 3 % du tour (les trous sont interpolés)
 MIN_STEP = 0.0005             # progression minimale (0-1) entre deux échantillons pris en compte (évite de remplir à l'arrêt)
 
 
@@ -89,8 +90,12 @@ class TrackMapService:
         if self.bins[i] is None:
             self.bins[i] = (round(x, 2), round(z, 2))
             self.filled += 1
-            if self.filled >= COVERAGE_MIN * N_BINS:
+            if self.filled >= COVERAGE_MIN * N_BINS and self._widest_gap() <= MAX_GAP:
                 self._save()
+
+    def _widest_gap(self) -> int:
+        known = [i for i, b in enumerate(self.bins) if b is not None]
+        return max(((known[(k + 1) % len(known)] - i) % N_BINS - 1 for k, i in enumerate(known)), default=N_BINS)
 
     def _filled(self) -> list:
         """N_BINS points : les tranches manquantes sont interpolées entre leurs voisines (circuit bouclé), l'indice = position sur la piste."""

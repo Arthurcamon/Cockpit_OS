@@ -12,10 +12,28 @@ Ce projet est repris sur plusieurs PC par des assistants qui ne partagent aucune
 - Les anciens documents Onyx sont rangés dans `archive/docs_onyx_2026-11-17/` (ne plus s'y référer).
 
 ## Chantier en cours : combiné iPad (écran esclave vertical, depuis le 2026-11-20)
-- iPad Air 2 vertical sous la Samsung (maître) : combiné d'instruments + button box pour Le Mans Ultimate. iPadOS 15 = WebKit de Safari 15 (navigateur « Kiosk Browser »).
-- **Lire d'abord : [docs/ipad/JOURNAL-combine-ipad.md](docs/ipad/JOURNAL-combine-ipad.md)** puis [docs/ipad/SPEC-combine-ipad.md](docs/ipad/SPEC-combine-ipad.md).
+- iPad Air 2 vertical sous la Samsung (maître) : combiné d'instruments + button box pour Le Mans Ultimate. iPadOS 15 = WebKit de Safari 15 (navigateur « Kiosk Browser »), JavaScript écrit en ES5. Les deux tablettes utilisent une app kiosque en plein écran.
+- **Lire d'abord : [docs/ipad/JOURNAL-combine-ipad.md](docs/ipad/JOURNAL-combine-ipad.md)** (état et « Prochaine action »), puis [docs/ipad/TRANSITIONS.md](docs/ipad/TRANSITIONS.md) (comportement). [SPEC-combine-ipad.md](docs/ipad/SPEC-combine-ipad.md) est la spec d'origine : en cas de désaccord, TRANSITIONS fait foi.
+- **Où on en est (2026-12-01)** : les 2 modes, Endurance en page unique, la file Deezer sur le serveur, le panneau Fanatec partagé, le diagnostic, les corrections C1 à C4 et la refonte des proportions de l'iPad (D1 à D3, maquettes de référence dans `docs/ipad/maquette/proportions-2026-12/` ; règle : un point d'iPad paraît 1,63 fois plus grand qu'un pixel de la Samsung) sont codés. Reste à essayer : [docs/ipad/ESSAIS-A-FAIRE.md](docs/ipad/ESSAIS-A-FAIRE.md). **Reportés par l'utilisateur :** classement et carte du circuit (ne marchent pas en jeu ; il fournira des plans de circuits), base Fanatec.
 - **Avant tout code : demander à l'utilisateur de confirmer que la copie est à jour** (le projet circule entre plusieurs PC) et lister les fichiers touchés.
-- **Architecture à 2 modes (depuis le 2026-11-25)** : voir [docs/ipad/TRANSITIONS.md](docs/ipad/TRANSITIONS.md) (toutes les transitions et leur statut) ; phases S1 à S7 dans le journal. **Les tests ne doivent jamais commander le vrai PC** : `tests/_common.start_server` pose `COCKPIT_KEYS_DRY_RUN`, `COCKPIT_QUEUE_DRY_RUN` et `COCKPIT_RACE_SETTINGS` (touches, Deezer et réglages sont simulés) ; lancer `python tests/run_all.py` avec `PYTHONUTF8=1`.
+- **Les tests ne doivent jamais commander le vrai PC** : `tests/_common.start_server` pose `COCKPIT_KEYS_DRY_RUN`, `COCKPIT_QUEUE_DRY_RUN`, `COCKPIT_RACE_SETTINGS`, `COCKPIT_TRACKS_DIR`, `COCKPIT_BUTTONBOX_CONFIG` et `COCKPIT_FANATEC_FAVORITES` (touches, Deezer, réglages, tracés et fichier des touches sont simulés ou écrits à part). Les tests Fanatec et Média utilisent de faux serveurs.
+- **Lancer les tests :** `PYTHONUTF8=1 python tests/run_all.py` sans filtre = toutes les suites de la liste (`SUITES`). Avec des filtres, vérifier le nombre de suites au résumé avant d'écrire « tout passe ». `tests/audit/` et quelques tests matériels ne sont pas dans la liste.
+- **Plugin SimHub** : `../DLL_Simhub` (hors de ce dépôt, **sans sauvegarde Git**). Les règles actives sont `%LOCALAPPDATA%\CockpitOsBridge\cockpitos_bridge_rules.json` : après une modification de `livraison/`, c'est l'utilisateur qui le recopie. Ne jamais compiler le projet principal sans empêcher la copie dans SimHub (voir son README et le journal).
+
+## Diagnostiquer une séance de jeu : la boîte noire (depuis le 2026-12-04)
+- L'utilisateur joue ; le serveur enregistre seul (jeu en direct) dans `data/diag/<séance>/` : trames brutes du plugin (refusées comprises), état de course, avertissements, écrans et erreurs des deux tablettes (`web/js/diag-probe.js`). **Ces fichiers contiennent des noms de pilotes : jamais dans Git.**
+- `python tools/diagnostic.py` = rapport du dernier relevé ; `--liste` ; `--direct` = ce que voit le serveur maintenant ; `python tools/rejouer.py <séance>` = rejouer sans le jeu.
+- Après un changement de code Python, le serveur doit être redémarré (le demander à l'utilisateur) ; les tablettes, rechargées.
+- Noms des dashs : « Le Mans Ultimate » (dossiers et identifiants `endurance`) et « Forza Horizon 5 » (`dashboard`). L'utilisateur a autorisé la modification de ces deux dashs pour la refonte (2026-12-04) ; `automobile.css` reste intouché.
+
+- **Lancer les tests jeu fermé** : avec Le Mans Ultimate en cours, des suites se bloquent et celles qui attendent « aucun jeu détecté » échouent (2026-12-04).
+
+- **Dash « Le Mans Ultimate » (phase 5, 2026-12-04)** : ingénieur de course (`core/engineer.py`, calculs sur le PC ; la page n'affiche que). Conception : `docs/ipad/SPEC-ingenieur-LMU.md`. `tools/ingenieur.py` rejoue un relevé à travers l'ingénieur.
+
+## Dépôt Git (public)
+- GitHub : `Arthurcamon/Cockpit_OS`, branche `main` ; **dépôt public**. Ne rien y envoyer sans demande de l'utilisateur.
+- Restent sur chaque PC (`.gitignore`) : `archive/`, `data/`, `docs/Audit/`, `docs/nothing/outils/shots/`, `docs/ipad/simhub/SimHub-property-catalog*.json`. Avant un envoi : chercher jetons, mots de passe et données personnelles.
+- D'un PC à l'autre : `git pull` / `git clone`, **pas** de copie ni de synchronisation du dossier `.git` (dépôt réparé le 2026-12-01 après perte d'objets, voir le journal).
 
 ## Méthode
 - Une phase à la fois. Sauvegarde dans `archive/` avant chaque phase. Rapport puis **attendre l'accord** de l'utilisateur avant la phase suivante.
@@ -28,3 +46,4 @@ Ce projet est repris sur plusieurs PC par des assistants qui ne partagent aucune
 - Interface et documentation en français.
 - Tablette cible : Galaxy Tab A8, 1920×1200 paysage, tactile ; ressources limitées (pas de blur ni d'ombres animées lourdes).
 - Tests de bout en bout : `python tests/run_all.py` (voir `tests/README.md`) ; sous Windows, lancer avec `PYTHONUTF8=1` si la sortie est redirigée. `playwright` est installé (Edge).
+- Écrans : Samsung 1920×1200 ; iPad en portrait, 768 de large (hauteur utile à confirmer sur l'appareil avec l'app kiosque en plein écran).

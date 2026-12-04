@@ -42,6 +42,9 @@ from fanatec.settings import BY_KEY, SETTINGS, decode_report, public_table
 logger = get_logger(__name__)
 
 REVERT_KEY = '__revert__'      # tâche « revenir au profil » dans la file d'écriture
+RAMP_KEY = '__ramp__'          # tâche « amener un réglage à une valeur, pas à pas » (D2b)
+RAMP_KEYS = ('sen',)           # réglages qui l'acceptent : seulement la rotation (curseur de l'iPad)
+RAMP_MAX_STEPS = 300           # garde-fou (toute la plage de SEN = 243 pas)
 REVERT_MAX_STEPS = 400         # au-delà, « revenir au profil » est refusé
 WRITE_QUEUE_MAX = 5            # appuis en attente ; les suivants sont ignorés
 WRITE_MIN_GAP_S = 0.25         # au plus une écriture toutes les 250 ms
@@ -140,6 +143,8 @@ class FanatecService:
         self._event_seq = 0                            # +1 à chaque événement notable (la page s'en sert)
         self._lost = 0                                 # modifications non enregistrées perdues au dernier chargement
         self._lock_reason = ''                         # verrou d'anomalie : non vide = écritures bloquées
+        self._ramp: Optional[dict] = None              # changement pas à pas en attente ou en cours (D2b)
+        self._ramp_cancel = ''                         # non vide = arrêt demandé (la raison)
         self._epoch = 0                                # +1 à chaque chargement de profil : les écritures en file d'avant sont abandonnées
         self._queue: Optional[asyncio.Queue] = None    # créée dans run()
         self._state: dict = self._build_state()
@@ -328,6 +333,8 @@ class FanatecService:
         s = BY_KEY.get(key) if isinstance(key, str) else None
         if s is None:
             return self._result(cid, key, 'refused', "réglage inconnu")
+        if self._ramp:
+            return self._result(cid, key, 'busy', "changement de rotation en cours : attendre la fin ou l'arrêter")
         if self._lock_reason:
             return self._result(cid, key, 'locked', f"écritures bloquées : {self._lock_reason}")
         if self._status == 'absent':
@@ -449,6 +456,8 @@ class FanatecService:
     def submit_revert(self, file, cid=None, ack=None) -> Optional[dict]:
         """« Revenir au profil » : mis dans la même file d'écriture (une seule tâche)."""
         prof = self._resolution.profile
+        if self._ramp:
+            return self._save_result(cid, 'busy', "changement de rotation en cours : attendre la fin ou l'arrêter", kind='revert')
         if self._lock_reason:
             return self._save_result(cid, 'locked', f"écritures bloquées : {self._lock_reason}", kind='revert')
         if self._status != 'connected':
@@ -530,6 +539,126 @@ class FanatecService:
                                                     skipped=plan['skipped']))
         return last_end
 
+    # ── Changement pas à pas vers une valeur (D2b : curseur de rotation) ─────
+    # La protection « un seul pas à la fois » de hid_base.write_setting reste entière : on l'appelle une fois par pas, avec
+    # la même cadence que les autres écritures. Arrêt : à la demande, si l'écran demandeur s'en va, si un pas n'est pas
+    # confirmé, si les écritures sont bloquées, si l'app recharge un profil ou si la valeur change autrement (au volant).
+    @staticmethod
+    def _ramp_result(cid, status: str, message: str, **extra) -> dict:
+        return {'type': 'fanatec.rampResult', 'id': cid, 'status': status, 'message': message, **extra}
+
+    def ramp_message(self) -> dict:
+        r = self._ramp
+        if not r:
+            return {'type': 'fanatec.ramp', 'active': False}
+        return {'type': 'fanatec.ramp', 'active': True, **{k: r[k] for k in ('key', 'from', 'target', 'value', 'done', 'total')}}
+
+    def submit_ramp(self, key, target, cid=None, owner=None) -> Optional[dict]:
+        """Met le changement en file. Retourne None si accepté, sinon un refus immédiat."""
+        s = BY_KEY.get(key) if isinstance(key, str) else None
+        if s is None or key not in RAMP_KEYS:
+            return self._ramp_result(cid, 'refused', "ce réglage ne se change pas de cette façon")
+        if self._lock_reason:
+            return self._ramp_result(cid, 'locked', f"écritures bloquées : {self._lock_reason}")
+        if self._status != 'connected':
+            return self._ramp_result(cid, 'absent', "base Fanatec non connectée")
+        if self._app_block_reason():
+            return self._ramp_result(cid, 'app-open', self._app_block_reason())
+        if self._ramp or self._queue is None or self._queue.qsize():
+            return self._ramp_result(cid, 'busy', "une autre opération est en cours")
+        if not s.writable_range_ok(target) or (s.maximum - target) % s.step:
+            return self._ramp_result(cid, 'refused', f"{s.abbr} : valeur {target!r} impossible "
+                                                     f"({s.minimum}..{s.maximum}, par pas de {s.step})")
+        current = (self._values or {}).get(key)
+        if not isinstance(current, int):
+            return self._ramp_result(cid, 'refused', f"{s.abbr} : valeur actuelle inconnue")
+        if current == target:
+            return self._ramp_result(cid, 'noop', f"{s.abbr} vaut déjà {target}")
+        # depuis AUTO (au-dessus du maximum), le premier pas rejoint le maximum
+        total = (1 + (s.maximum - target) // s.step) if current > s.maximum else -(-abs(current - target) // s.step)
+        if total > RAMP_MAX_STEPS:
+            return self._ramp_result(cid, 'refused', f"trop de pas ({total})")
+        self._ramp_cancel = ''
+        self._ramp = {'key': key, 'from': current, 'target': target, 'value': current, 'done': 0, 'total': total, 'owner': owner}
+        self._queue.put_nowait((cid, RAMP_KEY, None, self._epoch))
+        return None
+
+    def cancel_ramp(self, reason: str = "arrêté à la demande") -> bool:
+        if not self._ramp:
+            return False
+        self._ramp_cancel = self._ramp_cancel or reason
+        return True
+
+    async def _run_ramp(self, cid, epoch, last_end: float) -> float:
+        r = self._ramp
+        if not r:
+            return last_end
+        key, target = r['key'], r['target']
+        s = BY_KEY[key]
+        status, message, expected = 'ok', '', None
+
+        def stop_reason():
+            if self._ramp_cancel:
+                return 'cancelled', self._ramp_cancel
+            if epoch != self._epoch:
+                return 'dropped', "profil rechargé par l'app Fanatec"
+            if self._lock_reason:
+                return 'locked', f"écritures bloquées : {self._lock_reason}"
+            if self._status != 'connected' or not isinstance((self._values or {}).get(key), int):
+                return 'stopped', "base Fanatec non connectée"
+            if expected is not None and self._values[key] != expected:
+                return 'stopped', "la valeur a changé en dehors de cette opération"
+            return None
+
+        try:
+            await self.broadcast_json(self.ramp_message())
+            while True:
+                halt = stop_reason()
+                if halt:
+                    status, message = halt
+                    break
+                current = self._values[key]
+                if current == target:
+                    break
+                if r['done'] >= RAMP_MAX_STEPS:
+                    status, message = 'stopped', "trop de pas"
+                    break
+                if current > s.maximum:
+                    nxt = s.maximum
+                else:
+                    nxt = min(current + s.step, target) if target > current else max(current - s.step, target)
+                await wait_min_gap(last_end)
+                halt = stop_reason()                       # « Arrêter » pendant l'attente : le pas suivant ne part pas
+                if halt:
+                    status, message = halt
+                    break
+                res = await asyncio.to_thread(self._do_write, None, key, nxt)
+                last_end = time.monotonic()
+                if res['status'] != 'ok':
+                    status, message = 'stopped', res.get('message') or res['status']
+                    await self.broadcast_json(res)
+                    await self.broadcast()
+                    break
+                expected = nxt
+                r['value'], r['done'] = nxt, r['done'] + 1
+                await self.broadcast()
+                await self.broadcast_json(self.ramp_message())
+        except Exception:
+            status, message = 'error', "erreur interne"
+            logger.exception("Changement pas à pas en erreur")
+        finally:
+            value = (self._values or {}).get(key)
+            done, total = r['done'], r['total']
+            self._ramp, self._ramp_cancel = None, ''
+        if status == 'ok':
+            text = f"{s.abbr} réglé sur {target} ({done} pas)"
+        else:
+            text = f"{s.abbr} : arrêt à {value} après {done}/{total} pas — {message}"
+        logger.info(f"Fanatec pas à pas : {text}")
+        await self.broadcast_json(self.ramp_message())
+        await self.broadcast_json(self._ramp_result(cid, status, text, key=key, value=value, target=target, done=done, total=total))
+        return last_end
+
     async def _writer(self) -> None:
         """Écritures en série : une à la fois, au plus une toutes les WRITE_MIN_GAP_S."""
         last_end = 0.0
@@ -538,6 +667,10 @@ class FanatecService:
             try:
                 if key == REVERT_KEY:
                     last_end = await self._run_revert(cid, value, epoch, last_end)
+                    await self.broadcast()
+                    continue
+                if key == RAMP_KEY:
+                    last_end = await self._run_ramp(cid, epoch, last_end)
                     await self.broadcast()
                     continue
                 if epoch != self._epoch:
@@ -562,6 +695,8 @@ class FanatecService:
 
     def remove_listener(self, ws) -> None:
         self._listeners.discard(ws)
+        if self._ramp and ws is not None and self._ramp.get('owner') is ws:      # plus de bouton « Arrêter » sous la main
+            self.cancel_ramp("l'écran qui l'a demandé a quitté l'onglet Fanatec")
 
     async def broadcast_json(self, obj: dict) -> None:
         text = json.dumps(obj)

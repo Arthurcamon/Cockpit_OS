@@ -1,131 +1,132 @@
-# Essais et questions — à faire en une seule séance
+# Essais qui restent à faire
 
-> Préparé le 2026-11-21 (après la refonte Endurance R2). Cochez au fur et à mesure et notez ce qui ne va pas
-> directement sous chaque ligne (ou renvoyez ce fichier). Chantier : [JOURNAL-combine-ipad.md](JOURNAL-combine-ipad.md).
-> Tout le code est fait et testé automatiquement ; **ces essais ne peuvent se faire qu'avec le vrai matériel et le jeu.**
+> Remise au propre le 2026-12-01 : seul ce qui n'a pas encore été validé figure ici. Les essais déjà réussis sont dans
+> [RESULTATS-essais-2026-11-26.md](RESULTATS-essais-2026-11-26.md) ; l'ancienne liste complète est dans l'historique Git.
+> Cochez au fur et à mesure et notez ce qui ne va pas sous la ligne.
 
-## 0. Avant de commencer
-- [ ] Le serveur Cockpit OS a été **redémarré** depuis la dernière mise à jour du dossier (sinon les nouveautés n'y sont pas).
-- [ ] La DLL du plugin `DLL_Simhub\livraison\CockpitOsBridge.dll` est dans `C:\Program Files (x86)\SimHub` (fait le 2026-11-21).
-- [ ] Les touches de `buttonbox_config.json` sont assignées dans LMU (L limiteur, H phares, W essuie-glace, P demande d'arrêt, R reset FFB, I contact, S démarreur), ou le fichier est adapté à vos touches.
-- [ ] Kiosk Browser (iPad) ouvre bien `http://<ip-du-pc>:8000/combine?token=<jeton>`.
+## Avant de commencer
+- [ ] **Redémarrer le serveur Cockpit OS**, puis recharger la Samsung et l'iPad.
+- [ ] Pour la courbe des tours, la carte et le diagnostic : copier `DLL_Simhub\livraison\cockpitos_bridge_rules.json` vers `%LOCALAPPDATA%\CockpitOsBridge\`. Au 2026-12-01, la copie active d'un des PC n'avait pas les 6 lignes `trackMap` de la carte.
 
-## 1. Rôles et liaison (sans jeu)
-- [ ] Compagnon › Appareils : la Samsung apparaît « Écran maître », l'iPad « iPad combiné ».
-- [ ] Samsung fermée / déconnectée : l'iPad affiche « En attente du maître » ; elle revient : l'iPad repasse tout seul en Repos.
-- [ ] (Contrôle du garde-fou) Sur l'iPad, ouvrir l'app normale `http://<ip>:8000/?token=…` : un bandeau propose « Ouvrir le combiné ». Le compagnon affiche cet appareil « non annoncé ». Revenir ensuite sur `/combine`.
+## C1
+**Redémarrer le serveur Cockpit OS avant.**
+- [ ] Lancer une playlist, puis **fermer Deezer** : il ne se rouvre pas ; après environ 10 s la file n'est plus active ; la liste est toujours là ; toucher une piste relance.
+- [ ] Laisser deux ou trois morceaux s'enchaîner normalement (rien ne doit avoir changé), dont un **long fondu** ou un morceau court.
+- [ ] Playlist en cours : toucher **aléatoire** (Samsung, puis iPad) : le bouton s'allume sur les deux ; « À suivre » / « File » montrent un nouvel ordre ; la musique n'est pas coupée ; à la fin du morceau, c'est la piste annoncée qui part (noter un éventuel faux départ d'une seconde).
+- [ ] Retoucher aléatoire : l'ordre d'origine revient.
+- [ ] Aléatoire pendant le **Flow** ou après une recherche (sans file) : fonctionne-t-il ?
+- [ ] iPad, une playlist : les quatre tris ; « Ajouts récents » proposé par défaut comme sur la Samsung ; « Tout lire » suit l'ordre affiché.
 
-> **Mise à jour S3 (2026-11-25)** : l'iPad n'a plus de scène « Repos ». Il a deux modes (maître absent / actif) et une barre d'onglets EN BAS (Média · Course · Fanatec). Le contenu de l'ancien Repos est dans l'onglet Média ; l'onglet Course affiche un écran d'attente animé quand SimHub n'envoie rien ; il bascule tout seul sur Course quand la course démarre. L'onglet Fanatec est un emplacement vide jusqu'à S6.
+## C2
+**Redémarrer le serveur Cockpit OS, puis recharger la page de l'iPad.**
+- [ ] En roulant : l'écran d'attente ne clignote plus ; au retour au garage ou à la fermeture du jeu il arrive toujours vite (environ une demi-seconde).
+- [ ] De nuit sur la piste : le mode nuit ne s'active **pas** tout seul ; le bouton l'active et le désactive ; après rechargement de la page, le choix est conservé.
+- [ ] Essuie-glaces : à chaque position, le libellé du bouton (arrêt, auto, lent, rapide) correspond au jeu. Sinon, notez ce qui s'affiche pour chaque position.
 
-## 2. iPad — onglet Média (S5 : doublon de l'onglet Deezer de la Samsung)
-- [ ] Au démarrage sans course : l'iPad s'ouvre sur Média ; trois onglets toujours visibles en bas.
-- [ ] **Accueil** : tuile Flow puis vos playlists (jaquettes affichées) ; défilement vertical fluide.
-- [ ] **Playlist** : toucher une tuile → ses pistes (les 100 premières tout de suite, la liste complète ensuite sans que l'écran saute) ; « Tout lire » et toucher une piste lancent la lecture dans Deezer, qui **enchaîne seul** ; la piste en cours est repérée en vert.
-- [ ] **Recherche** : taper « daft » → résultats Titres ; filtres Artistes / Albums / Playlists ; artiste → ses albums → pistes ; album → pistes ; Retour fait revenir en arrière sans mélanger les listes. Toucher un titre trouvé le lance.
-- [ ] **Clavier** : quand on tape, le clavier de l'iPad n'empêche pas de voir les résultats (le mini-lecteur se retire) ; la barre de recherche reste visible. **À noter si le clavier cache quelque chose** (l'affichage dans Kiosk Browser n'a pas pu être vérifié).
-- [ ] **Mini-lecteur** : titre, jaquette, progression ; ⏮ ⏯ ⏭ agissent ; toucher le titre ouvre le lecteur plein écran (barre de lecture : toucher pour se placer ; aléatoire, répéter).
-- [ ] **File** : le bouton « File » montre la file du serveur (la même que sur la Samsung) ; toucher une ligne y saute ; ✕ la retire ; « Vider ».
-- [ ] **Volume** : les 4 colonnes ont les bonnes valeurs ; glisser règle le volume du PC ; muet ; une colonne grisée = application absente.
-- [ ] Lancer une playlist **depuis la Samsung** : l'iPad voit la même file (bouton File) et la piste en cours.
-- [ ] Listes très longues (playlist de 500 à 2 000 titres) : le défilement reste fluide sur l'iPad Air 2 (les lignes se créent au fil de l'eau).
+## C3 (Samsung)
+**Recharger la page de la Samsung** (ou relancer l'app kiosque).
+- [ ] Onglet Deezer, toucher la recherche : le clavier s'ouvre **sans que l'app rétrécisse** ; la barre de recherche et le début des résultats restent visibles.
+- [ ] Fermer le clavier (touche « retour » de la tablette comprise) : l'app revient exactement comme avant, sans bande vide ni décalage.
+- [ ] Les autres endroits où l'on tape (par exemple les fenêtres des Raccourcis) : le champ reste visible.
+- [ ] Faire défiler les résultats clavier ouvert : si le bas de la liste est inaccessible sous le clavier, le noter.
 
-## 2 bis. Onglet Fanatec (S6) — iPad ET onglet Fanatec de la Samsung (même panneau)
-Les tests automatiques n'écrivent jamais sur la vraie base (faux serveur) : **ici, ce sont les seuls essais sur le vrai matériel.** Fermer l'app Fanatec / FanaLab avant.
-- [ ] Base **débranchée / éteinte** : écran « Base non connectée » avec la raison, aucun réglage (iPad et Samsung).
-- [ ] Base branchée : pastille « Connectée », voiture + profil identifiés, les **13 réglages** en 5 groupes (SEN, FFB, FFS / NDP, NFR, NIN / FOR, SPR, DPR, FEI / INT / BRF, BLI) avec les valeurs de la base.
-- [ ] Un appui sur + / − = **un pas**, la base change réellement (le volant le montre) ; maintien enfoncé = 4 pas par seconde, sauf SEN (un pas par appui) ; FFS Linear / Peak bascule.
-- [ ] Valeur modifiée en jaune, « profil xx » rappelé, message « n modifications non enregistrées ».
-- [ ] **Enregistrer dans le profil** : la confirmation liste les écarts ; après OK, le fichier .pws est mis à jour (sauvegarde faite avant). **Revenir au profil** : la base revient aux valeurs du .pws.
-- [ ] « Choisir le profil » : liste des profils, choix à la main.
-- [ ] Ouvrir l'app Fanatec pendant que l'onglet est affiché : message d'avertissement / écritures désactivées. Débrancher la base : retour à « Base non connectée ».
-- [ ] Sur l'iPad : la liste des 13 réglages défile bien (seulement 3 lignes visibles à la fois sur 768×921 : dites si c'est trop serré).
+## C4
+**Redémarrer le serveur Cockpit OS, puis recharger la Samsung et l'iPad.**
+- [ ] Samsung : Réglages › « Touches de la button box (iPad) » : la liste montre vos touches actuelles.
+- [ ] Changer une touche (la même que dans les commandes de LMU), enregistrer : la lettre change sur l'iPad (avec « Touches » affiché) et le bouton agit en jeu.
+- [ ] Essayer une combinaison (par exemple Ctrl + une lettre) et une touche F ou du pavé numérique : LMU la reconnaît-il ?
+- [ ] Le démarreur (touche maintenue) fonctionne toujours après changement de sa touche.
+- [ ] Redémarrer le serveur : les touches choisies sont conservées.
 
-## 2 ter. Diagnostic et pause du jeu (S7) — compagnon PC, onglet « Diagnostic »
-**Avant :** copier `DLL_Simhub/livraison/cockpitos_bridge_rules.json` vers `%LOCALAPPDATA%\CockpitOsBridge\cockpitos_bridge_rules.json` (rechargé à chaud par le plugin, **aucune nouvelle DLL**). Sans cela, les lignes « jeu lancé / pause » affichent « non transmis ».
-- [ ] L'onglet Diagnostic montre EN ATTENTE au repos, EN DIRECT en piste (avec « depuis x s ») ; âge de la dernière trame < 100 ms en piste.
-- [ ] Au menu / au garage : quels critères passent en ✘ ? (à noter : ils servent à régler la définition de « données cohérentes »).
-- [ ] **Pause** : en piste, ouvrir le menu pause de LMU. Que dit la ligne « jeu en pause (plugin) » : « en pause » seulement pendant la pause, ou toujours ? **Question 7 ci-dessous.** Si elle suit bien la pause, activer « Une pause du jeu met les tablettes en attente » et vérifier que l'iPad passe en attente puis revient seul.
-- [ ] Boutons **Forcer en direct / en attente / Automatique** : l'iPad et la Samsung suivent (la Samsung ouvre Endurance si les bascules automatiques sont activées).
-- [ ] Interrupteur « Bascules automatiques » : désactivé, forcer en direct ne déplace plus aucun écran.
+## D1 (iPad : nouveau design de Média et de la barre d'onglets)
+**Redémarrer le serveur, puis recharger la page de l'iPad** (au besoin, vider le cache de l'app kiosque).
+- [ ] Tailles : à côté de la Samsung, les éléments de Média paraissent-ils de la même famille ? Lisibles depuis le siège ? Boutons faciles à toucher ?
+- [ ] Barre d'onglets : capsule noire, onglet actif en rouge ; l'appui long sur l'icône **Course** affiche toujours les lettres des touches.
+- [ ] En-tête : heure et date justes.
+- [ ] Les playlists sont dans le **même ordre que sur la Samsung** (tri « Récentes ») ; le bouton de tri change l'ordre et le garde après rechargement.
+- [ ] « Mon Flow », recherche et filtres, playlist → pistes, lecteur (chevron du mini-lecteur), file, volumes : rien de coupé ni de chevauché.
+- [ ] Clavier ouvert : la barre de recherche et les résultats restent visibles.
+- [ ] Course et Fanatec fonctionnent comme avant (seule la barre du bas a changé).
 
-## 2 quater. Samsung — Endurance, colonne droite (R3a)
-**Avant :** copier `DLL_Simhub/livraison/cockpitos_bridge_rules.json` vers `%LOCALAPPDATA%\CockpitOsBridge\cockpitos_bridge_rules.json` (une seule copie pour S7 et R3a, aucune nouvelle DLL).
-- [ ] **Courbe des 10 derniers tours** : après quelques tours, la courbe montre les bons temps (le plus récent à droite) ; violet = meilleur de la série, orange = le plus lent. Sans la copie du fichier, elle se remplit seulement avec les tours vus depuis l'ouverture de la page.
-- [ ] **Prédit** : la valeur correspond à celle de SimHub (tour prédit).
-- [ ] **Relais** : « Tient jusqu'à l'arrivée » / « Arrêt dans N tours » cohérent avec votre carburant et l'énergie virtuelle ; « à ajouter » ; le repère d'arrêt sur la frise est au bon endroit. **Course à tours** et **course au temps** : le verdict reste juste (tours restants).
-- [ ] **Carburant / VE** : toujours lisible dans la version compacte (rien ne se chevauche).
-- [ ] Rien de cassé : classement, bandeau de session, drapeau jaune (bande), attente animée.
+## D2a (Fanatec sur l'iPad : deux vues et favoris)
+**Redémarrer le serveur, puis recharger l'iPad et la Samsung.** Sans la base : seul l'écran « Base non connectée » est visible. Les cases ci-dessous demandent la base **(copier d'abord vos profils `.pws`)**.
+- [ ] **D'abord, le défilement** : dans « Tous les réglages », faire défiler en posant le doigt **sur les boutons − et +** : **aucune valeur ne doit changer** sur la base. Même essai sur la Samsung. Si une valeur change, arrêter et le noter.
+- [ ] Un appui bref = un pas ; maintien immobile = pas répétés ; SEN et Linear / Peak : un seul changement par appui.
+- [ ] Étoiles : les choisir dans « Tous », les retrouver dans « Favoris » ; après redémarrage du serveur et rechargement de l'iPad, la liste et la dernière vue sont conservées.
+- [ ] Modifier un réglage hors favoris : la vue Favoris l'annonce (« dont 1 hors favoris »).
+- [ ] Lignes lisibles et boutons faciles à toucher.
 
-## 2 quinquies. Samsung — carte du circuit (R3b)
-**Avant :** **recopier** `DLL_Simhub/livraison/cockpitos_bridge_rules.json` vers `%LOCALAPPDATA%\CockpitOsBridge\cockpitos_bridge_rules.json` (le fichier a 6 nouvelles lignes `trackMap.*`).
-- [ ] Sur un circuit jamais roulé : la carte affiche « tracé en cours d'enregistrement · NN % » ; roulez **un tour complet** (hors stands) : la progression monte jusqu'à 95 %, puis le tracé apparaît. Le fichier est dans `data/tracks/`.
-- [ ] Le tracé **ressemble au circuit** (bonne forme ; notez s'il est retourné ou tourné : dites-moi comment).
-- [ ] **Votre voiture** (point blanc cerclé) suit bien votre position sur le tracé, dans le bon sens ; elle est bien à la ligne de départ quand vous y êtes.
-- [ ] **Autres voitures** (course avec adversaires) : points rouges (HY), bleus (P2), blancs (GT3) ; ils avancent comme en piste ; vous n'êtes pas dessiné deux fois.
-- [ ] Au changement de circuit : la carte repart de zéro (message) puis charge le tracé du nouveau circuit.
-- [ ] Rien ne chevauche dans le bloc carburant / VE (version compacte).
+## D2b (curseur de rotation SEN) — JAMAIS essayé sur la vraie base
+**Avant :** copier vos profils `.pws` ; **voiture à l'arrêt, mains hors du volant ou posées sans forcer**, jeu hors piste ; redémarrer le serveur et recharger les tablettes. Faire d'abord les essais D2a.
+- [ ] **Petit écart d'abord** : 900° → 880° (2 pas). La base affiche-t-elle bien 880° ? Le volant se comporte-t-il normalement ?
+- [ ] Glisser le curseur puis « Annuler » : **rien ne change** sur la base.
+- [ ] 900° → 820° puis **Arrêter** en cours : le changement s'arrête aussitôt ; la valeur de la base est celle affichée.
+- [ ] Pendant un changement, **quitter l'onglet Fanatec** : le changement s'arrête (vérifier la valeur en revenant).
+- [ ] Pendant un changement, l'arrêter **depuis la Samsung**.
+- [ ] Changer la rotation **au volant** pendant un changement : il s'arrête et ne réécrit rien par-dessus.
+- [ ] Un grand écart (900° → 540°) : durée réelle (estimée à 22 s) ? Un message d'anomalie, un blocage, un comportement bizarre du volant ?
+- [ ] Au moindre doute : « Arrêter », puis noter le message affiché.
 
-## 3. iPad — en roulant (LMU, en piste)
-- [ ] **Lancer une session** : l'iPad (et la Samsung) passent tout seuls sur Course / Endurance au bout d'environ 250 ms de données cohérentes. **Quitter la piste ou fermer le jeu** : écran d'attente animé (anneau + points, jeu détecté, durée, circuit) sans changer d'onglet ; on peut toujours changer d'onglet.
-- [ ] Pas de clignotement parasite de l'écran d'attente en roulant (250 ms = environ 3 trames : si ça clignote sur un à-coup du jeu, le dire, c'est une constante à ajuster).
-- [ ] L'onglet Course reste utilisable (button box, cadran) ; la Samsung reste sur Endurance quand l'attente revient.
-- [ ] Pneus : température carcasse plausible (bleu < 76 °C, rouge > 95 °C) et usure (ambre < 75 %). **L'ordre des roues est-il juste ?** (AVG en haut à gauche, AVD en haut à droite, ARG / ARD en bas.)
-- [ ] Électronique : les 8 cases (ABS, BB, BB-MIG, TC, TC-SLIP, TC-CUT, ARB AV, ARB AR) correspondent au jeu ; ARB affiche le libellé du jeu (« P4 »…).
-- [ ] Changer TC au volant : le cadran apparaît 2 s avec **« sur 11 »** (ou le maximum de la voiture).
-- [ ] Boutons qui suivent l'état du jeu : Phares (blanc quand allumés), Limiteur (ambre), Essuie-glace (mode), **Contact** (blanc contact mis), **Démarreur** (blanc pendant le démarrage).
-- [ ] **Demande d'arrêt** : demander l'arrêt dans le jeu → le bouton passe-t-il en **bleu** ? Si non : sur le PC, ouvrir `http://127.0.0.1:8000/telemetry/latest`, chercher `"pitState"` juste après la demande et **noter la valeur exacte** (ex. « REQUEST », « REQUESTED », un nombre…).
-- [ ] Mode nuit : passe tout seul la nuit sur la piste (20 h → 7 h, heure de piste) ; le bouton force l'inverse. Les seuils vous conviennent ?
+## D3 (iPad : onglet Course, nouveau style)
+- [ ] En piste : pneus et électronique lisibles d'un coup d'œil depuis le siège ; le cadran de réglage s'affiche toujours 2 s.
+- [ ] Les boutons sont faciles à trouver et à toucher sans le contour blanc ; un bouton actif (blanc, orange, bleu) se voit tout de suite.
+- [ ] Limiteur : orange et « activé » quand il est en route. Demande d'arrêt en bleu. Essuie-glaces : le libellé suit le jeu.
+- [ ] Le mode nuit reste lisible la nuit.
+- [ ] Appui long sur l'icône Course : les lettres des touches s'affichent sur les boutons.
 
-## 4. iPad — button box (LMU au premier plan sur le PC)
-- [ ] Chaque bouton fait l'effet voulu : Limiteur, Phares, Essuie-glace, Demande d'arrêt, Reset FFB, Contact, Échap.
-- [ ] Démarreur : la touche reste enfoncée tant que le doigt est posé (le moteur démarre en maintenant).
-- [ ] Basculer sur une autre fenêtre du PC (Alt+Tab) puis appuyer : bandeau orange « Touche non envoyée : … n'est pas au premier plan », et rien n'est tapé ailleurs.
-- [ ] Réactivité : la touche part bien dès que le doigt touche (pas de retard gênant) ?
-- [ ] Appui long (0,6 s) sur l'onglet « Course » de l'iPad : les lettres apparaissent / disparaissent sur les boutons.
+## Phase 5 : nouveau dash Samsung (2026-12-04)
+**Avant :** redémarrer Cockpit OS, recharger la tablette.
+- [ ] Depuis le siège : message de l'ingénieur lisible d'un coup d'œil ; classement lisible.
+- [ ] Essais, qualification, course : la bonne disposition s'affiche.
+- [ ] Écarts colorés : rouge quand vous êtes plus lent que le pilote.
+- [ ] Trafic : les voitures juste devant et derrière sont les bonnes ; les écarts « ≈ » sont crédibles.
+- [ ] Pluie ou dégâts en course : le bas de droite passe à météo / piste / dégâts.
+- [ ] La Samsung reste fluide ; « Touches », « ✕ » et les filtres répondent au doigt.
 
-## 5. Samsung — Endurance (refonte R1 + R2)
-- [ ] Ouvrir Endurance (Automobile › Endurance) : style Nothing, onglets Course · Média · Fanatec, puce « Course · <circuit> », Touches, Quitter. Rien de coupé ni de mal aligné sur la vraie tablette ?
-- [ ] Sans jeu : page Course = « En attente du jeu » ; Média et Fanatec restent utilisables.
-- [ ] Toucher Média / Fanatec / Course sur la Samsung → l'iPad suit (Média = onglet Média de l'iPad ; Fanatec = l'iPad reste en vue Course). Et l'inverse depuis les onglets du bas de l'iPad.
-- [ ] Bouton « Touches » de la Samsung : les lettres s'affichent / disparaissent sur l'iPad.
-- [ ] Bandeau de session en roulant : Position « P9 /24 » + catégorie et position de classe, Temps restant, Tour, Heure (de piste), Piste · air + pastille du drapeau, Batterie (10 cases, rouge sous 20 %).
-- [ ] Drapeau jaune : une **bande jaune** apparaît en haut de l'écran et la pastille indique « Jaune ».
-- [ ] Classement (en course, plusieurs voitures) : le 1er, « ··· », puis vous et 4 voitures devant / derrière ; votre ligne en blanc ; « STAND » pour une voiture aux stands ; « +N T » pour une voiture à un tour ou plus.
-- [ ] Filtres HY / P2 / GT3 : la bonne catégorie (couleur de liseré : HY rouge, P2 bleu, GT3 blanc) ; avec une autre catégorie que la vôtre, ses 9 premières puis « ··· » et votre ligne en bas.
-- [ ] Glisser à gauche / droite sur le bandeau de session : change de page.
+## Limites de piste (2026-12-04)
+**Avant :** recopier les règles de livraison, redémarrer Cockpit OS. Noter à chaque fois le tour et les points affichés par le jeu.
+- [ ] Deux tours propres.
+- [ ] Coupe légère (petits points), un tour propre, une autre coupe légère.
+- [ ] Continuer jusqu'au plafond de la séance (noter ce plafond), recevoir la drive-through.
+- [ ] La purger sans excès de vitesse.
 
-## 5 bis. File d'attente musicale (S4, sur le serveur) — Samsung, onglet Deezer, Deezer Desktop lancé
-- [ ] Ouvrir une playlist, toucher une piste au milieu : elle se lance, la piste est surlignée dans la liste, la lecture enchaîne toute seule sur la suivante à la fin du morceau.
-- [ ] « Tout lire » d'une playlist ou d'un album : démarre à la première piste et enchaîne.
-- [ ] Boutons **Suivant / Précédent** du lecteur plein écran, de la notch et du tableau de bord : ils font avancer / reculer dans la file (et la piste surlignée suit). Sans file (musique lancée à la main dans Deezer), ils agissent sur le lecteur comme avant.
-- [ ] Lancer une piste depuis la **recherche** pendant qu'une file est active : elle se lance et **la file ne reprend pas la main** (avant S4, la file « reprenait » au bout de quelques secondes).
-- [ ] « À suivre » du lecteur plein écran : montre les 4 pistes suivantes de la file.
-- [ ] **Fermer tous les écrans** (tablettes éteintes) pendant que la musique joue : l'enchaînement continue (le serveur suit la lecture seul).
-- [ ] Recharger la page de la Samsung en cours de lecture : la piste en cours est toujours surlignée (l'état de la file vient du serveur).
-- [ ] (À noter) Si l'enchaînement saute, double ou s'arrête trop tôt : noter le titre, ce qui était à l'écran, et l'heure (le journal du serveur contient les lignes « [File] … »).
+## Phase 3 : données de l'ingénieur (2026-12-04)
+**Avant :** recopier les règles de livraison, redémarrer Cockpit OS. Réglages du jeu : dégâts activés, météo avec pluie.
+- [ ] Course courte avec pluie annoncée ou en cours.
+- [ ] Un choc volontaire (avant, puis un côté) : noter ce que le jeu affiche (aéro, suspension, durée de réparation).
+- [ ] Sortir des limites de piste jusqu'à une pénalité ; la purger.
+- [ ] Un passage aux stands : noter la durée annoncée par le jeu.
 
-## 6. À relever pour la suite (R3)
-- [ ] **Catalogue SimHub pendant une vraie course** (plusieurs voitures, plusieurs catégories), même méthode que le fichier du 20/11 (`SimHub-property-catalog_….json`) : sert à confirmer les noms des catégories, le classement et le meilleur tour de la session.
+## Phase 2 : classement et carte (2026-12-04)
+**Avant :** recopier les règles de livraison, redémarrer Cockpit OS, recharger les pages.
+- [ ] Essais : toutes les voitures au classement, noms des pilotes, meilleurs tours identiques à ceux du jeu.
+- [ ] Course : ordre et écarts identiques au jeu ; pilotes aux stands marqués « STAND » ; voitures à un tour.
+- [ ] Carte : le tracé apparaît après 3 ou 4 tours, les points avancent au bon endroit.
+- [ ] La Samsung reste fluide avec 38 voitures.
 
-- [ ] **3 relevés pour définir « données cohérentes »** (voir [TRANSITIONS.md](TRANSITIONS.md) § 4), SimHub + plugin actifs : ouvrir
-  `http://127.0.0.1:8000/telemetry/latest` et **copier le texte complet** dans trois fichiers (ou me le coller) :
-  1. LMU dans le **menu principal** (aucune session lancée) ;
-  2. dans le **garage, moteur coupé** (session lancée) ;
-  3. **en piste**.
-  Idéal : relever aussi quand le jeu est **en pause** (Échap en solo).
+## Boîte noire et phase 0 (2026-12-04)
+**Avant :** SimHub fermé, recopier `DLL_Simhub/livraison/cockpitos_bridge_rules.json` dans `%LOCALAPPDATA%\CockpitOsBridge\` ; redémarrer le serveur ; recharger les deux tablettes.
+- [ ] Compagnon, onglet Diagnostic : la carte « Boîte noire » est là, « Enregistrer tout seul » activé.
+- [ ] Jouer : une séance d'essais, une qualification, une course, **avec d'autres voitures** ; si possible une avec pluie et un choc. Rien à faire de plus : le relevé démarre et se ferme seul.
+- [ ] Pendant ou après : noter à voix haute ce qui ne va pas (écran, moment), cela suffit pour retrouver l'instant dans le relevé.
+- [ ] Noms « Le Mans Ultimate » et « Forza Horizon 5 » sur la Samsung.
+- [ ] iPad : électronique en trois blocs lisible depuis le siège ; la case change de couleur quand un réglage change.
 
-> ⚠ Depuis le 2026-11-25, une nouvelle architecture est proposée (2 modes, onglets Média / Course / Fanatec sur l'iPad,
-> Endurance en page unique, bascules automatiques — voir [TRANSITIONS.md](TRANSITIONS.md)). Dans la section 5, **ne testez pas** les
-> lignes sur les onglets Média / Fanatec de la Samsung ni la synchronisation des onglets : elles vont disparaître.
-> Le reste (iPad, button box, bandeau de session, classement, drapeau) reste valable.
+## Base Fanatec (jamais essayée avec le nouveau panneau)
+**D'abord, copier vos profils `.pws` en lieu sûr.** Fermer l'app Fanatec / FanaLab. Mêmes essais sur l'iPad et sur l'onglet Fanatec de la Samsung.
+- [ ] Base éteinte : « Base non connectée » avec la raison, aucun réglage.
+- [ ] Base allumée : voiture, profil et les 13 réglages avec les valeurs de la base.
+- [ ] Un appui sur + / − = un pas réel ; maintien = 4 pas par seconde, sauf SEN ; FFS Linear / Peak.
+- [ ] « Enregistrer dans le profil » : la confirmation liste les écarts, le fichier est mis à jour. « Revenir au profil » : la base reprend les valeurs.
+- [ ] Choix du profil à la main ; app Fanatec ouverte (écritures bloquées) ; base débranchée.
+- [ ] Sur l'iPad : la liste des réglages est-elle trop serrée ?
 
-## 7. Questions (répondez simplement à côté)
-1. **Écart du classement** : la colonne « Écart » doit-elle être l'écart au **leader général** ou au **leader de la catégorie** ? (Le plugin donne `timeBehindLeader` de lmuDataPlugin ; à vérifier en course : regardez si une GT3 a un écart de quelques secondes alors qu'elle est loin derrière les Hypercar.)
-2. Le **temps restant** du bandeau correspond-il à celui du jeu (même valeur, même format « 3:41:12 ») ?
-3. Kiosk Browser en **plein écran** (récupère 103 px en haut de l'iPad) : voulez-vous l'activer ? Le combiné s'adapte dans les deux cas.
-4. Page Média de la Samsung : voulez-vous la **file d'attente** de la maquette (prochains morceaux) en plus du lecteur et des volumes ?
-5. Le **bas d'écran** (réglages TC/ABS… + batterie) reste sur la page Média de la Samsung : à garder ou à retirer (les réglages sont sur l'iPad) ?
-6. **Réglage des touches depuis la Samsung** (un écran pour changer les touches sans éditer le fichier) : utile maintenant, ou plus tard ?
-7. **Pause (S7)** : la ligne « jeu en pause (plugin) » du diagnostic vaut-elle « en pause » seulement pendant la pause de LMU (et « pas en pause » en piste, au garage, au menu) ?
-8. **Carte du circuit (R3b)** : voulez-vous la carte (voitures sur le tracé) ? Elle demande un relevé SimHub en piste (positions des voitures) et l'enregistrement du tracé de chaque circuit (un tour). Sinon la colonne droite reste telle quelle.
-9. **Carte (R3b)** : un circuit a-t-il plusieurs configurations avec le **même nom** dans SimHub (ex. circuit complet / court) ? Si oui, elles partageraient un tracé : dites-moi lesquelles.
+## Reportés (à reprendre ensemble)
+- [ ] **Classement** : ne fonctionne pas en jeu. Il faut un relevé SimHub pendant une course avec des adversaires.
+- [ ] **Carte du circuit** : ne fonctionnait pas à l'essai (règles `trackMap` absentes sur un des PC). Vous fournirez des plans de circuits, avec leurs variantes ; il faudra aussi le point de départ et le sens de chacun.
+- [ ] **Relevés SimHub** : catalogue des propriétés en course ; `http://127.0.0.1:8000/telemetry/latest` au menu, au garage et en piste.
+
+## Questions ouvertes
+1. **Écart du classement** : par rapport au leader général ou au leader de la catégorie ?
+2. **Pause** : la pause fonctionne ; faut-il activer « pause = attente » par défaut ? (Aujourd'hui : désactivé tant qu'on ne le coche pas.)
+3. **Garage** : les pneus y sont à 0, les tablettes restent en attente. Par défaut : on garde.
