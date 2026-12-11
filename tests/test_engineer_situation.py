@@ -33,8 +33,11 @@ s = run(eng({"autonomyLaps": 1.6}), BASE)["situation"]
 check(s is None, "autonomie de 1,6 tour (au-delà d'un tour + réserve) : pas encore")
 s = run(eng({"stops": 0}), BASE)["situation"]
 check(s is None, "fin sans arrêt : rien")
+# Essais en jeu du 2026-12-11 : hors course aussi, « Rentrez » dès que l'ingénieur a une quantité à remettre pour finir la séance
 s = run(eng(kind="qualifying"), BASE)["situation"]
-check(s is None, "hors course : pas de « Rentrez »")
+check(s and s["kind"] == "pit" and s["need"] == "+42 %", f"hors course, quantité connue : « Rentrez ce tour » ({s})")
+s = run(eng({"refuelVePercent": None, "refuelLiters": None}, kind="qualifying"), BASE)["situation"]
+check(s is None, "hors course, rien à remettre (la séance finit avant la panne) : pas de « Rentrez »")
 s = run(eng(), dict(BASE, pitMenu={"virtualEnergy": 30.0, "virtualEnergyText": "30%", "tyreFL": "Medium", "tyreFR": "Medium"}))["situation"]
 check(s["menu"] == "30%" and s["needOver"] is True and s["tyres"] == "2 pneus", f"menu trop court : besoin en orange, texte du jeu tel quel ({s})")
 s = run(eng(), {"fuel": {"ersPercent": 4.0}})["situation"]

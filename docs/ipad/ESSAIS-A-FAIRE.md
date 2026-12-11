@@ -97,6 +97,14 @@
 - [ ] Continuer jusqu'au plafond de la séance (noter ce plafond), recevoir la drive-through.
 - [ ] La purger sans excès de vitesse.
 
+## Corrections après les premiers essais (2026-12-11)
+**Avant :** `git pull` ; SimHub fermé, recopier `DLL_Simhub/livraison/cockpitos_bridge_rules.json` dans `%LOCALAPPDATA%\CockpitOsBridge\` ; redémarrer Cockpit OS ; recharger les deux tablettes.
+- [ ] iPad, Hypercar : changer l'antiroulis avant et arrière au volant → la case suit (et le cadran s'affiche).
+- [ ] iPad : changer la carte moteur → « Deploy » suit.
+- [ ] Changer la regen plusieurs fois, appuyer sur Repère, puis `python tools/diagnostic.py` : laquelle de `electronics.regenNative` / `electronics.regenLovely` a bougé ?
+- [ ] Samsung, essais ou qualif : les trois barres comparent à vos meilleurs secteurs de la séance (vert sur un nouveau meilleur secteur).
+- [ ] Essais : rouler jusqu'à la réserve → « Rentrez ce tour » avec « Il faut au moins + … » et le message rouge « …, remettez + … » (dit une fois par la voix).
+
 ## Dash simplifié, phase 6 : autour (2026-12-11)
 **Avant :** SimHub fermé, recopier `DLL_Simhub/livraison/cockpitos_bridge_rules.json` dans `%LOCALAPPDATA%\CockpitOsBridge\` (départ, batterie) ; redémarrer Cockpit OS ; recharger les deux tablettes.
 - [ ] Course avec départ lancé : « TOUR DE FORMATION » (place, pneus, freins) puis « DÉPART » avec les feux qui s'allument, puis la page normale au vert.

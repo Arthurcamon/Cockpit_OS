@@ -142,7 +142,7 @@ window.Endurance = (function () {
 
   // ── Bloc gauche, qualif / essais : meilleur tour, secteurs, carburant ──
   function renderSess(d) {
-    var s = d.session || {}, mine = eng(d).lastSectors || [], v = vals(d), f = d.fuel || {}, i;
+    var s = d.session || {}, mine = eng(d).lastSectors || [], bests = eng(d).bestSectors || [], v = vals(d), f = d.fuel || {}, i;
     setText('en-best', lapTime(s.bestLapTimeSeconds));
     // Phase 4 : tour idéal (somme de vos meilleurs secteurs) et écart à la pole de votre catégorie ; rouge = encore plus lent que la pole
     setText('en-ideal-v', 'idéal ' + (isNum(v.idealLap) ? lapTime(v.idealLap) : '--'));
@@ -156,13 +156,11 @@ window.Endurance = (function () {
     var bi = $('en-delta-i'), left = (dl !== null && dl < 0 ? 50 - half : 50) + '%';
     if (bi && bi._enL !== left) { bi._enL = left; bi.style.left = left; }
     setWidth('en-delta-i', Math.round(half * 10) / 10);
+    // Essais en jeu (2026-12-11) : référence = VOS meilleurs secteurs de la séance (ingénieur), plus ceux du plugin ; barres de même largeur
     for (i = 0; i < 3; i++) {
-      var ref = s['sector' + (i + 1) + 'BestSeconds'], last = mine[i], has = isNum(ref) && isNum(last) && ref > 0 && last > 0, delta = has ? last - ref : 0;
+      var ref = bests[i], last = mine[i], has = isNum(ref) && isNum(last) && ref > 0 && last > 0, delta = has ? last - ref : 0;
       setText('en-sec' + (i + 1) + '-v', has ? signed(delta, 2) : '--');
-      var box = $('en-sec' + (i + 1));
-      setCls(box, 'en-sec' + (has ? (delta > 0.0005 ? ' is-slow' : ' is-fast') : ''));
-      var grow = isNum(ref) && ref > 0 ? ref.toFixed(1) : '1';
-      if (box && box._flex !== grow) { box._flex = grow; box.style.flex = grow + ' 1 0px'; }
+      setCls($('en-sec' + (i + 1)), 'en-sec' + (has ? (delta > 0.0005 ? ' is-slow' : ' is-fast') : ''));
     }
     var pct = hasVE(d) ? f.ersPercent : (isNum(f.liters) && isNum(f.maxCapacity) && f.maxCapacity > 0 ? 100 * f.liters / f.maxCapacity : 0);
     setWidth('en-tank-i', Math.round(clampPct(pct)));

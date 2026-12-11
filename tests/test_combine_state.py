@@ -14,7 +14,7 @@ check(light["fuel"] == {"liters": 16.9} and light["engineer"] and light["hyperca
       and light["tires"]["fl"]["compound"] == "M" and "standings" not in light and "psi" not in light["tires"]["fl"], "flux iPad : carburant, catégorie, ingénieur ; pas le classement")
 
 ELEC = {"tc": 4, "tcMax": 11, "tcSlip": 5, "tcCut": 3, "abs": 3, "brakeBias": 54.2, "brakeMigration": 2, "frontAntiSway": 4, "rearAntiSway": 1,
-        "engineMap": 7, "regenSetting": 5}
+        "engineMap": 7, "motorMap": 3, "regenSetting": 5}
 VISIBLE = {"HY": ["tc", "tcs", "tcc", "bb", "bbm", "arbf", "arbr"], "LMP2": ["tc", "tcs", "tcc", "bb", "bbm"], "LMP3": ["tc", "tcs", "tcc", "bb", "bbm"],
            "GT3": ["tc", "tcs", "tcc", "abs", "bb"], "GTE": ["tc", "tcs", "tcc", "bb"], None: ["tc", "tcs", "tcc", "abs", "bb", "bbm", "arbf", "arbr"]}
 
@@ -76,11 +76,14 @@ with sync_playwright() as p:
         page.screenshot(path=str(OUT / f"combine-simplifie-{cat or 'inconnue'}.png"))
 
     show(frame("HY"))
-    check(t("mid-cap") == "Batterie" and t("mid-v") == "62" and t("mid-deploy") == "7" and t("mid-regen") == "5" and t("mid-2") == "41" and visible("mid-dr"),
+    check(t("mid-cap") == "Batterie" and t("mid-v") == "62" and t("mid-deploy") == "3" and t("mid-regen") == "5" and t("mid-2") == "41" and visible("mid-dr"),
           f"Hypercar : batterie, deploy, regen, VE ({t('mid-v')} {t('mid-deploy')} {t('mid-regen')} {t('mid-2')})")
     check(ev("document.getElementById('mid-bar').style.width") == "62%", "Hypercar : barre de la batterie")
     check(not small_labels(), f"libellés d'au moins 17 px ({small_labels()})")
-    show(frame("HY", battery=None, elec={"engineMap": None, "regenSetting": None}))
+    # Essai en jeu du 2026-12-11 : la carte moteur (mMotorMap) suit vos réglages, engineMap restait figé à 80 → deploy = carte moteur
+    show(frame("HY", elec={"motorMap": None}))
+    check(t("mid-deploy") == "7", f"deploy : engineMap faute de carte moteur ({t('mid-deploy')})")
+    show(frame("HY", battery=None, elec={"engineMap": None, "motorMap": None, "regenSetting": None}))
     check(t("mid-v") == "—" and t("mid-deploy") == "—" and t("mid-regen") == "—" and t("mid-2") == "41", "Hypercar sans batterie transmise : « — »")
     show(frame("GT3"))
     check(t("mid-cap") == "Énergie" and t("mid-v") == "41" and t("mid-2") == "6,4" and not visible("mid-dr"), f"GT3 : énergie virtuelle et tours ({t('mid-v')} {t('mid-2')})")

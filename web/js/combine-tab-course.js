@@ -79,7 +79,9 @@
       cellBox.hidden = !show;
       if (!show) return;
       count[def[1]]++;
-      var txt = num(max) && max === 0 ? '—' : (label || fmt(raw, def[3]));    // pas d'ABS sur la voiture (maximum 0) : « — »
+      // Essai en jeu (2026-12-11) : le libellé du jeu (« P16 », « D-P2 ») reste celui du garage, le chiffre suit vos réglages :
+      // le chiffre d'abord ; le libellé seulement à 0 (barre détachée) ou sans chiffre
+      var txt = num(max) && max === 0 ? '—' : (label && !(num(raw) && raw > 0) ? label : fmt(raw, def[3]));    // pas d'ABS (maximum 0) : « — »
       next[k] = txt;
       var cell = cellBox.querySelector('.num');
       cell.textContent = txt;
@@ -158,7 +160,9 @@
     if (kind === 'batt') {
       txt('mid-cap', 'Batterie'); txt('mid-v', batt === null ? '—' : String(Math.round(batt))); txt('mid-u', '%');
       $('#mid-bar').style.width = pct(batt) + '%';
-      txt('mid-deploy', num(el.engineMap) ? String(Math.round(el.engineMap)) : '—');
+      // Essai en jeu (2026-12-11) : la carte moteur (mMotorMap) suit vos réglages ; engineMap restait figé
+      var dep = num(el.motorMap) ? el.motorMap : el.engineMap;
+      txt('mid-deploy', num(dep) ? String(Math.round(dep)) : '—');
       txt('mid-regen', num(el.regenSetting) ? String(Math.round(el.regenSetting * 10) / 10).replace('.', ',') : '—');
       txt('mid-2', ve === null ? '—' : String(Math.round(ve))); txt('mid-2u', '% VE');
     } else if (kind === 've') {

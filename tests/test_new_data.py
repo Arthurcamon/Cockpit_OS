@@ -11,7 +11,7 @@ from _common import BASE, ROOT, check, finish
 from core.telemetry import TelemetryIngestModel
 
 rules = ROOT.parent / "DLL_Simhub" / "livraison" / "cockpitos_bridge_rules.json"
-NEW = ("damage.", "weather.", "penalties.", "pit.", "tyreOptimal.", "session.lapInvalidated", "pitMenu.", "fuel.", "session.currentLapTimeSeconds", "session.gamePhase", "session.startLight", "session.redLights", "electronics.motorMap")
+NEW = ("damage.", "weather.", "penalties.", "pit.", "tyreOptimal.", "session.lapInvalidated", "pitMenu.", "fuel.", "session.currentLapTimeSeconds", "session.gamePhase", "session.startLight", "session.redLights", "electronics.motorMap", "electronics.regenNative", "electronics.regenLovely")
 SAMPLE = {"num": 1.5, "int": 2, "bool": True, "str": "Dry"}
 
 
@@ -55,6 +55,8 @@ if rules.is_file():
           and src("session.redLights")[:1] == ["DataCorePlugin.GameRawData.Scoring.mScoringInfo.mNumRedLights"]
           and src("fuel.batteryPercent")[:1] == ["DataCorePlugin.GameRawData.PlayerNativeTelemetry.mBatteryChargeFraction"]
           and src("electronics.motorMap")[:1] == ["DataCorePlugin.GameRawData.PlayerNativeTelemetry.mMotorMap"], "phase 6 : départ et batterie")
+    check(src("electronics.regenNative")[:1] == ["DataCorePlugin.GameRawData.PlayerNativeTelemetry.mRegen"]
+          and src("electronics.regenLovely")[:1] == ["LovelyPlugin.TeamLINQ.Vehicle.Regen"], "essais du 2026-12-11 : deux sources de regen à comparer")
 else:
     print("(livraison absente sur ce PC : correspondance règles / serveur non vérifiée)")
 

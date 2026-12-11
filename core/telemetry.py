@@ -30,6 +30,8 @@ class ElectronicsData(BaseModel):
     rearAntiSway: Optional[float] = None
     brakeMigration: Optional[float] = None
     regenSetting: Optional[float] = None
+    regenNative: Optional[float] = None               # essais du 2026-12-11 : sources de regen à comparer (VM_REGEN_LEVEL reste figé)
+    regenLovely: Optional[float] = None
     electricBoostPowerKw: Optional[float] = None
     electricBoostState: Optional[int] = None
     deploySetting: Optional[float] = None

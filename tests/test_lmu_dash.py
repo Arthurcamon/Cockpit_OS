@@ -24,12 +24,12 @@ VALUES = {"fuelPerLap": 2.64, "vePerLap": 2.9, "paceSeconds": 112.5, "paceEstima
 def frame(kind="Race", message=("arret", "white", "Rentrez dans 6 tours, à la fin du tour 18", "Carburant limitant. À remettre : 38 L. 1 arrêt."), **extra):
     engineer = {"session": {"Race": "race", "Practice": "practice", "Qualifying": "qualifying"}[kind], "values": dict(VALUES),
                 "stintLaps": [[5 + i, t] for i, t in enumerate([112.4, 112.1, 112.0, 112.2, 112.5, 112.7, 112.9, 113.1])],
-                "lastSectors": [28.45, 52.39, 30.895],
+                "lastSectors": [28.45, 52.39, 30.895], "bestSectors": [28.412, 52.077, 30.913],
                 "message": None if message is None else dict(zip(("key", "level", "title", "reason"), message))}
     f = {"engineer": engineer, "standings": json.loads(json.dumps(STANDINGS)),
          "session": {"type": kind, "trackName": "Le Mans", "timeLeftSeconds": 2292, "position": 9, "lap": 12, "totalLaps": 33, "timeOfDay": "16:48",
                      "airTemp": 24.4, "trackTemp": 31.2, "flag": "", "lastLapTimeSeconds": 112.104, "bestLapTimeSeconds": 111.684,
-                     "sector1BestSeconds": 28.412, "sector2BestSeconds": 52.077, "sector3BestSeconds": 30.913,
+                     "sector1BestSeconds": 20.0, "sector2BestSeconds": 40.0, "sector3BestSeconds": 20.0,    # plugin : ignoré (essais du 2026-12-11)
                      "sector1SessionBestSeconds": 28.322, "sector2SessionBestSeconds": 51.697, "sector3SessionBestSeconds": 30.865},
          "fuel": {"liters": 16.9, "ersPercent": 41.0, "maxCapacity": 90}, "hypercarBatteryPercent": 62,
          "tires": {c: {"wear": 71 if c == "fl" else 80} for c in ("fl", "fr", "rl", "rr")},
@@ -115,7 +115,11 @@ with sync_playwright() as p:
     check([text("en-stype"), text("en-s-tl"), text("en-s-lapn") + text("en-s-laps"), text("en-s-lapl")] == ["Qualif", "0:38:12", "11", "tours"], "qualif : en-tête")
     check(text("en-best") == "1:51.684" and "is-violet" in cls("en-best"), "meilleur tour en violet")
     secs = [text(f"en-sec{i}-v") + ":" + cls(f"en-sec{i}") for i in (1, 2, 3)]
-    check(secs == ["+0,04:en-sec is-slow", "+0,31:en-sec is-slow", "−0,02:en-sec is-fast"], f"secteurs colorés ({secs})")
+    check(secs == ["+0,04:en-sec is-slow", "+0,31:en-sec is-slow", "−0,02:en-sec is-fast"], f"secteurs colorés contre vos meilleurs secteurs ({secs})")
+    # Essais en jeu du 2026-12-11 : référence écrite en clair, trois barres de même largeur
+    check(text("en-sec-cap") == "Dernier tour, secteur par secteur, contre votre meilleur secteur de la séance", f"légende des secteurs ({text('en-sec-cap')})")
+    widths = ev("[1,2,3].map(i => Math.round(document.getElementById('en-sec' + i).getBoundingClientRect().width))")
+    check(max(widths) - min(widths) <= 1, f"trois barres de même largeur ({widths})")
     check(text("en-tank") == "carburant : 6 tours" and visible("en-tank"), f"jauge carburant ({text('en-tank')})")
     check(text("en-pace-t") == "Vos tours" and text("en-pace-r") == "violet = meilleur" and not visible("en-auto"), "courbe « Vos tours », pas d'autonomie")
     r = rows()

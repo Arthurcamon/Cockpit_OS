@@ -17,8 +17,8 @@ from _common import BASE, OUT, TOKEN, check, finish
 errors, sent = [], []
 
 
-def frame(tc=4, tc_max=None, lights=True, limiter=False, tod="14:32", ignition=True, starter=False, pit="NONE", arb=None):
-    elec = {"tc": tc, "tcSlip": 5, "tcCut": 3, "abs": 3, "brakeBias": 54.2, "brakeMigration": 2, "frontAntiSway": 4, "rearAntiSway": 6}
+def frame(tc=4, tc_max=None, lights=True, limiter=False, tod="14:32", ignition=True, starter=False, pit="NONE", arb=None, arb_raw=(4, 6)):
+    elec = {"tc": tc, "tcSlip": 5, "tcCut": 3, "abs": 3, "brakeBias": 54.2, "brakeMigration": 2, "frontAntiSway": arb_raw[0], "rearAntiSway": arb_raw[1]}
     if tc_max is not None:
         elec["tcMax"] = tc_max
     if arb:
@@ -137,12 +137,14 @@ with sync_playwright() as p:
     dial = ev("[document.getElementById('zone').classList.contains('show-dial'), document.getElementById('dial-l').textContent, document.getElementById('dial-v').textContent, document.getElementById('dial-r').textContent]")
     check(dial[0] and dial[1] == "TC" and dial[2] == "5" and "sur 11" in dial[3], f"TC 4 → 5 : cadran « sur 11 » ({dial})")
     # Boutons à l'état réel, libellés ARB du jeu
-    stream(0.4, frame(tc=5, tc_max=11, limiter=True, ignition=False, starter=True, pit="REQUEST", arb=("P4", "Detached")))
+    # Essai en jeu du 2026-12-11 : le libellé du jeu (« P16 ») reste celui du garage, le chiffre suit le réglage → le chiffre d'abord,
+    # le libellé seulement pour 0 (barre détachée) ou sans chiffre
+    stream(0.4, frame(tc=5, tc_max=11, limiter=True, ignition=False, starter=True, pit="REQUEST", arb=("P16", "Detached"), arb_raw=(14, 0)))
     d = ev("""({cls: Object.fromEntries([...document.querySelectorAll('.bbx [data-b]')].map(b => [b.dataset.b, b.className])),
         arb: [document.querySelector('[data-e=arbf] .num').textContent, document.querySelector('[data-e=arbr] .num').textContent]})""")
     check("amber" in d["cls"]["pit_limiter"] and "on" not in d["cls"]["ignition"].split() and "on" in d["cls"]["starter"].split() and "blue" in d["cls"]["pit_request"].split(),
           "boutons : limiteur ambre, contact coupé, démarreur actif, arrêt demandé bleu")
-    check(d["arb"] == ["P4", "Detached"], f"ARB : libellés du jeu ({d['arb']})")
+    check(d["arb"] == ["14", "Detached"], f"ARB : chiffre en direct, libellé du jeu pour une barre détachée ({d['arb']})")
 
     # Mise en page : tout tient dans 921 px, boutons ≥ 88 px, barre toujours visible
     stream(0.2)

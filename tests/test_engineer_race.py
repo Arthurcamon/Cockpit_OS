@@ -148,4 +148,29 @@ check(Sim(fuel=90.0, summaries=SessionSummaryStore(spath)).e.summary().get("trac
 spath.write_text("{abîmé", encoding="utf-8")
 check(SessionSummaryStore(spath).get() is None and Sim(fuel=90.0, summaries=SessionSummaryStore(spath)).e.summary() is None, "fichier abîmé : pas de bilan, pas de plantage")
 check(Sim(fuel=90.0).e.summary() is None, "sans tour ni mémoire : pas de bilan")
+
+# ── Essais en jeu du 2026-12-11 : barres des secteurs contre VOS meilleurs secteurs de la séance (calculés par l'ingénieur) ──
+from core.engineer import Engineer as _Eng
+_e = _Eng()
+_e.laps = [{"sectors": [32.87, 26.61, 37.49]}, {"sectors": [32.70, 26.90, None]}, {"sectors": [33.10, 26.36, 37.72]}, {"sectors": [0, None, 37.05]}]
+check(_e._best_sectors() == [32.70, 26.36, 37.05], f"meilleurs secteurs de la séance : le plus petit de chaque secteur ({_e._best_sectors()})")
+_e.laps = []
+check(_e._best_sectors() is None, "aucun tour : pas de meilleurs secteurs")
+_s = Sim("Practice", 100.0, 60.0, 2.5, "Hyper", "Spa", "Ferrari")
+_s.drive(320)
+check("bestSectors" in _s.e.state(), "l'état de l'ingénieur porte bestSectors")
+# ── Essais en jeu du 2026-12-11 : carburant bas en ESSAIS → « Rentrez ce tour » et la quantité pour finir la séance ──
+_p = Sim("Practice", 100.0, 20.0, 3.0)
+_p.drive(5 * 100 + 40)                                   # 5 tours mesurés, 3 L par tour ; il reste ≈ 3,8 L (≈ 1,3 tour)
+_st = _p.drive(30)                                        # ≈ 2,9 L : moins d'un tour et demi
+_sit, _m, _v = _st.get("situation") or {}, _st.get("message") or {}, _st["values"]
+check(_sit.get("kind") == "pit", f"essais : situation « Rentrez ce tour » ({_sit})")
+check(_v["refuelLiters"] is not None and 80 <= _v["refuelLiters"] <= 97.2, f"essais : quantité pour finir la séance, plafonnée au réservoir ({_v['refuelLiters']})")
+check(_sit.get("need") == f"+{round(_v['refuelLiters'])} L", f"essais : « Il faut au moins » ({_sit.get('need')})")
+_p.drive(15)
+_m = _p.e.state().get("message") or {}
+check(_m.get("key") == "carburant" and "remettez +" in (_m.get("title") or ""), f"message rouge avec la quantité ({_m.get('title')})")
+_q = Sim("Qualifying", 100.0, 60.0, 3.0)
+_st = _q.drive(5 * 100 + 40)
+check((_st.get("situation") or {}).get("kind") != "pit" and _st["values"]["refuelLiters"] is None, "qualif avec assez de carburant : rien")
 finish()

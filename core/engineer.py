@@ -532,6 +532,16 @@ class Engineer:
                     v["refuelLiters"] = round(min(need * v["fuelPerLap"], capacity or 1e9), 1)
                 if v["vePerLap"]:
                     v["refuelVePercent"] = round(min(need * v["vePerLap"], 100.0))
+        elif self.kind != "race" and remaining is not None and autonomy is not None and autonomy < 1 + RESERVE_LAPS and autonomy < remaining:
+            # Essais en jeu du 2026-12-11 : en essais et en qualif aussi, carburant bas → combien remettre pour FINIR LA SÉANCE
+            # (plafonné à ce que le réservoir peut recevoir ; le plein pour une séance plus longue qu'un réservoir)
+            need = max(0.0, remaining + RESERVE_LAPS - autonomy)
+            capacity = _num(fuel.get("maxCapacity"))
+            if v["fuelPerLap"]:
+                room = capacity - liters if capacity and liters is not None else None
+                v["refuelLiters"] = round(min(need * v["fuelPerLap"], room if room is not None else 1e9), 1)
+            if v["vePerLap"]:
+                v["refuelVePercent"] = round(min(need * v["vePerLap"], 100.0 - (ve or 0.0)))
         self._compute_saving(v, liters, ve)
 
         worst = min((w for w in (_num(((frame.get("tires") or {}).get(c) or {}).get("wear")) for c in ("fl", "fr", "rl", "rr")) if w is not None), default=None)
@@ -588,7 +598,16 @@ class Engineer:
         if a is None or frame.get("isInPit") or a >= 1.2 or (r is not None and a >= r):
             return None
         what = "Carburant" if v["limiter"] == "carburant" else "Énergie"
-        return self._msg(10, "carburant", "red", f"Rentrez maintenant : {what.lower()} pour {_fr(a, 1)} tour", f"{what} limitant.")
+        # Essais en jeu du 2026-12-11 : la quantité à remettre dans le message (et donc dans l'annonce vocale)
+        if what == "Énergie" and v["refuelVePercent"] is not None:
+            amount = f"+{round(v['refuelVePercent'])} %"
+        elif v["refuelLiters"] is not None:
+            amount = f"+{round(v['refuelLiters'])} L"
+        else:
+            amount = None
+        title = f"Rentrez maintenant : {what.lower()} pour {_fr(a, 1)} tour" + (f", remettez {amount}" if amount else "")
+        reason = f"{what} limitant." + (f" {amount} pour finir la séance." if amount and self.kind != "race" else "")
+        return self._msg(10, "carburant", "red", title, reason)
 
     def _rule_damage(self, frame: dict, session: dict):
         d = frame.get("damage") or {}
@@ -866,11 +885,22 @@ class Engineer:
             return self._msg(44, "menu", "amber", "Menu des stands : pneus non changés", "Pneus à changer d'après l'usure.")
         return None
 
+    def _best_sectors(self) -> Optional[list]:
+        """Vos meilleurs secteurs de la séance (le plus petit de chaque secteur, tours annulés compris : le chrono du secteur est réel).
+        Essais en jeu du 2026-12-11 : les « meilleurs secteurs » du plugin changeaient en plein tour (S3 37,72 → 37,83)."""
+        best = [None, None, None]
+        for lap in self.laps:
+            for i, s in enumerate((lap.get("sectors") or [])[:3]):
+                s = _num(s)
+                if s and s > 0 and (best[i] is None or s < best[i]):
+                    best[i] = round(s, 3)
+        return best if any(b is not None for b in best) else None
+
     def _rule_session(self, frame: dict, session: dict):
         if self.kind == "practice" and self.laps and self.laps[-1]["clean"]:
             last = self.laps[-1]
-            gaps = [(s - b, i + 1) for i, s in enumerate(last["sectors"])
-                    for b in [_num(session.get(f"sector{i + 1}BestSeconds"))] if s is not None and b]
+            best = self._best_sectors() or [None, None, None]
+            gaps = [(s - b, i + 1) for i, s in enumerate(last["sectors"]) for b in [best[i]] if s is not None and b]
             if gaps:
                 gap, n = max(gaps)
                 if gap >= 0.05:
@@ -924,7 +954,8 @@ class Engineer:
     def _situation_pit(self, frame: dict) -> Optional[dict]:
         v = self._values
         a = v["autonomyLaps"]
-        if self.kind != "race" or not v["stops"] or a is None or frame.get("isInPit") or a >= 1 + RESERVE_LAPS:
+        planned = v["stops"] if self.kind == "race" else (v["refuelLiters"] is not None or v["refuelVePercent"] is not None)   # essais / qualif : 2026-12-11
+        if not planned or a is None or frame.get("isInPit") or a >= 1 + RESERVE_LAPS:
             return None
         text, need, over = self._menu_energy(frame)
         tyres, tyres_over = self._menu_tyres(frame)
@@ -1034,6 +1065,7 @@ class Engineer:
         stint = [[x["n"], x["time"]] for x in self.laps if x["clean"] and x["stint"] == self.stint][-8:]
         return {"session": self.kind, "track": self.track, "stint": self.stint, "laps": len(self.laps), "values": dict(self._values),
                 "stintLaps": stint, "lastSectors": list(self.laps[-1]["sectors"]) if self.laps else None,
+                "bestSectors": self._best_sectors(),
                 "message": None if m is None else {k: m[k] for k in ("key", "level", "title", "reason")},
                 "situation": self._situation, "banner": self._banner, "live": self._live}
 
