@@ -315,6 +315,8 @@
     var idle = q('#rgx-idle'); if (idle) setToggle(idle, S.idle);
     // Bascules automatiques vers la course : réglage du SERVEUR (docs/ipad/TRANSITIONS.md, T-35), pas de la tablette
     var auto = q('#rgx-autoswitch'); if (auto) setToggle(auto, !(window.State && State.raceState && State.raceState.auto_switch === false));
+    // Annonces vocales (phase 6 du dash simplifié) : réglage du SERVEUR, renvoyé dans race.state
+    var voiceTog = q('#rgx-voice'); if (voiceTog) setToggle(voiceTog, !(window.State && State.raceState && State.raceState.voice === false));
     qa('[data-tabtog]').forEach(function(b) { setToggle(b, S.tabs[b.getAttribute('data-tabtog')]); });
     qa('[data-nx]').forEach(function(b) { setToggle(b, S.notch[b.getAttribute('data-nx')]); });
     var del = q('#rgx-pal-del'); if (del) del.hidden = !/^u/.test(selId());
@@ -453,6 +455,11 @@
     if (t.closest('#rgx-hap')) { S.hap = !S.hap; save(); syncControls(); if (S.hap) haptic({ target: t }); return; }
     if (t.closest('#rgx-idle')) { S.idle = !S.idle; save(); armIdle(); syncControls(); return; }
     if (t.closest('#rgx-idle-preview')) { showIdle(); return; }
+    if (t.closest('#rgx-voice')) {
+      var vOn = !(window.State && State.raceState && State.raceState.voice === false);
+      if (typeof send === 'function') send({ type: 'voice.enabled', enabled: !vOn });      // le serveur répond par race.state → syncControls
+      return;
+    }
     if (t.closest('#rgx-autoswitch')) {
       var cur = !(window.State && State.raceState && State.raceState.auto_switch === false);
       if (typeof send === 'function') send({ type: 'race.auto_switch', enabled: !cur });   // le serveur répond par race.state → syncControls

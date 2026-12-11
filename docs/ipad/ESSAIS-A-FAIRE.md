@@ -97,6 +97,62 @@
 - [ ] Continuer jusqu'au plafond de la séance (noter ce plafond), recevoir la drive-through.
 - [ ] La purger sans excès de vitesse.
 
+## Dash simplifié, phase 6 : autour (2026-12-11)
+**Avant :** SimHub fermé, recopier `DLL_Simhub/livraison/cockpitos_bridge_rules.json` dans `%LOCALAPPDATA%\CockpitOsBridge\` (départ, batterie) ; redémarrer Cockpit OS ; recharger les deux tablettes.
+- [ ] Course avec départ lancé : « TOUR DE FORMATION » (place, pneus, freins) puis « DÉPART » avec les feux qui s'allument, puis la page normale au vert.
+- [ ] Une alerte (pénalité, freins chauds, « Rentrez ce tour ») est dite par la voix du PC, une seule fois ; la voix est compréhensible pendant la course.
+- [ ] Réglages › disposition : « Annonces vocales » décoché → plus rien n'est dit ; recoché → de nouveau.
+- [ ] Fin de séance puis écran d'attente : « Dernière séance » juste (tours, meilleur, moyenne, place, arrêts) ; toujours là après un redémarrage de Cockpit OS.
+- [ ] Appuyer sur Repère pendant la séance, puis `python tools/diagnostic.py` : le repère apparaît avec son tour.
+- [ ] Hypercar : le rapport du relevé montre `fuel.batteryPercent` et `electronics.motorMap` (pour préparer le conseil batterie, n° 19).
+
+## Dash simplifié, phase 5 : course (2026-12-11)
+**Avant :** redémarrer Cockpit OS ; recharger la Samsung (pas de nouvelle règle SimHub).
+- [ ] Course multi-catégories : « GT3 lente dans … s · secteur … » apparaît avant de rejoindre une voiture plus lente ; le secteur et le délai sont justes.
+- [ ] Fin de relais derrière une voiture de votre catégorie à moins d'une seconde : « Undercut possible sur … » ; le gain des pneus neufs paraît réaliste.
+- [ ] Sortie des stands : « RELAIS n TERMINÉ » dans le bloc gauche pendant environ 45 s ; tours, moyenne, meilleur et consommation justes.
+- [ ] Freins : noter les températures en relevé (`brakes.*`) ; les seuils (carbone 850 / 250 °C, acier 750 / 200 °C) déclenchent-ils trop ou pas assez ?
+- [ ] Après une séance : `data/engineer/reglages.json` existe ; séance suivante avec un TC différent : message « Réglages différents… ».
+
+## Dash simplifié, phase 4 : chrono (2026-12-11)
+**Avant :** SimHub fermé, recopier `DLL_Simhub/livraison/cockpitos_bridge_rules.json` dans `%LOCALAPPDATA%\CockpitOsBridge\` (chrono du tour) ; redémarrer Cockpit OS ; recharger la Samsung.
+- [ ] Qualif ou essais : après un premier tour propre complet, la barre « En direct contre votre meilleur » bouge ; comparer avec le delta du jeu (écart attendu : quelques centièmes).
+- [ ] Tour invalidé (sortie de piste) : barre et chiffre en gris ; tour avec passage aux stands : il ne devient pas la référence.
+- [ ] Après un tour plus rapide, le delta repart de ce tour.
+- [ ] « idéal … · pole … » : l'idéal vaut la somme de vos meilleurs secteurs ; la pole est le meilleur tour de votre catégorie.
+- [ ] Relevé avec plusieurs voitures : regarder si `opponents.sectorsBestSplits` donne les secteurs de chaque voiture (écart à la pole par secteur, reporté).
+
+## Dash simplifié, phase 3 : ingénieur, carburant (2026-12-11)
+**Avant :** SimHub fermé, recopier `DLL_Simhub/livraison/cockpitos_bridge_rules.json` dans `%LOCALAPPDATA%\CockpitOsBridge\` ; redémarrer Cockpit OS.
+- [ ] Premier tour d'une séance : un plan d'arrêt s'affiche déjà (valeurs du plugin), jamais « Je mesure votre consommation ».
+- [ ] Après un relais d'au moins 3 tours propres puis un passage aux stands : le fichier `data/engineer/consommation.json` existe, avec la voiture et le circuit.
+- [ ] Séance suivante, même voiture et même circuit : plan juste dès le tour 1 (même consommation que la séance précédente).
+- [ ] À 2 tours de l'arrêt, régler le menu des stands avec trop peu d'énergie : « Menu des stands : remettez au moins … » ; pneus très usés non changés : « pneus non changés ».
+- [ ] Course où il manque un peu de carburant : « Économisez … / tour pour finir sans arrêt », puis « Objectif tenu » ou « … de trop ce tour » selon votre conduite.
+
+## Dash simplifié, phase 2 : Samsung (2026-12-11)
+**Avant :** SimHub fermé, recopier `DLL_Simhub/livraison/cockpitos_bridge_rules.json` dans `%LOCALAPPDATA%\CockpitOsBridge\` (nouvelles règles du menu des stands) ; redémarrer Cockpit OS ; recharger les deux tablettes.
+- [ ] Essais, Qualif, Course : la Samsung change de page seule ; toucher le nom de la page passe à la suivante (et l'iPad suit).
+- [ ] Course : autonomie, frise « arrêt T.. » / « remettre … » cohérentes avec le jeu ; courbe du relais ; classement de votre catégorie (le 1er, vous ±2), écarts et couleurs justes.
+- [ ] Qualif / Essais : meilleur tour, secteurs colorés du dernier tour, jauge carburant.
+- [ ] Course avec arrêt : « Rentrez ce tour » au dernier tour possible ; « Le jeu va remettre » = ce que montre le menu des stands du jeu ; changer la quantité dans le menu : la valeur suit.
+- [ ] Un choc : « Dégâts » avec les bonnes pièces ; « réparer : oui / non » suit le menu (noter le texte exact affiché par le jeu).
+- [ ] Pluie annoncée : « Pluie dans N min » et les barres de prévision.
+- [ ] Drapeau jaune, drapeau bleu, pénalité, sortie des stands sans limiteur : bandeau et cadre de la bonne couleur ; « Dernier tour » en fin de course.
+- [ ] Après la séance : `python tools/diagnostic.py` ; vérifier dans le relevé les valeurs `pitMenu` (texte VE, réparation, pneus).
+
+## Dash simplifié, phase 1 : iPad (2026-12-11)
+**Avant :** redémarrer Cockpit OS, recharger l'iPad. Dans LMU, donner une touche aux six réglages du siège (vision, avancer / reculer, monter / descendre), puis les mêmes touches dans les Réglages de Cockpit OS (éditeur de la button box, lignes « Siège : … »).
+- [ ] Lisibilité en roulant : températures, gomme, case centrale, électronique ; rien de coupé.
+- [ ] Hypercar : batterie, Deploy et Regen suivent les réglages au volant ; VE juste. GT3 : VE et tours ; LMP2 ou autre : litres et tours.
+- [ ] Électronique : seulement les cases de la catégorie (pas d'ABS en Hypercar, pas de MIG en GT3).
+- [ ] Changer TC au volant : fenêtre « 4 → 5 » avec les crans, 2 s.
+- [ ] Button box : chaque bouton à sa place, réagit au premier contact (gants compris) ; onglets idem ; Nuit idem.
+- [ ] Siège → les six réglages agissent dans le jeu ; Retour ; sans touche choisie, le rappel « à choisir dans les Réglages ».
+- [ ] Séance : Essais → Qualif → Course ; revient seul à la séance du jeu à la séance suivante.
+- [ ] Repère en roulant, puis `python tools/diagnostic.py` : l'événement « repere » apparaît.
+- [ ] Kiosk sans plein écran : tout tient.
+
 ## Phase 3 : données de l'ingénieur (2026-12-04)
 **Avant :** recopier les règles de livraison, redémarrer Cockpit OS. Réglages du jeu : dégâts activés, météo avec pluie.
 - [ ] Course courte avec pluie annoncée ou en cours.

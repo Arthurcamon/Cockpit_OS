@@ -12,6 +12,7 @@ import json
 import os
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 os.environ["COCKPIT_KEYS_DRY_RUN"] = "1"          # avant tout import du module d'envoi
@@ -58,6 +59,18 @@ async def logic():
     check(log_since(n) == [("S", "down"), ("S", "up")], f"Démarreur : relâché par sécurité si le doigt ne se lève pas ({log_since(n)})")
     sci.HOLD_MAX_S = saved
 
+    # Dash simplifié : les six réglages du siège, sans touche au départ
+    SEAT = ("seat_fov_down", "seat_fov_up", "seat_back", "seat_forward", "seat_down", "seat_up")
+    check(all(sci.DEFAULT_BUTTONS.get(s) == {"key": ""} for s in SEAT), "six boutons du siège, sans touche par défaut")
+    n = len(sci.dry_log)
+    ok, why = await box.press("seat_up", "down")
+    check(not ok and "aucune touche" in why.lower() and log_since(n) == [], f"siège sans touche : rien n'est tapé ({why})")
+    box._buttons = dict(box._buttons, seat_up={"key": "U", "mode": "tap"})
+    sci.CONFIG_PATH, saved_path = Path(tempfile.gettempdir()) / "cockpit-absent-buttonbox.json", sci.CONFIG_PATH
+    ok, _ = await box.press("seat_up", "down")
+    check(ok and log_since(n) == [("U", "down"), ("U", "up")], f"siège avec une touche : appui simple ({log_since(n)})")
+    sci.CONFIG_PATH = saved_path
+
     n = len(sci.dry_log)
     await box.press("starter", "down")
     await box.release_all()
@@ -73,7 +86,7 @@ async def logic():
     check(not ok and "Aucun jeu" in why, f"aucun jeu lancé : refusé ({why})")
     GAME["running"] = {"id": "lmu", "name": "Le Mans Ultimate"}
     ok, why = await box.press("night", "down")
-    check(not ok and "assignée" in why, f"bouton sans touche : refusé ({why})")
+    check(not ok and "aucune touche" in why.lower(), f"bouton sans touche : refusé ({why})")
 
     # Fichier de correspondance modifié : combinaison, touche inconnue
     tmp = Path(tempfile.mkdtemp()) / "buttonbox_config.json"
@@ -129,6 +142,25 @@ async def server():
         await ipad.send(json.dumps({"type": "buttonbox.press", "button": "headlights", "action": "maintenant"}))
         err = [m for m in await drain(ipad) if m.get("type") == "error"]
         check(err and "action" in err[0]["message"], "action inconnue refusée")
+
+        # Repère (boîte noire) : hors relevé puis pendant un relevé
+        await ipad.send(json.dumps({"type": "diag.marker"}))
+        ack = [m for m in await drain(ipad) if m.get("type") == "diag.marker.ack"]
+        # Hors relevé (seulement si aucune suite précédente n'a laissé un relevé ouvert sur le serveur partagé)
+        check(ack and isinstance(ack[0]["recording"], bool), f"Repère : réponse du PC ({ack})")
+        tyre = {"carcassTemp": 80}
+        live = {"speedKmh": 120, "tires": {c: tyre for c in ("fl", "fr", "rl", "rr")}, "fuel": {"maxCapacity": 100},
+                "session": {"type": "Race", "trackName": "Bahrain", "timeOfDay": "12:00", "lap": 2, "timeLeftSeconds": 900}}
+        for i in range(30):
+            req = urllib.request.Request(BASE + "/telemetry/ingest", method="POST", headers={"Content-Type": "application/json"},
+                                         data=json.dumps(dict(live, timestamp=time.time())).encode())
+            urllib.request.urlopen(req, timeout=5).read()
+            await asyncio.sleep(0.1)
+        await ipad.send(json.dumps({"type": "diag.marker"}))
+        ack = [m for m in await drain(ipad) if m.get("type") == "diag.marker.ack"]
+        folders = sorted((OUT / "recordings").glob("2*"))
+        events = (folders[-1] / "evenements.jsonl").read_text(encoding="utf-8") if folders and (folders[-1] / "evenements.jsonl").exists() else ""
+        check(ack and ack[0]["recording"] is True and '"repere"' in events and '"slave"' in events, f"Repère pendant un relevé : noté avec l'appareil ({ack})")
 
 asyncio.run(server())
 

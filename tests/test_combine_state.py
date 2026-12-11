@@ -1,4 +1,5 @@
-"""Phase 6 : zone d'état de l'iPad (pneus + case centrale selon la séance, dégâts). Peinte directement, sans jeu."""
+"""Dash simplifié, phase 1 : zone d'état de l'iPad (pneus 2 × 2, case centrale et électronique selon la catégorie,
+fenêtre de réglage). Peinte directement, sans jeu. Spec : docs/ipad/SPEC-dash-simplifie-LMU.md § 5.1, 5.2, 5.4."""
 import urllib.request
 
 from playwright.sync_api import sync_playwright
@@ -7,25 +8,28 @@ from _common import BASE, OUT, TOKEN, check, finish
 from core.telemetry import combine_view
 
 # ── Flux allégé : ce que la zone a besoin de recevoir ──
-light = combine_view({"fuel": {"liters": 16.9}, "damage": {"aero": 0.1}, "pit": {"damageSeconds": 18}, "engineer": {"session": "race"},
+light = combine_view({"fuel": {"liters": 16.9}, "engineer": {"session": "race"}, "playerClass": "HY",
                       "hypercarBatteryPercent": 62, "tires": {"fl": {"carcassTemp": 90, "wear": 80, "compound": "M", "psi": 26}}, "standings": [1]})
-check(light["fuel"] == {"liters": 16.9} and light["damage"] and light["pit"] and light["engineer"] and light["hypercarBatteryPercent"] == 62
-      and light["tires"]["fl"]["compound"] == "M" and "standings" not in light and "psi" not in light["tires"]["fl"], "flux iPad : carburant, dégâts, ingénieur ; pas le classement")
+check(light["fuel"] == {"liters": 16.9} and light["engineer"] and light["hypercarBatteryPercent"] == 62 and light["playerClass"] == "HY"
+      and light["tires"]["fl"]["compound"] == "M" and "standings" not in light and "psi" not in light["tires"]["fl"], "flux iPad : carburant, catégorie, ingénieur ; pas le classement")
 
-VALUES = {"autonomyLaps": 6.4, "fuelPerLap": 2.64, "wearPerLap": 0.9, "pitLap": 18, "stops": 1, "lapsRemaining": 20.5}
+ELEC = {"tc": 4, "tcMax": 11, "tcSlip": 5, "tcCut": 3, "abs": 3, "brakeBias": 54.2, "brakeMigration": 2, "frontAntiSway": 4, "rearAntiSway": 1,
+        "engineMap": 7, "regenSetting": 5}
+VISIBLE = {"HY": ["tc", "tcs", "tcc", "bb", "bbm", "arbf", "arbr"], "LMP2": ["tc", "tcs", "tcc", "bb", "bbm"], "LMP3": ["tc", "tcs", "tcc", "bb", "bbm"],
+           "GT3": ["tc", "tcs", "tcc", "abs", "bb"], "GTE": ["tc", "tcs", "tcc", "bb"], None: ["tc", "tcs", "tcc", "abs", "bb", "bbm", "arbf", "arbr"]}
 
 
-def frame(session="race", values=None, damage=None, temp=88):
-    tyre = {"carcassTemp": temp, "wear": 83, "compound": "M"}
-    return {"tires": {"fl": dict(tyre, wear=71), "fr": tyre, "rl": tyre, "rr": tyre}, "electronics": {"tc": 4, "abs": 3, "brakeBias": 54.2},
-            "fuel": {"liters": 16.9, "ersPercent": 41}, "hypercarBatteryPercent": 62, "damage": damage or {"aero": 0, "suspRR": 0}, "pit": {"damageSeconds": 18},
-            "engineer": {"session": session, "values": dict(VALUES, **(values or {}))}}
+def frame(cat="HY", elec=None, battery=62, fuel=None, damage=None):
+    tyre = {"carcassTemp": 88, "wear": 83, "compound": "M"}
+    return {"playerClass": cat, "tires": {"fl": dict(tyre, wear=71), "fr": dict(tyre, carcassTemp=91), "rl": dict(tyre, carcassTemp=74), "rr": tyre},
+            "electronics": dict(ELEC, **(elec or {})), "fuel": fuel if fuel is not None else {"liters": 16.9, "maxCapacity": 90, "ersPercent": 41},
+            "hypercarBatteryPercent": battery, "damage": damage or {}, "engineer": {"session": "race", "values": {"autonomyLaps": 6.4}}}
 
 
 errors = []
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="msedge", headless=True)
-    page = browser.new_page(viewport={"width": 768, "height": 954}, has_touch=True)
+    page = browser.new_page(viewport={"width": 768, "height": 1024}, has_touch=True)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(f"{BASE}/combine?token={TOKEN}")
     page.wait_for_function("window.CombineCourse && window.Combine")
@@ -35,7 +39,6 @@ with sync_playwright() as p:
     def api(path):
         urllib.request.urlopen(urllib.request.Request(f"{BASE}{path}&token={TOKEN}", method="POST"), timeout=5).read()
 
-    # vraie situation : une tablette principale connectée et la course « en direct » (forcée, sans jeu)
     master = browser.new_page()
     master.goto(f"{BASE}/?token={TOKEN}")
     api("/api/race-state/force?state=live")
@@ -49,65 +52,75 @@ with sync_playwright() as p:
         page.wait_for_timeout(120)
 
     def t(i):
-        return ev("(i) => document.getElementById(i).textContent", i)
-
-    def cut():
-        return ev("""(() => [...document.querySelectorAll('#zone .num, #zone .cap, #zone .tag, #zone .sub, #zone li')].filter(e => { if (!e.getClientRects().length) return false;
-            const box = e.closest('.ty, .mid, .damage'), r = e.getBoundingClientRect(), b = box.getBoundingClientRect();
-            return r.right > b.right + .5 || r.bottom > b.bottom + .5 || r.left < b.left - .5; }).map(e => e.textContent.trim().slice(0, 24)))()""")
+        return ev("(i) => document.getElementById(i).textContent.trim()", i)
 
     def visible(i):
-        return ev("(i) => { var e = document.getElementById(i); return !!e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; }", i)
+        return ev("(i) => { var e = document.getElementById(i); return !!e && !!e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; }", i)
 
-    button_before = None
-    show(frame())
-    button_before = ev("Math.round(document.getElementById('bbx').getBoundingClientRect().height)")
-    check(ev("document.getElementById('mid').dataset.view") == "race" and t("mid-cap") == "Carburant" and t("mid-v") == "6,4", f"course : tours à bord ({t('mid-v')})")
-    check("16,9 L · 2,64 L / tour" in t("mid-sub") and "énergie 41 %" in t("mid-extra") and "batterie 62 %" in t("mid-extra") and t("mid-tag") == "arrêt tour 18", f"course : détail ({t('mid-sub')} · {t('mid-extra')} · {t('mid-tag')})")
-    wear = ev("[...document.querySelectorAll('#tyres .ty')].map(e => [e.querySelector('.bar i').style.width, e.querySelector('.w').classList.contains('low')])")
-    check(wear[0] == ["71%", True] and wear[1] == ["83%", False], f"barre de gomme restante ({wear[:2]})")
-    check(not cut(), f"course : rien ne sort de sa case ({cut()})")
-    page.screenshot(path=str(OUT / "combine-etat-course.png"))
-    show(frame(values={"stops": 0, "pitLap": None}))
-    check(t("mid-tag") == "sans arrêt", "course sans arrêt")
+    def cells():
+        return ev("[...document.querySelectorAll('#elec [data-e]')].filter(e => e.getClientRects().length).map(e => e.dataset.e)")
 
-    show(frame("practice"))
-    check(t("mid-cap") == "Consommation" and t("mid-v") == "2,64" and "17 L à bord · 6 tours" in t("mid-sub") and t("mid-tag") == "usure 0,9 % / tour", f"essais ({t('mid-sub')} · {t('mid-tag')})")
-    check(not cut(), f"essais : rien ne sort ({cut()})")
-    page.screenshot(path=str(OUT / "combine-etat-essais.png"))
+    def cut():
+        return ev("""(() => [...document.querySelectorAll('#zone .num, #zone .lab, #zone small, #zone b, #elec .num, #elec .cap')].filter(e => { if (!e.getClientRects().length) return false;
+            const box = e.closest('.ty, .mid, .dial, section'), r = e.getBoundingClientRect(), b = box.getBoundingClientRect();
+            return r.right > b.right + .5 || r.bottom > b.bottom + .5 || r.left < b.left - .5 || r.top < b.top - .5; }).map(e => e.textContent.trim().slice(0, 24)))()""")
 
-    show(frame("qualifying", {"autonomyLaps": 3.4, "lapsRemaining": 2.6}))
-    check(t("mid-v") == "3" and t("mid-tag") == "suffisant" and t("mid-tag2") == "pneus à température", f"qualification ({t('mid-v')} · {t('mid-tag')} · {t('mid-tag2')})")
-    check(ev("document.querySelector('#tyres .ty').classList.contains('ok')"), "qualification : température en vert dans la plage")
-    show(frame("qualifying", {"autonomyLaps": 1.2, "lapsRemaining": 2.6}, temp=60))
-    check(t("mid-tag") == "juste" and not visible("mid-tag2"), "qualification : carburant juste, pneus froids")
-    page.screenshot(path=str(OUT / "combine-etat-qualif.png"))
+    def small_labels():
+        return ev("""[...document.querySelectorAll('#zone .lab, #zone em, #elec .cap')].filter(e => e.getClientRects().length && parseFloat(getComputedStyle(e).fontSize) < 17)
+            .map(e => e.textContent.trim())""")
 
-    show({"tires": None, "engineer": None, "fuel": None})
-    check(t("mid-v") == "—" and not visible("mid-tag") and ev("document.querySelector('#tyres .ty .bar i').style.width") == "0%", "sans données : « — », rien d'inventé")
+    for cat in ("HY", "LMP2", "LMP3", "GT3", "GTE", None):
+        show(frame(cat))
+        check(cells() == VISIBLE[cat], f"électronique {cat} : {cells()}")
+        check(not cut(), f"{cat} : rien ne sort de sa case ({cut()})")
+        page.screenshot(path=str(OUT / f"combine-simplifie-{cat or 'inconnue'}.png"))
 
-    # ── Dégâts : schéma à l'apparition, 10 s, puis les pneus avec un rappel ; toucher bascule ──
-    hit = {"aero": 0.15, "suspRR": 0.44}
-    show(frame(damage=hit))
-    check(visible("damage") and not visible("tyres"), "choc : le schéma des dégâts remplace les pneus")
-    items = ev("[...document.querySelectorAll('#dmg-list li')].map(e => e.textContent)")
-    check(items == ["Carrosserie (aéro)15 %", "Suspension ARD44 %", "Réparation au stand≈ 18 s", "Carburant6,4 tours"], f"liste des dégâts ({items})")
-    check(not cut() and ev("document.querySelector('#damage [data-part=aero]').classList.contains('hit') && document.querySelector('#damage [data-part=RR]').classList.contains('hit')"), f"zones touchées en orange ({cut()})")
-    page.screenshot(path=str(OUT / "combine-etat-degats.png"))
-    page.wait_for_timeout(10300)
-    show(frame(damage=hit))
-    check(visible("tyres") and not visible("damage") and t("mid-dmg") == "Dégâts · toucher", f"après 10 s : les pneus, avec le rappel ({t('mid-dmg')})")
-    ev("document.getElementById('zone').click()"); page.wait_for_timeout(150)
-    check(visible("damage"), "toucher : retour au schéma")
-    ev("document.getElementById('zone').click()"); page.wait_for_timeout(150)
-    check(visible("tyres"), "toucher encore : les pneus")
-    show(frame(damage={"aero": 0.15, "suspRR": 0.44, "flatFL": True}))
-    check(visible("damage") and any("Pneu AVG" in x and "crevé" in x for x in ev("[...document.querySelectorAll('#dmg-list li')].map(e => e.textContent)")), "aggravation (crevaison) : le schéma revient")
-    show(frame())
-    check(visible("tyres") and not visible("damage") and not visible("mid-dmg"), "après réparation : plus de rappel")
-    after = ev("Math.round(document.getElementById('bbx').getBoundingClientRect().height)")
-    check(after == button_before and after > 250, f"la button box garde sa taille ({button_before} → {after})")
-    api("/api/race-state/force?state=auto")
-    browser.close()
+    show(frame("HY"))
+    check(t("mid-cap") == "Batterie" and t("mid-v") == "62" and t("mid-deploy") == "7" and t("mid-regen") == "5" and t("mid-2") == "41" and visible("mid-dr"),
+          f"Hypercar : batterie, deploy, regen, VE ({t('mid-v')} {t('mid-deploy')} {t('mid-regen')} {t('mid-2')})")
+    check(ev("document.getElementById('mid-bar').style.width") == "62%", "Hypercar : barre de la batterie")
+    check(not small_labels(), f"libellés d'au moins 17 px ({small_labels()})")
+    show(frame("HY", battery=None, elec={"engineMap": None, "regenSetting": None}))
+    check(t("mid-v") == "—" and t("mid-deploy") == "—" and t("mid-regen") == "—" and t("mid-2") == "41", "Hypercar sans batterie transmise : « — »")
+    show(frame("GT3"))
+    check(t("mid-cap") == "Énergie" and t("mid-v") == "41" and t("mid-2") == "6,4" and not visible("mid-dr"), f"GT3 : énergie virtuelle et tours ({t('mid-v')} {t('mid-2')})")
+    show(frame("LMP2"))
+    check(t("mid-cap") == "Carburant" and t("mid-v") == "16,9" and t("mid-u") == "L" and t("mid-2") == "6,4" and not visible("mid-dr")
+          and ev("document.getElementById('mid-bar').style.width") == "19%", f"LMP2 : litres et tours ({t('mid-v')} {t('mid-2')})")
+    show(frame(None))
+    check(t("mid-cap") == "Batterie", "catégorie inconnue avec batterie et VE : comme une Hypercar")
+    show(frame(None, battery=None, fuel={"liters": 30, "maxCapacity": 75}, elec={"tc": 2, "tcSlip": None, "tcCut": None, "abs": None, "brakeMigration": None,
+                                                                                  "frontAntiSway": None, "rearAntiSway": None}))
+    check(t("mid-cap") == "Carburant" and cells() == ["tc", "bb"] and visible("el-brk") and not visible("el-arb"),
+          f"catégorie inconnue : seulement ce que la voiture transmet ({cells()})")
+
+    # Pneus 2 × 2, pas de dégâts sur l'iPad
+    show(frame("HY", damage={"aero": 0.4, "suspRR": 0.5, "flatFL": True}))
+    pos = ev("[...document.querySelectorAll('#tyres .ty')].map(e => { const r = e.getBoundingClientRect(); return [e.dataset.k, e.querySelector('.lab').textContent, Math.round(r.left), Math.round(r.top)]; })")
+    by = {k: (lab, x, y) for k, lab, x, y in pos}
+    check(by["fl"][0] == "AVG" and by["fr"][0] == "AVD" and by["rl"][0] == "ARG" and by["rr"][0] == "ARD"
+          and by["fl"][1] == by["rl"][1] < by["fr"][1] == by["rr"][1] and by["fl"][2] == by["fr"][2] < by["rl"][2] == by["rr"][2], f"pneus en 2 × 2 ({pos})")
+    check(ev("!document.getElementById('damage') && !/Dégâts/.test(document.getElementById('tab-course').textContent)"), "aucun dégât affiché sur l'iPad")
+    check(ev("[...document.querySelectorAll('#tyres .ty')].map(e => e.querySelector('.t .num').textContent).join(' ')") == "88 91 74 88"
+          and ev("document.querySelector('[data-k=rl]').classList.contains('cold') && document.querySelector('[data-k=fr]').classList.contains(\'hot\') === false"),
+          "températures et couleur du froid")
+
+    # Fenêtre de réglage
+    show(frame("HY", elec={"tc": 5}))
+    check(visible("dial") and t("dial-l") == "TC" and t("dial-from") == "4 →" and t("dial-v") == "5", f"réglage TC 4 → 5 ({t('dial-l')} {t('dial-from')} {t('dial-v')})")
+    steps = ev("[document.querySelectorAll('#dial-steps i').length, document.querySelectorAll('#dial-steps i.on').length]")
+    check(steps == [11, 5] and t("dial-r") == "5 sur 11", f"échelle des crans ({steps}, {t('dial-r')})")
+    check(not cut(), f"fenêtre de réglage : rien ne sort ({cut()})")
+    page.screenshot(path=str(OUT / "combine-simplifie-reglage.png"))
+    page.wait_for_timeout(2300)
+    check(not visible("dial"), "la fenêtre se ferme après 2 s")
+    show(frame("HY", elec={"brakeBias": 55.0}))
+    check(t("dial-l") == "BB" and t("dial-v") == "55.0" and not visible("dial-steps"), "réglage sans maximum : pas d'échelle")
+
+    # Sans données
+    ev("window.CombineCourse.reset()")
+    check(t("mid-v") == "—" and ev("document.querySelector('#tyres .ty .bar i').style.width") == "0%" and t("mid-2") == "—", "sans données : « — », rien d'inventé")
+    page.close(); master.close(); browser.close()
+
 check(not errors, f"aucune erreur JS ({errors})")
 finish()

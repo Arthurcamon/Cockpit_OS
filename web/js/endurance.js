@@ -1,12 +1,12 @@
 /**
- * Cockpit OS — Dash « Le Mans Ultimate » de la Samsung : ingénieur de course (phase 5, 2026-12-04).
+ * Cockpit OS — Dash « Le Mans Ultimate » simplifié de la Samsung (dash simplifié, phase 2, 2026-12-11).
  *
- * Conception : docs/ipad/SPEC-ingenieur-LMU.md. Les calculs et le message viennent du PC (core/engineer.py, champ `engineer`
- * de chaque trame) ; cette page ne fait qu'afficher. Une donnée absente s'affiche « -- », jamais une valeur inventée.
+ * Conception : docs/ipad/SPEC-dash-simplifie-LMU.md § 4 ; maquettes docs/ipad/maquette/simplifie-2026-12/samsung-*.png.
+ * Trois pages (Course, Qualif, Essais) choisies par le serveur (message dash.page) ; toucher le nom de la page demande la
+ * suivante. Les calculs, le message, les situations (Rentrez, Dégâts, Pluie) et les bandeaux viennent du PC (core/engineer.py,
+ * champ `engineer` de chaque trame) ; cette page ne fait qu'afficher. Une donnée absente s'affiche « -- ».
  * Chaque valeur a son élément, mis à jour seulement si elle change ; aucun HTML n'est reconstruit à la réception d'une trame.
- *
- * Repris de l'ancien dash (archive/avant_phase5_2026-12-04/) : drapeaux, carte du circuit, mixeur de la notch, écran
- * d'attente, bouton « Touches ». Le carburant détaillé et l'état de la voiture passent sur l'iPad (phase 6).
+ * Retirés de la version précédente (archive/avant_simplifie_phase2_2026-12-11/) : carte, trafic, filtres, tuiles, « Touches ».
  */
 
 'use strict';
@@ -22,6 +22,7 @@ window.Endurance = (function () {
 
   // ── Utilitaires DOM (écritures seulement si la valeur change) ─────────────
   var cache = {};
+  var SVGNS = 'http://www.w3.org/2000/svg';
   function $(id) { return cache[id] || (cache[id] = document.getElementById(id)); }
   function setText(id, txt) { var e = $(id); if (e && e.textContent !== txt) e.textContent = txt; }
   function setColor(id, color) { var e = $(id); if (e && e._enColor !== color) { e._enColor = color; e.style.color = color; } }
@@ -52,50 +53,11 @@ window.Endurance = (function () {
   /* Jauge : blanc, orange sous 15 %, rouge sous 5 %. */
   function levelColor(p) { return p < 5 ? C.red : (p < 15 ? C.orange : C.white); }
 
-  // ── Drapeaux ─────────────────────────────────────────────────────────────
-  // AUCUNE donnée de drapeau dans la télémétrie pour l'instant : la case reste
-  // sur « aucun ». setFlag() est le point d'entrée à appeler quand le champ
-  // existera (clés = celles de la maquette).
-  var FLAGS = { aucun: 1, jaune: 1, bleu: 1, blanc: 1, vert: 1, orange: 1, noir: 1, damier: 1 };   // clés valides
-  var currentFlag = null;
-  // session.flag du plugin (nom anglais du drapeau agité, vide si aucun) → clé de FLAGS
-  var FLAG_KEY = { yellow: 'jaune', blue: 'bleu', white: 'blanc', green: 'vert', orange: 'orange', black: 'noir', checkered: 'damier' };
-  var FLAG_TEXT = { aucun: '--', jaune: 'Jaune', bleu: 'Bleu', blanc: 'Blanc', vert: 'Vert', orange: 'Orange', noir: 'Noir', damier: 'Arrivée' };
-  var FLAG_CLS = { jaune: 'is-yellow', bleu: 'is-blue', blanc: 'is-white', vert: 'is-green', orange: 'is-orange', noir: 'is-black', damier: 'is-checkered' };
-  function flagKeyOf(v) { return FLAG_KEY[String(v || '').toLowerCase()] || 'aucun'; }
-  function setFlag(name) {
-    var key = FLAGS[name] ? name : 'aucun';
-    if (key === currentFlag) return;
-    currentFlag = key;
-    setClass(root, 'is-flag-yellow', key === 'jaune');     // bande jaune en haut de l'écran (R2)
-    var chip = $('en-s-flag');
-    if (chip) {
-      chip.textContent = FLAG_TEXT[key];
-      chip.className = 'en-chip' + (FLAG_CLS[key] ? ' ' + FLAG_CLS[key] : '');
-      chip.hidden = key === 'aucun';
-    }
-  }
-
-  // « Touches » : affiche / masque les lettres des touches sur les boutons de l'iPad (message buttonbox.keys).
-  function paintKeysButton(show) {
-    var b = $('en-keys');
-    if (!b) return;
-    b.classList.toggle('is-on', !!show);
-    b.setAttribute('aria-pressed', show ? 'true' : 'false');
-  }
-  function initKeysButton() {
-    var b = $('en-keys');
-    if (!b) return;
-    b.addEventListener('click', function () {
-      var show = !b.classList.contains('is-on');
-      paintKeysButton(show);
-      if (typeof send === 'function') send({ type: 'buttonbox.keys', show: show });
-    });
-  }
-
-  var SVGNS = 'http://www.w3.org/2000/svg';
-
-  // ═══ RENDU ══════════════════════════════════════════════════════════════
+  // ═══ PAGE (Course / Qualif / Essais) ════════════════════════════════════
+  // La page vient du serveur (message dash.page, core/dash_page.py) : elle suit la séance du jeu, ou le choix fait en touchant
+  // son nom (ici ou sur l'iPad). Avant le premier message : la séance vue par l'ingénieur.
+  var PAGE_TITLE = { race: 'Course', qualifying: 'Qualif', practice: 'Essais' };
+  var page = null;
   function sessionKind(s) {
     var t = String((s && s.type) || '').toLowerCase();
     if (t.indexOf('race') !== -1) return 'race';
@@ -103,357 +65,316 @@ window.Endurance = (function () {
     if (t.indexOf('practice') !== -1 || t.indexOf('warm') !== -1) return 'practice';
     return '';
   }
-  var KIND_TITLE = { race: 'Course', qualifying: 'Qualification', practice: 'Essais' };
-  var STATS = { race: ['pos', 'tl', 'lap', 'last', 'best', 'fuel'], qualifying: ['tl', 'pos', 'last', 'best', 'pole', 'fuel'], practice: ['tl', 'lap', 'last', 'best', 'ideal', 'fuel'] };
   function eng(d) { return d.engineer || {}; }
   function vals(d) { return eng(d).values || {}; }
+  function pageOf(d) { return page || (PAGE_TITLE[eng(d).session] ? eng(d).session : '') || sessionKind(d.session) || 'race'; }
+  function setPage(p) {
+    if (!PAGE_TITLE[p]) return;
+    page = p;
+    if (initialized) render(lastData);
+  }
   function comma(v, n) { return v.toFixed(n).replace('.', ','); }
   function signed(v, n) { return (v > 0.00001 ? '+' : (v < -0.00001 ? '−' : '')) + comma(Math.abs(v), n); }
   function hmsShort(sec) {
     var s = Math.max(0, Math.floor(sec));
     return Math.floor(s / 3600) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60);
   }
+  function shortLap(sec) { return isNum(sec) && sec > 0 ? lapTime(sec).slice(0, -2) : '--'; }
   function setHidden(el, hidden) { if (el && el.hidden !== hidden) el.hidden = hidden; }
-  function myEntry(d) {
-    var l = d.standings || [], i;
-    for (i = 0; i < l.length; i++) if (l[i] && l[i].isPlayer) return l[i];
-    return null;
-  }
-  function bestOfAll(d) {
-    var l = d.standings || [], i, best = null;
-    for (i = 0; i < l.length; i++) if (isNum(l[i].bestLapTime) && l[i].bestLapTime > 0 && (best === null || l[i].bestLapTime < best)) best = l[i].bestLapTime;
-    return best;
-  }
+  function setAttr(el, k, v) { v = String(v); if (el && el.getAttribute(k) !== v) el.setAttribute(k, v); }
+  function setCls(el, cls) { if (el && el.getAttribute('class') !== cls) el.setAttribute('class', cls); }
+  function hasVE(d) { var f = d.fuel || {}; return isNum(f.ersPercent) && f.ersPercent > 0; }
 
-  // ── En-tête ──
-  var shownStats = '';
+  // ── En-tête : nom de la page, temps restant, tour ──
   function renderHeader(d) {
-    var s = d.session || {}, kind = sessionKind(s), me = myEntry(d), v = vals(d), i;
-    setFlag(flagKeyOf(s.flag));
-    setText('en-stype', KIND_TITLE[kind] || (s.type ? String(s.type) : '--'));
-    var detail = [s.timeOfDay, isNum(s.trackTemp) ? 'piste ' + Math.round(s.trackTemp) + '°' : '', isNum(s.airTemp) ? 'air ' + Math.round(s.airTemp) + '°' : ''].filter(Boolean).join(' · ');
-    var where = [s.trackName, detail].filter(Boolean).join('\n');
-    setText('en-where', where || '--');
-    var want = (STATS[kind] || STATS.race).join(',');
-    if (want !== shownStats) {
-      shownStats = want;
-      var order = want.split(','), all = root.querySelectorAll('.en-stat');
-      for (i = 0; i < all.length; i++) {
-        var at = order.indexOf(all[i].getAttribute('data-k'));
-        all[i].hidden = at < 0;
-        all[i].style.order = String(at);
-      }
-    }
-    var pos = isNum(s.position) && s.position > 0 ? s.position : (me && isNum(me.position) ? me.position : null);
-    var total = isNum(s.totalCars) ? s.totalCars : (d.standings || []).length;
-    setText('en-s-posn', pos !== null ? 'P' + pos : '--');
-    setText('en-s-total', total ? '/' + total : '');
+    var s = d.session || {}, pg = pageOf(d), race = pg === 'race';
+    setAttr(root, 'data-page', pg);
+    setText('en-stype', PAGE_TITLE[pg]);
     setText('en-s-tl', isNum(s.timeLeftSeconds) ? hmsShort(s.timeLeftSeconds) : '--:--');
-    var lap = isNum(s.lap) ? (kind === 'race' ? s.lap : Math.max(0, s.lap - 1)) : null;
-    var cap = root.querySelector('.en-stat[data-k="lap"] .en-k'), label = kind === 'race' ? 'Tour' : 'Tours';
-    if (cap && cap.textContent !== label) cap.textContent = label;
+    var lap = isNum(s.lap) ? (race ? s.lap : Math.max(0, s.lap - 1)) : null;
     setText('en-s-lapn', lap !== null ? String(lap) : '--');
-    setText('en-s-laps', kind === 'race' && isNum(s.totalLaps) && s.totalLaps > 0 ? '/' + s.totalLaps : '');
-    setText('en-s-last', lapTime(s.lastLapTimeSeconds));
-    setText('en-s-best', lapTime(s.bestLapTimeSeconds));
-    var s1 = s.sector1BestSeconds, s2 = s.sector2BestSeconds, s3 = s.sector3BestSeconds;
-    setText('en-s-ideal', lapTime(isNum(s1) && isNum(s2) && isNum(s3) ? s1 + s2 + s3 : null));
-    setText('en-s-pole', lapTime(bestOfAll(d)));
-    var f = d.fuel || {};
-    setText('en-s-fuel', isNum(v.autonomyLaps) ? comma(v.autonomyLaps, 1) + ' t' : (isNum(f.liters) ? comma(f.liters, 1) + ' L' : '--'));
-    var sub = [isNum(v.autonomyLaps) && isNum(f.liters) ? comma(f.liters, 0) + ' L' : '', isNum(f.ersPercent) ? 'VE ' + Math.round(f.ersPercent) + ' %' : '',
-      isNum(d.hypercarBatteryPercent) ? 'batt. ' + Math.round(d.hypercarBatteryPercent) + ' %' : ''].filter(Boolean).join(' · ');
-    setText('en-s-fuel-sub', sub);
+    setText('en-s-laps', race && isNum(s.totalLaps) && s.totalLaps > 0 ? '/' + s.totalLaps : '');
+    setText('en-s-lapl', race ? 'tour' : 'tours');
   }
 
-  // ── Bandeau Ingénieur ──
-  function figures(d, key) {
-    var v = vals(d), s = d.session || {}, out = [], me = myEntry(d);
-    function add(k, text) { if (text !== null) out.push([k, text]); }
-    var refill = v.limiter === 'énergie' && isNum(v.refuelVePercent) ? v.refuelVePercent + ' %' : (isNum(v.refuelLiters) ? Math.round(v.refuelLiters) + ' L' : null);
-    var autonomy = isNum(v.autonomyLaps) ? comma(v.autonomyLaps, 1) + ' t' : null;
-    var remaining = isNum(v.lapsRemaining) ? comma(v.lapsRemaining, 1) + ' t' : null;
-    if (key === 'arret' || key === 'carburant') { add('À remettre', refill); add('Autonomie', autonomy); }
-    else if (key === 'plan') { add('Tours restants', remaining); add('Autonomie', autonomy); }
-    else if (key === 'qualif') {
-      var pole = bestOfAll(d);
-      add('Écart pole', pole !== null && isNum(s.bestLapTimeSeconds) ? signed(s.bestLapTimeSeconds - pole, 3) : null); add('Autonomie', autonomy);
-    } else if (key === 'meteo') { var w = d.weather || {}; add('Pluie', isNum(w.rainChance) && w.rainChance >= 0 ? Math.round(w.rainChance) + ' %' : null); add('À remettre', refill); }
-    else if (key === 'degats') { var p = d.pit || {}; add('Réparation', isNum(p.damageSeconds) && p.damageSeconds > 0 ? Math.round(p.damageSeconds) + ' s' : null); }
-    else if (key === 'limites' || key === 'tour_annule') {
-      add('Points', isNum(v.trackLimitPoints) && isNum(v.trackLimitAllowed) ? String(v.trackLimitPoints).replace('.', ',') + ' / ' + v.trackLimitAllowed : null);
-    } else if (key === 'secteurs') { add('Rang', me && isNum(me.position) ? 'P' + me.position : null); }
-    return out;
-  }
+  // ── Message de l'ingénieur (titre seul) ou bandeau d'alerte ──
   function renderEngineer(d) {
-    var m = eng(d).message || null, box = $('en-eng');
-    if (!box) return;
-    var level = m ? m.level : 'none';
-    if (box.getAttribute('data-level') !== level) box.setAttribute('data-level', level);
+    var e = eng(d), m = e.message || null, b = e.banner || null;
+    setAttr($('en-eng'), 'data-level', m ? m.level : 'none');
     setText('en-eng-title', m ? m.title : '--');
-    setText('en-eng-reason', m ? (m.reason || '') : '');
-    var list = m ? figures(d, m.key) : [], figs = box.querySelectorAll('.en-fig'), i;
-    for (i = 0; i < figs.length; i++) {
-      setHidden(figs[i], !list[i]);
-      setText('en-f' + (i + 1) + '-k', list[i] ? list[i][0] : '');
-      setText('en-f' + (i + 1) + '-v', list[i] ? list[i][1] : '');
+    var kind = b && b.kind ? String(b.kind) : '', al = $('en-alert');
+    if ((root.getAttribute('data-alert') || '') !== kind) { if (kind) root.setAttribute('data-alert', kind); else root.removeAttribute('data-alert'); }
+    setHidden(al, !kind);
+    setAttr(al, 'data-kind', kind);
+    var parts = kind ? String(b.text || '').split(' · ') : [''];
+    setText('en-alert-t', String(parts[0] || '').toUpperCase());
+    setText('en-alert-s', parts.slice(1).join(' · '));
+  }
+
+  // ── Bloc gauche, course : autonomie, frise du relais ──
+  var STRAT_W = 836;
+  function renderRace(d) {
+    var v = vals(d), s = d.session || {}, f = d.fuel || {}, ve = hasVE(d);
+    setText('en-auto', isNum(v.autonomyLaps) ? comma(v.autonomyLaps, 1) : '--');
+    var sub = ve ? Math.round(f.ersPercent) + ' %' : (isNum(f.liters) ? comma(f.liters, 1) + ' L' : '');
+    setText('en-auto-s', "tours d'autonomie" + (sub ? ' · ' + sub : ''));
+    var svg = $('en-strat'), lap = isNum(s.lap) ? s.lap : null, rem = v.lapsRemaining, W = STRAT_W, x = W, state = 'empty', txt = '--', mark = '';
+    if (lap !== null && isNum(rem) && rem > 0 && v.stops === 0) { state = 'nostop'; txt = 'sans arrêt'; }
+    else if (lap !== null && isNum(rem) && rem > 0 && isNum(v.pitLap) && v.stops >= 1) {
+      state = 'stop';
+      x = Math.round(W * Math.min(1, Math.max(0, (v.pitLap - lap) / rem)));
+      var need = ve && isNum(v.refuelVePercent) ? '+' + Math.round(v.refuelVePercent) + ' %' : (isNum(v.refuelLiters) ? '+' + Math.round(v.refuelLiters) + ' L' : '--');
+      txt = 'remettre ' + need; mark = 'arrêt T' + v.pitLap;
+    }
+    setCls(svg, 'en-strat' + (state === 'nostop' ? ' is-nostop' : ''));
+    setAttr($('en-strat-on'), 'width', state === 'nostop' ? W : (state === 'stop' ? x : 0));
+    setAttr($('en-strat-add'), 'x', state === 'stop' ? x : W);
+    setAttr($('en-strat-add'), 'width', state === 'stop' ? W - x : 0);
+    setAttr($('en-strat-mark'), 'x', x - 3);
+    setAttr($('en-strat-mark'), 'visibility', state === 'stop' ? 'visible' : 'hidden');
+    var left = x < 260, lab = $('en-strat-lap');
+    setAttr(lab, 'x', left ? x + 14 : x - 14);
+    setAttr(lab, 'text-anchor', left ? 'start' : 'end');
+    setText('en-strat-lap', mark);
+    setAttr($('en-strat-txt'), 'x', state === 'stop' ? Math.round((x + W) / 2) : W / 2);
+    setText('en-strat-txt', txt);
+  }
+
+  // ── Bloc gauche, qualif / essais : meilleur tour, secteurs, carburant ──
+  function renderSess(d) {
+    var s = d.session || {}, mine = eng(d).lastSectors || [], v = vals(d), f = d.fuel || {}, i;
+    setText('en-best', lapTime(s.bestLapTimeSeconds));
+    // Phase 4 : tour idéal (somme de vos meilleurs secteurs) et écart à la pole de votre catégorie ; rouge = encore plus lent que la pole
+    setText('en-ideal-v', 'idéal ' + (isNum(v.idealLap) ? lapTime(v.idealLap) : '--'));
+    var hasPole = isNum(v.idealLap) && isNum(v.idealVsPole);
+    setText('en-ideal-p', hasPole ? ' · pole ' + signed(v.idealVsPole, 2) : '');
+    setCls($('en-ideal-p'), hasPole ? (v.idealVsPole > 0.0005 ? 'is-red' : 'is-green') : '');
+    // Phase 4 : delta en direct, barre depuis le centre (pleine échelle ±1 s) ; gris si le tour ne compte pas
+    var lv = eng(d).live, dl = lv && isNum(lv.delta) ? lv.delta : null, half = dl === null ? 0 : Math.min(Math.abs(dl), 1) * 50;
+    setText('en-delta-v', dl === null ? '--' : signed(dl, 2));
+    setCls($('en-delta'), 'en-delta' + (dl === null ? '' : (!lv.valid ? ' is-off' : (dl < 0 ? ' is-fast' : ' is-slow'))));
+    var bi = $('en-delta-i'), left = (dl !== null && dl < 0 ? 50 - half : 50) + '%';
+    if (bi && bi._enL !== left) { bi._enL = left; bi.style.left = left; }
+    setWidth('en-delta-i', Math.round(half * 10) / 10);
+    for (i = 0; i < 3; i++) {
+      var ref = s['sector' + (i + 1) + 'BestSeconds'], last = mine[i], has = isNum(ref) && isNum(last) && ref > 0 && last > 0, delta = has ? last - ref : 0;
+      setText('en-sec' + (i + 1) + '-v', has ? signed(delta, 2) : '--');
+      var box = $('en-sec' + (i + 1));
+      setCls(box, 'en-sec' + (has ? (delta > 0.0005 ? ' is-slow' : ' is-fast') : ''));
+      var grow = isNum(ref) && ref > 0 ? ref.toFixed(1) : '1';
+      if (box && box._flex !== grow) { box._flex = grow; box.style.flex = grow + ' 1 0px'; }
+    }
+    var pct = hasVE(d) ? f.ersPercent : (isNum(f.liters) && isNum(f.maxCapacity) && f.maxCapacity > 0 ? 100 * f.liters / f.maxCapacity : 0);
+    setWidth('en-tank-i', Math.round(clampPct(pct)));
+    var n = isNum(v.autonomyLaps) ? Math.floor(v.autonomyLaps) : null;
+    setText('en-tank', 'carburant : ' + (n !== null ? n + (n > 1 ? ' tours' : ' tour') : (isNum(f.liters) ? comma(f.liters, 1) + ' L' : '--')));
+  }
+
+  // ── Courbe des tours (plus rapide = plus haut ; meilleur en violet ; moyenne en pointillé en course) ──
+  var paceKey = '';
+  function svgEl(svg, tag, attrs) {
+    var e = document.createElementNS(SVGNS, tag), k;
+    for (k in attrs) e.setAttribute(k, attrs[k]);
+    svg.appendChild(e);
+    return e;
+  }
+  function renderPace(d, pg) {
+    var laps = eng(d).stintLaps || [], v = vals(d), svg = $('en-pace-svg'), race = pg === 'race';
+    setText('en-pace-t', race ? 'Votre rythme sur ce relais' : 'Vos tours');
+    setText('en-pace-r', race ? (isNum(v.regularitySeconds) ? 'régularité ±' + comma(v.regularitySeconds, 2) + ' s' : '') : (laps.length ? 'violet = meilleur' : ''));
+    if (!svg) return;
+    var W = svg.clientWidth || 836, H = svg.clientHeight || 300, key = pg + W + 'x' + H + JSON.stringify(laps);
+    if (key === paceKey) return;
+    paceKey = key;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    if (!laps.length) {
+      var t = svgEl(svg, 'text', { x: W / 2, y: H / 2, 'text-anchor': 'middle', 'font-size': 26, fill: '#55554f' });
+      t.textContent = 'pas encore de tour chronométré';
+      return;
+    }
+    var times = laps.map(function (x) { return x[1]; }), lo = Math.min.apply(null, times), hi = Math.max.apply(null, times), span = Math.max(hi - lo, 0.4);
+    var P = 26, pts = [], i, sum = 0;
+    function xy(i, t) { return [P + (W - 2 * P) * (times.length === 1 ? 0.5 : i / (times.length - 1)), P + (H - 2 * P) * (t - lo) / span]; }
+    for (i = 0; i < times.length; i++) { var p = xy(i, times[i]); pts.push(p[0].toFixed(0) + ',' + p[1].toFixed(0)); sum += times[i]; }
+    svgEl(svg, 'polygon', { points: xy(0, lo)[0].toFixed(0) + ',' + H + ' ' + pts.join(' ') + ' ' + xy(times.length - 1, lo)[0].toFixed(0) + ',' + H, fill: 'rgba(244,244,242,.06)' });
+    if (race && times.length > 1) {
+      var ya = xy(0, sum / times.length)[1].toFixed(0);
+      svgEl(svg, 'line', { x1: P, x2: W - P, y1: ya, y2: ya, stroke: '#55554f', 'stroke-width': 2, 'stroke-dasharray': '8 8' });
+    }
+    svgEl(svg, 'polyline', { points: pts.join(' '), fill: 'none', stroke: '#f4f4f2', 'stroke-width': 4, 'stroke-linejoin': 'round' });
+    for (i = 0; i < times.length; i++) {
+      var best = times[i] <= lo + 0.0005, q = xy(i, times[i]);
+      svgEl(svg, 'circle', { cx: q[0].toFixed(0), cy: q[1].toFixed(0), r: best ? 10 : 6, fill: best ? '#b061ff' : '#f4f4f2' });
     }
   }
 
-  // ═══ CLASSEMENT ═════════════════════════════════════════════════════════
-  // Essais / qualification : meilleur tour et « face à vous » ; course : écart, intervalle et dernier tour face à vous.
-  // Le 1er, « ··· », puis vous et les voitures autour (STD_SLOTS lignes créées une fois). Vous restez toujours affiché.
-  var STD_SLOTS = 10, stdFilter = 'all', stdEls = null, lastStd = null, stdKind = 'race';
+  // ── Situations du bloc gauche : Rentrez ce tour, Dégâts critiques, Pluie (calculées par l'ingénieur) ──
+  function cellText(id, text, cls) {
+    setText(id, text === null || text === undefined || text === '' ? '--' : String(text));
+    setCls($(id), 'en-v' + (cls ? ' ' + cls : ''));
+  }
+  function renderSituation(d) {
+    var sit = eng(d).situation || null, kind = sit && sit.kind ? String(sit.kind) : '', i;
+    setAttr($('en-left'), 'data-sit', kind);
+    if (kind === 'pit') {
+      cellText('en-pit-auto', isNum(sit.autonomyLaps) ? comma(sit.autonomyLaps, 1) : null);
+      cellText('en-pit-menu', sit.menu);
+      cellText('en-pit-need', sit.need, sit.needOver ? 'is-amber' : '');
+      cellText('en-pit-tyres', sit.tyres, sit.tyresOver ? 'is-amber' : '');      // phase 3 : pneus usés non prévus au menu
+      cellText('en-pit-time', isNum(sit.pitSeconds) ? '≈ ' + Math.round(sit.pitSeconds) + ' s' : null);
+    } else if (kind === 'start') {                  // phase 6 : tour de formation puis feux
+      var lightsOn = sit.phase === 'lights';
+      setText('en-sd-title', lightsOn ? 'DÉPART' : 'TOUR DE FORMATION');
+      cellText('en-sd-pos', isNum(sit.position) ? 'P' + sit.position + (isNum(sit.total) ? ' / ' + sit.total : '') : null);
+      cellText('en-sd-tyres', isNum(sit.tyres) ? Math.round(sit.tyres) + ' °C' : null, sit.tyresCold ? 'is-amber' : '');
+      cellText('en-sd-brakes', isNum(sit.brakes) ? Math.round(sit.brakes) + ' °C' : null, sit.brakesCold ? 'is-amber' : '');
+      setText('en-sd-note', sit.pitLane ? 'Limiteur dans la voie des stands' : '');
+      var lamps = $('en-sd-lights'), n = isNum(sit.redLights) ? sit.redLights : 5, lit = isNum(sit.lights) ? sit.lights : 0;
+      setHidden(lamps, !lightsOn);
+      for (i = 0; i < lamps.children.length; i++) {
+        setHidden(lamps.children[i], i >= n);
+        setClass(lamps.children[i], 'is-on', i < lit);
+      }
+    } else if (kind === 'stint') {                  // phase 5 : bilan du relais qui vient de finir
+      setText('en-st-title', 'RELAIS ' + (isNum(sit.stint) ? sit.stint + ' ' : '') + 'TERMINÉ');
+      cellText('en-st-laps', isNum(sit.laps) ? String(sit.laps) : null);
+      cellText('en-st-avg', isNum(sit.average) ? lapTime(sit.average) : null);
+      cellText('en-st-best', isNum(sit.best) ? lapTime(sit.best) : null, 'is-violet');
+      cellText('en-st-use', isNum(sit.perLap) ? comma(sit.perLap, sit.unit === '%' ? 1 : 2) + ' ' + (sit.unit === '%' ? '%' : 'L') : null);
+      var vs = isNum(sit.vsPrevious) && isNum(sit.stint) ? signed(sit.vsPrevious, 2) + ' s par tour contre le relais ' + (sit.stint - 1) : '';
+      setText('en-st-vs', vs);
+      setCls($('en-st-vs'), 'en-st-vs' + (vs ? (sit.vsPrevious < 0 ? ' is-green' : ' is-amber') : ''));
+    } else if (kind === 'damage') {
+      var parts = sit.parts || {}, names = ['aero', 'FL', 'FR', 'RL', 'RR'], rows = $('en-dlist').children, items = sit.items || [];
+      for (i = 0; i < names.length; i++) setCls($('en-dp-' + names[i]), 'en-part' + (parts[names[i]] ? ' is-' + parts[names[i]] : ''));
+      for (i = 0; i < 5; i++) {
+        var it = items[i], r = rows[i];
+        setHidden(r, !it);
+        if (!it) continue;
+        if (r.children[0].textContent !== it[0]) r.children[0].textContent = it[0];
+        if (r.children[1].textContent !== it[1]) r.children[1].textContent = it[1];
+        setCls(r.children[1], /crev|perdue/.test(it[1]) ? 'is-red' : 'is-amber');
+      }
+      setText('en-dmg-time', isNum(sit.repairSeconds) ? '≈ ' + Math.round(sit.repairSeconds) + ' s' : '--');
+      setText('en-dmg-rep', sit.repair ? 'réparer : ' + sit.repair : '--');
+    } else if (kind === 'rain') {
+      var w = d.weather || {}, s = d.session || {}, nodes = sit.nodes || [], bars = $('en-forecast').children, t = (d.tires || {}).fl || {};
+      setText('en-rain-t', String(sit.title || 'Pluie').toUpperCase());
+      var minutes = w.sessionMinutes, el = isNum(minutes) && isNum(s.timeLeftSeconds) ? minutes * 60 - s.timeLeftSeconds : null;
+      for (i = 0; i < 5; i++) {
+        var p = nodes[i], b = bars[i], label = '--';
+        if (el !== null) {
+          var dt = minutes * 60 * i / 4 - el;
+          label = i === 4 ? 'arrivée' : (dt <= 0 ? 'passé' : '+' + Math.max(1, Math.round(dt / 60)) + ' min');
+        }
+        if (b.children[0].textContent !== (isNum(p) ? Math.round(p) + ' %' : '--')) b.children[0].textContent = isNum(p) ? Math.round(p) + ' %' : '--';
+        var h = (isNum(p) ? Math.max(3, Math.min(100, p)) * 0.7 : 0).toFixed(0) + '%';
+        if (b.children[1]._h !== h) { b.children[1]._h = h; b.children[1].style.height = h; }
+        setCls(b.children[1], isNum(p) && p >= 30 ? 'is-rain' : '');
+        if (b.children[2].textContent !== label) b.children[2].textContent = label;
+      }
+      setText('en-rain-wet', isNum(w.trackWetness) ? 'piste mouillée ' + Math.round(w.trackWetness) + ' %' : '');
+      cellText('en-rain-track', isNum(w.trackWetness) ? Math.round(w.trackWetness) + ' %' : null);
+      cellText('en-rain-tyres', t.compound);
+    }
+  }
+  function renderLeft(d) {
+    var pg = pageOf(d);
+    if (pg === 'race') renderRace(d); else renderSess(d);
+    renderPace(d, pg);
+    renderSituation(d);
+  }
+
+  // ═══ CLASSEMENT DE LA CATÉGORIE ═════════════════════════════════════════
+  // Le 1er, « ··· », puis vous ±2 (lignes contiguës quand elles se touchent). Course : écart à la voiture de devant et
+  // dernier tour face au vôtre ; qualif / essais : meilleur tour (le 1er en violet) et écart face à vous.
+  var STD_ROWS = 6, stdEls = null;
   var STD_COLOR = { HY: '#ed2630', P2: '#3d8bff', GT3: '#f4f4f2', P3: '#b061ff', GTE: '#2fd27a' };
   function stdBuild() {
     var host = $('en-std-rows');
     if (!host) return null;
-    var rows = [], sep = document.createElement('div');
-    sep.className = 'en-sr--sep'; sep.textContent = '···';
-    for (var i = 0; i < STD_SLOTS; i++) {
+    var rows = [], sep = document.createElement('div'), i;
+    sep.className = 'en-rsep is-empty'; sep.textContent = '···';
+    for (i = 0; i < STD_ROWS; i++) {
       var r = document.createElement('div');
-      r.className = 'en-sr is-empty';
-      r.innerHTML = '<span></span><i></i><span></span><span></span><span></span><span></span><span></span>';
+      r.className = 'en-r is-empty';
+      r.innerHTML = '<span></span><i></i><b></b><span></span><span></span>';
       host.appendChild(r);
+      if (i === 0) host.appendChild(sep);
       rows.push(r);
     }
-    host.appendChild(sep);
     return { rows: rows, sep: sep };
   }
-  function bestText(e) { return isNum(e.bestLapTime) && e.bestLapTime > 0 ? lapTime(e.bestLapTime) : '--'; }
   /* Écart face à moi : positif (rouge) = je suis plus lent que ce pilote. */
-  function versus(mine, theirs, digits, unit) {
+  function versus(mine, theirs, digits) {
     if (!isNum(mine) || mine <= 0 || !isNum(theirs) || theirs <= 0) return ['—', ''];
     var delta = mine - theirs;
-    return [signed(delta, digits) + unit, delta > 0.0005 ? 'is-red' : (delta < -0.0005 ? 'is-green' : '')];
+    return [signed(delta, digits), delta > 0.0005 ? 'is-red' : (delta < -0.0005 ? 'is-green' : '')];
   }
-  function raceGap(e) {
-    if (e.position === 1) return 'Tête';
-    if (isNum(e.lapsBehindLeader) && e.lapsBehindLeader > 0) return '+' + e.lapsBehindLeader + (e.lapsBehindLeader > 1 ? ' tours' : ' tour');
-    var g = isNum(e.gapLeader) ? e.gapLeader : e.gap;
-    return isNum(g) ? '+' + comma(g, 1) : '--';
+  function lapsWord(n) { return '+' + n + (n > 1 ? ' tours' : ' tour'); }
+  /* Écart de `e` à `ahead` (voiture de devant dans la catégorie), en secondes ou en tours. */
+  function gapTo(e, ahead) {
+    var lb = (e.lapsBehindLeader || 0) - (ahead.lapsBehindLeader || 0);
+    if (lb > 0) return { text: lapsWord(lb), sec: null };
+    if (ahead.position === e.position - 1 && isNum(e.gapNext)) return { text: '+' + comma(e.gapNext, 1), sec: e.gapNext };
+    var base = isNum(ahead.gapLeader) ? ahead.gapLeader : (ahead.position === 1 ? 0 : null);
+    if (isNum(e.gapLeader) && base !== null) return { text: '+' + comma(e.gapLeader - base, 1), sec: e.gapLeader - base };
+    return { text: '--', sec: null };
   }
-  function raceInterval(e) {
-    if (e.position === 1) return '—';
-    if (isNum(e.lapsBehindNext) && e.lapsBehindNext > 0) return '+' + e.lapsBehindNext + (e.lapsBehindNext > 1 ? ' tours' : ' tour');
-    return isNum(e.gapNext) ? '+' + comma(e.gapNext, 1) : '--';
-  }
-  function cells(e, me) {
-    var out = [[isNum(e.position) ? String(e.position) : '--', ''], [e.name || e.teamName || '--', '']];
-    if (stdKind === 'race') {
-      var last = e.isPlayer ? [lapTime(e.lastLapTime), ''] : (e.inPits ? ['—', ''] : versus(me && me.lastLapTime, e.lastLapTime, 1, ' s'));
-      out.push([raceGap(e), ''], [raceInterval(e), ''], last);
-    } else {
-      var diff = e.isPlayer ? ['—', ''] : versus(me && me.bestLapTime, e.bestLapTime, 3, '');
-      out.push([bestText(e), e.position === 1 && isNum(e.bestLapTime) ? 'is-violet' : ''], diff, [isNum(e.lapsCompleted) ? String(e.lapsCompleted) : '--', '']);
-    }
-    out.push([e.inPits ? 'STAND' : '', '']);
-    return out;
-  }
-  function renderStd(d) {
-    if (d) {
-      lastStd = d.standings || [];
-      stdKind = sessionKind(d.session) || 'race';
-      var race = stdKind === 'race';
-      setText('en-std-title', race ? 'Classement · écarts en course' : 'Classement · meilleurs tours');
-      setText('en-std-h1', race ? 'Écart' : 'Meilleur tour');
-      setText('en-std-h2', race ? 'Intervalle' : 'Face à vous');
-      setText('en-std-h3', race ? 'Dernier / vous' : 'Tours');
-    }
+  function renderStd(d, pg) {
     if (!stdEls) stdEls = stdBuild();
     if (!stdEls) return;
-    var all = (lastStd || []).slice().sort(byPosition), i, me = -1;
-    for (i = 0; i < all.length; i++) if (all[i].isPlayer) { me = i; break; }
-    var myCat = me >= 0 ? catOf(all[me].vehicleClass) : '';
-    var shown = [], sepAt = -1;
-    if (stdFilter === 'all' || stdFilter === myCat || me < 0) {
-      var list = [];
-      for (i = 0; i < all.length; i++) if (stdFilter === 'all' || catOf(all[i].vehicleClass) === stdFilter) list.push(i);
-      var mi = list.indexOf(me);
-      var a = Math.max(1, (mi < 0 ? 0 : mi) - 4), b = Math.min(list.length, a + STD_SLOTS - 1);
-      a = Math.max(1, b - (STD_SLOTS - 1));
-      if (list.length) shown.push(list[0]);
-      if (a > 1) sepAt = 0;
-      for (i = a; i < b; i++) shown.push(list[i]);
-    } else {
-      for (i = 0; i < all.length && shown.length < STD_SLOTS - 1; i++) if (catOf(all[i].vehicleClass) === stdFilter) shown.push(i);
-      sepAt = shown.length - 1;
-      shown.push(me);
-    }
-    if (sepAt >= 0 && shown.length >= STD_SLOTS) shown.splice(sepAt + 1, 1);     // le séparateur prend la place d'une ligne
-    stdEls.sep.style.display = sepAt >= 0 && shown.length > 1 ? '' : 'none';
-    stdEls.sep.style.order = String(sepAt * 2 + 1);
-    var mine = me >= 0 ? all[me] : null;
-    for (var k = 0; k < STD_SLOTS; k++) {
+    var all = (d.standings || []).slice().sort(byPosition), s = d.session || {}, me = null, i, race = pg === 'race';
+    for (i = 0; i < all.length; i++) if (all[i] && all[i].isPlayer) { me = all[i]; break; }
+    var cat = me ? catOf(me.vehicleClass) : '', list = [];
+    for (i = 0; i < all.length; i++) if (!me || catOf(all[i].vehicleClass) === cat) list.push(all[i]);
+    var mi = me ? list.indexOf(me) : -1;
+    // repli sans classement : la position générale donnée par le jeu
+    var pos = isNum(s.positionInClass) && s.positionInClass > 0 ? s.positionInClass : (mi >= 0 ? mi + 1 : (isNum(s.position) && s.position > 0 ? s.position : null));
+    var total = isNum(s.totalInClass) && s.totalInClass > 0 ? s.totalInClass : (list.length || (isNum(s.totalCars) && s.totalCars > 0 ? s.totalCars : 0));
+    setText('en-s-posn', pos ? 'P' + pos : '--');
+    var sub = total ? '/' + total : '';
+    if (race && mi === 0) sub += ' · en tête';
+    else if (race && mi > 0) { var g = gapTo(me, list[0]); if (g.text !== '--') sub += ' · ' + g.text + (g.sec !== null ? ' s' : '') + ' du leader'; }
+    setText('en-s-total', sub);
+    setText('en-std-h1', race ? 'Écart' : 'Meilleur tour');
+    setText('en-std-h2', race ? 'Dernier tour' : 'Face à vous');
+    var shown = [];
+    if (list.length) {
+      var c = Math.max(mi, 0), a = Math.max(1, c - 2), b = Math.min(list.length, a + STD_ROWS - 1);
+      a = Math.max(1, b - (STD_ROWS - 1));
+      shown.push(0);
+      for (i = a; i < b; i++) shown.push(i);
+      stdEls.sep.classList.toggle('is-empty', a <= 1);
+    } else stdEls.sep.classList.add('is-empty');
+    for (var k = 0; k < STD_ROWS; k++) {
       var r = stdEls.rows[k], idx = shown[k];
-      r.style.order = String(k * 2);
-      if (idx === undefined) { if (!r.classList.contains('is-empty')) r.classList.add('is-empty'); continue; }
-      var e = all[idx], spans = r.querySelectorAll('span'), bar = r.querySelector('i'), row = cells(e, mine);
+      if (idx === undefined) { r.classList.add('is-empty'); continue; }
+      var e = list[idx], cells, cols;
+      if (race) {
+        var gap = idx === 0 ? { text: '—', sec: null } : gapTo(e, list[idx - 1]);
+        var last = e.isPlayer ? [shortLap(e.lastLapTime), ''] : (e.inPits ? ['STAND', ''] : versus(me && me.lastLapTime, e.lastLapTime, 1));
+        cols = [[gap.text, idx === mi + 1 && mi >= 0 && gap.sec !== null && gap.sec < 1 ? 'is-amber' : ''], last];
+      } else {
+        var bt = isNum(e.bestLapTime) && e.bestLapTime > 0;
+        cols = [[bt ? lapTime(e.bestLapTime) : '--', idx === 0 && bt ? 'is-violet' : ''], e.isPlayer ? ['', ''] : versus(me && me.bestLapTime, e.bestLapTime, 3)];
+      }
+      cells = r.children;
       r.classList.remove('is-empty');
       r.classList.toggle('is-me', !!e.isPlayer);
-      var col = STD_COLOR[catOf(e.vehicleClass)] || 'transparent';
-      if (bar._bg !== col) { bar._bg = col; bar.style.background = col; }
-      for (var j = 0; j < spans.length; j++) {
-        if (spans[j].textContent !== row[j][0]) spans[j].textContent = row[j][0];
-        if (spans[j].className !== row[j][1]) spans[j].className = row[j][1];
+      if (cells[0].textContent !== String(idx + 1)) cells[0].textContent = String(idx + 1);          // place dans la catégorie
+      var col = STD_COLOR[catOf(e.vehicleClass)] || '#55554f';
+      if (cells[1]._bg !== col) { cells[1]._bg = col; cells[1].style.background = col; }
+      var name = e.name || e.teamName || '--';
+      if (cells[2].textContent !== name) cells[2].textContent = name;
+      for (var j = 0; j < 2; j++) {
+        if (cells[3 + j].textContent !== cols[j][0]) cells[3 + j].textContent = cols[j][0];
+        if (cells[3 + j].className !== cols[j][1]) cells[3 + j].className = cols[j][1];
       }
     }
   }
-  function initStdFilters() {
-    var bs = root.querySelectorAll('.en-filt');
-    for (var i = 0; i < bs.length; i++) {
-      (function (btn) {
-        btn.addEventListener('click', function () {
-          stdFilter = btn.getAttribute('data-f');
-          for (var j = 0; j < bs.length; j++) bs[j].classList.toggle('is-on', bs[j] === btn);
-          renderStd(null);
-        });
-      })(bs[i]);
-    }
-  }
-
-  // ═══ TRAFIC : 2 voitures devant et 2 derrière EN PISTE (pas au classement), hors stands ══════════════════
-  function renderTraffic(d) {
-    var list = $('en-rel-list');
-    if (!list) return;
-    var m = d.trackMap || {}, pct = jsonList(m.oppPct), names = jsonList(m.oppName), cls = jsonList(m.oppClass);
-    var me = myEntry(d), s = d.session || {}, v = vals(d), byName = {}, i, cars = [];
-    var table = d.standings || [];
-    for (i = 0; i < table.length; i++) if (table[i].name) byName[table[i].name] = table[i];
-    var pace = isNum(v.paceSeconds) ? v.paceSeconds : (isNum(s.bestLapTimeSeconds) ? s.bestLapTimeSeconds : null);
-    var race = sessionKind(s) === 'race';
-    if (isNum(m.playerPct) && me) {
-      for (i = 0; i < pct.length; i++) {
-        var e = byName[names[i]];
-        if (!isNum(pct[i]) || names[i] === me.name || (e && e.inPits)) continue;
-        var diff = ((pct[i] - m.playerPct) % 1 + 1.5) % 1 - 0.5;                  // > 0 : devant en piste
-        cars.push({ diff: diff, name: names[i], cat: catOf(cls[i]), entry: e });
-      }
-    }
-    var ahead = cars.filter(function (c) { return c.diff >= 0; }).sort(function (a, b) { return a.diff - b.diff; }).slice(0, 2).reverse();
-    var behind = cars.filter(function (c) { return c.diff < 0; }).sort(function (a, b) { return b.diff - a.diff; }).slice(0, 2);
-    var shown = (me && isNum(m.playerPct)) ? [ahead.length > 1 ? ahead[0] : null, ahead.length ? ahead[ahead.length - 1] : null, 'me', behind[0] || null, behind[1] || null] : [];
-    var items = list.children;
-    for (i = 0; i < items.length; i++) {
-      var c = shown[i], li = items[i];
-      setHidden(li, !c);
-      if (!c) continue;
-      var parts = li.children, own = c === 'me';
-      var cat = own ? catOf(me.vehicleClass) : c.cat, note = '', gap = '';
-      if (own) note = isNum(me.position) ? 'P' + me.position : '';
-      else {
-        var o = c.entry;
-        note = o && isNum(o.position) ? 'P' + o.position : '';
-        if (race && o && isNum(o.lapsCompleted) && isNum(me.lapsCompleted)) {
-          if (c.diff >= 0 && o.lapsCompleted < me.lapsCompleted) note = 'à doubler';
-          else if (c.diff < 0 && o.lapsCompleted > me.lapsCompleted) note = 'vous prend un tour';
-        }
-        if (pace !== null) gap = (c.diff >= 0 ? '−' : '+') + comma(Math.abs(c.diff) * pace, 1);
-      }
-      var color = STD_COLOR[cat] || '#55554f';
-      if (parts[0]._bg !== color) { parts[0]._bg = color; parts[0].style.background = color; }
-      var name = own ? 'Vous' : c.name;
-      if (parts[1].textContent !== name) parts[1].textContent = name;
-      if (parts[2].textContent !== note) parts[2].textContent = note;
-      if (parts[3].textContent !== gap) parts[3].textContent = gap;
-      li.classList.toggle('is-me', own);
-      li.classList.toggle('is-near', !own && pace !== null && Math.abs(c.diff) * pace < 3);
-    }
-  }
-
-  // ═══ BLOC PROPRE À LA SÉANCE ════════════════════════════════════════════
-  var paceKey = '';
-  function renderPace(d) {
-    var laps = eng(d).stintLaps || [], svg = $('en-pace-svg'), key = JSON.stringify(laps);
-    if (!svg || key === paceKey) return;
-    paceKey = key;
-    while (svg.firstChild) svg.removeChild(svg.firstChild);
-    setText('en-pace-t', 'Votre rythme' + (laps.length ? ' · ' + laps.length + (laps.length > 1 ? ' tours' : ' tour') : ''));
-    if (!laps.length) { setText('en-pace-l', ''); setText('en-pace-m', 'pas encore de tour chronométré'); setText('en-pace-r', ''); return; }
-    var times = laps.map(function (x) { return x[1]; }), lo = Math.min.apply(null, times), hi = Math.max.apply(null, times), span = Math.max(hi - lo, 0.3);
-    var pts = [], i;
-    for (i = 0; i < times.length; i++) {
-      var x = 10 + 522 * (times.length === 1 ? 0.5 : i / (times.length - 1)), y = 12 + 126 * ((times[i] - lo) / span);       // plus rapide = plus haut
-      pts.push(x.toFixed(1) + ',' + y.toFixed(1));
-      var c = document.createElementNS(SVGNS, 'circle');
-      c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1)); c.setAttribute('r', '5');
-      c.setAttribute('fill', times[i] <= lo + 0.0005 ? '#b061ff' : '#f4f4f2');
-      svg.appendChild(c);
-    }
-    var line = document.createElementNS(SVGNS, 'polyline');
-    line.setAttribute('points', pts.join(' ')); line.setAttribute('fill', 'none'); line.setAttribute('stroke', '#f4f4f2'); line.setAttribute('stroke-width', '3');
-    svg.insertBefore(line, svg.firstChild);
-    setText('en-pace-l', 'Tour ' + laps[0][0] + ' · ' + lapTime(times[0]));
-    setText('en-pace-m', 'Meilleur ' + lapTime(lo));
-    setText('en-pace-r', 'Tour ' + laps[laps.length - 1][0] + ' · ' + lapTime(times[times.length - 1]));
-  }
-  function tile(id, label, value, sub, color) {
-    setText('en-' + id + '-k', label); setText('en-' + id + '-v', value); setText('en-' + id + '-s', sub || '');
-    var e = $('en-' + id + '-v'), cls = 'en-tv' + (color ? ' ' + color : '');
-    if (e && e.className !== cls) e.className = cls;
-  }
-  function sectorTiles(d, reference, label) {
-    var s = d.session || {}, mine = eng(d).lastSectors || [];
-    for (var i = 0; i < 3; i++) {
-      var ref = s['sector' + (i + 1) + reference], last = mine[i];
-      var has = isNum(ref) && isNum(last) && ref > 0 && last > 0, delta = has ? last - ref : 0;
-      tile('b' + (i + 1), 'Secteur ' + (i + 1), has ? signed(delta, 2) : '--', isNum(ref) && ref > 0 ? label + ' ' + ref.toFixed(3) : '',
-        has && delta > 0.15 ? 'is-red' : (has && delta < 0 ? 'is-green' : ''));
-    }
-  }
-  function weatherText(w) {
-    if (isNum(w.trackWetness) && w.trackWetness >= 15) return ['Mouillée', 'is-amber'];
-    if (isNum(w.trackWetness) && w.trackWetness >= 5) return ['Humide', 'is-amber'];
-    return isNum(w.trackWetness) ? ['Sèche', ''] : ['--', ''];
-  }
-  function weatherTiles(d, prefix) {
-    var w = d.weather || {}, s = d.session || {}, chance = isNum(w.rainChance) && w.rainChance >= 0 ? Math.round(w.rainChance) + ' %' : '--', track = weatherText(w);
-    tile(prefix + '1', 'Pluie', chance, 'risque annoncé', isNum(w.rainChance) && w.rainChance >= 30 ? 'is-amber' : '');
-    tile(prefix + '2', 'Piste · air', isNum(s.trackTemp) ? Math.round(s.trackTemp) + '°' : '--', isNum(s.airTemp) ? 'air ' + Math.round(s.airTemp) + '°' : '', '');
-    tile(prefix + '3', 'État de la piste', track[0], isNum(w.trackWetness) ? comma(w.trackWetness, 0) + ' % de mouillage' : '', track[1]);
-  }
-  function damageOf(d) {
-    var x = d.damage || {}, worst = isNum(x.aero) ? x.aero : 0, where = 'aéro', names = { FL: 'AVG', FR: 'AVD', RL: 'ARG', RR: 'ARD' }, k;
-    for (k in names) {
-      if (isNum(x['susp' + k]) && x['susp' + k] > worst) { worst = x['susp' + k]; where = 'suspension ' + names[k]; }
-      if (x['flat' + k] || x['wheelOff' + k]) return { value: 'Crevé', where: 'pneu ' + names[k] };
-    }
-    return worst >= 0.02 ? { value: Math.round(worst * 100) + ' %', where: where } : null;
-  }
-  function renderBlock(d) {
-    var box = $('en-block'), kind = sessionKind(d.session) || 'race', v = vals(d), m = eng(d).message || {}, damage = damageOf(d);
-    if (!box) return;
-    var view = kind === 'race' && (damage || m.key === 'meteo') ? 'alerte' : kind;
-    if (box.getAttribute('data-view') !== view) box.setAttribute('data-view', view);
-    if (kind === 'race') renderPace(d);
-    if (view === 'race') {
-      tile('b1', 'Régularité', isNum(v.regularitySeconds) ? '±' + comma(v.regularitySeconds, 2) : '--', 'secondes, ce relais', '');
-      tile('b2', 'Évolution', isNum(v.trendSecondsPerLap) ? signed(v.trendSecondsPerLap, 2) : '--', 'secondes par tour',
-        isNum(v.trendSecondsPerLap) && v.trendSecondsPerLap > 0.05 ? 'is-amber' : '');
-      var times = (eng(d).stintLaps || []).map(function (x) { return x[1]; }), sum = 0, i;
-      for (i = 0; i < times.length; i++) sum += times[i];
-      tile('b3', 'Moyenne relais', times.length ? lapTime(sum / times.length).slice(0, -2) : '--', times.length ? times.length + ' tours' : '', '');
-    } else if (view === 'alerte') {
-      var w = d.weather || {}, s = d.session || {}, track = weatherText(w), p = d.pit || {};
-      tile('b1', 'Météo', isNum(w.rainChance) && w.rainChance >= 0 ? Math.round(w.rainChance) + ' %' : '--', 'risque de pluie', isNum(w.rainChance) && w.rainChance >= 30 ? 'is-amber' : '');
-      tile('b2', 'Piste', track[0], isNum(s.trackTemp) ? Math.round(s.trackTemp) + '° · air ' + (isNum(s.airTemp) ? Math.round(s.airTemp) + '°' : '--') : '', track[1]);
-      tile('b3', 'Dégâts', damage ? damage.value : 'Aucun', damage ? damage.where + (isNum(p.damageSeconds) && p.damageSeconds > 0 ? ' · ≈ ' + Math.round(p.damageSeconds) + ' s' : '') : '', damage ? 'is-amber' : '');
-    } else if (view === 'practice') {
-      setText('en-bt1', 'Secteurs · dernier tour contre votre meilleur');
-      sectorTiles(d, 'BestSeconds', 'meilleur');
-      setText('en-bt2', 'Voiture');
-      var worst = null, t = d.tires || {}, c;
-      for (c in t) if (t[c] && isNum(t[c].wear) && (worst === null || t[c].wear < worst)) worst = t[c].wear;
-      tile('c1', 'Conso / tour', isNum(v.fuelPerLap) ? comma(v.fuelPerLap, 2) + ' L' : '--', isNum(v.autonomyLaps) ? Math.floor(v.autonomyLaps) + ' tours à bord' : '', '');
-      tile('c2', 'Usure / tour', isNum(v.wearPerLap) ? comma(v.wearPerLap, 1) + ' %' : '--', worst !== null ? 'gomme mini ' + Math.round(worst) + ' %' : '', '');
-      tile('c3', 'Régularité', isNum(v.regularitySeconds) ? '±' + comma(v.regularitySeconds, 2) : '--', 'secondes', '');
-    } else {
-      setText('en-bt1', 'Secteurs contre le meilleur de la session');
-      sectorTiles(d, 'SessionBestSeconds', 'record');
-      setText('en-bt2', 'Météo et conditions');
-      weatherTiles(d, 'c');
-    }
-  }
+  function renderRight(d) { renderStd(d, pageOf(d)); }
 
   // ═══ MIXEUR GLOBAL ═══════════════════════════════════════════════════════
   // (S2) Le lecteur et les colonnes de volume de la page Média d'Endurance sont retirés (l'iPad a son onglet Média,
@@ -550,13 +471,12 @@ window.Endurance = (function () {
   }
 
   function onServerMessage(data) {
+    if (data && data.type === 'dash.page') { setPage(data.page); return; }      // retenu même avant l'ouverture de l'onglet
     if (!initialized || !data) return;
     var k;
     switch (data.type) {
-      case 'race.state': setLive(data.state === 'live', data.age); break;
+      case 'race.state': lastSummary = data.summary || null; setLive(data.state === 'live', data.age); break;
       case 'game.state': paintWait(); break;
-      case 'buttonbox.keys': paintKeysButton(data.show); break;
-      case 'device.welcome': if (data.keys_shown !== undefined) paintKeysButton(data.keys_shown); break;
       case 'audio.state': onAudioState(data); break;
       case 'audio.volume.updated':
         if (data.value !== undefined && !held('master')) { mix.master.vol = Math.round(data.value * 100); paintChannel('master'); }
@@ -585,100 +505,6 @@ window.Endurance = (function () {
      les autres scripts (app-ui-audio.js) ne doivent alors pas replacer le curseur. */
   window.isMasterVolumeHeld = function () { return held('master'); };
 
-  // ═══ CARTE DU CIRCUIT (R3b) ═══════════════════════════════════════════════
-  // Tracé : GET /api/track-map?track=<circuit> (enregistré par le serveur au premier tour roulé, core/track_map.py) ;
-  // l'indice d'un point = position sur la piste (0-1 × nombre de points). Voitures : trackMap.oppPct / oppClass / oppName
-  // (tableaux JSON du plugin, sous forme de texte) ; vous : trackMap.playerPct (point blanc cerclé). Sans tracé : un message,
-  // jamais un dessin approximatif.
-  var MAP_W = 330, MAP_H = 280, MAP_PAD = 18, MAP_MAX_CARS = 64, MAP_POLL_MS = 5000;
-  var mapTrack = '', mapPts = null, mapProj = null, mapEls = null, mapFetchAt = 0, mapBusy = false, mapStatus = '', mapProgress = 0;
-  function mapBuild() {
-    var svg = $('en-map-svg');
-    if (!svg) return null;
-    function el(tag, cls) { var e = document.createElementNS(SVGNS, tag); if (cls) e.setAttribute('class', cls); svg.appendChild(e); return e; }
-    var els = { road: el('polyline', 'en-map__path'), line: el('polyline', 'en-map__path en-map__path--c'), cars: [], me: null, ring: null };
-    els.road.setAttribute('visibility', 'hidden'); els.line.setAttribute('visibility', 'hidden');
-    for (var i = 0; i < MAP_MAX_CARS; i++) { var c = el('circle'); c.setAttribute('r', '6'); c.setAttribute('visibility', 'hidden'); els.cars.push(c); }
-    els.ring = el('circle'); els.ring.setAttribute('r', '13'); els.ring.setAttribute('fill', 'none'); els.ring.setAttribute('stroke', C.white); els.ring.setAttribute('stroke-width', '3'); els.ring.setAttribute('visibility', 'hidden');
-    els.me = el('circle'); els.me.setAttribute('r', '8'); els.me.setAttribute('fill', C.white); els.me.setAttribute('visibility', 'hidden');
-    return els;
-  }
-  function mapProject(pts) {
-    var minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, i;
-    for (i = 0; i < pts.length; i++) { minX = Math.min(minX, pts[i][0]); maxX = Math.max(maxX, pts[i][0]); minZ = Math.min(minZ, pts[i][1]); maxZ = Math.max(maxZ, pts[i][1]); }
-    var k = Math.min((MAP_W - 2 * MAP_PAD) / Math.max(maxX - minX, 1), (MAP_H - 2 * MAP_PAD) / Math.max(maxZ - minZ, 1));
-    var ox = (MAP_W - (maxX - minX) * k) / 2, oy = (MAP_H - (maxZ - minZ) * k) / 2, xy = [], str = [];
-    for (i = 0; i < pts.length; i++) {
-      var x = ox + (pts[i][0] - minX) * k, y = oy + (maxZ - pts[i][1]) * k;          // Z vers le haut de la carte
-      xy.push([x, y]); str.push(x.toFixed(1) + ',' + y.toFixed(1));
-    }
-    if (pts.length) str.push(str[0]);                                                // circuit bouclé
-    return { xy: xy, path: str.join(' ') };
-  }
-  function mapPoint(pct) {
-    var n = mapProj.xy.length, f = (((pct % 1) + 1) % 1) * n, i = Math.floor(f) % n, j = (i + 1) % n, t = f - Math.floor(f);
-    var a = mapProj.xy[i], b = mapProj.xy[j];
-    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  }
-  function mapFetch(track) {
-    if (mapBusy || !window.fetch) return;
-    mapBusy = true; mapFetchAt = Date.now();
-    var url = '/api/track-map?track=' + encodeURIComponent(track) + '&token=' + encodeURIComponent(window.AUTH_TOKEN || '');
-    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
-      mapBusy = false;
-      if (track !== mapTrack) return;                          // le circuit a changé entre-temps
-      mapStatus = d.status; mapProgress = d.progress || 0;
-      if (d.status === 'ready' && d.points && d.points.length > 20) {
-        mapPts = d.points; mapProj = mapProject(mapPts);
-        mapEls.road.setAttribute('points', mapProj.path); mapEls.line.setAttribute('points', mapProj.path);
-        mapEls.road.setAttribute('visibility', 'visible'); mapEls.line.setAttribute('visibility', 'visible');
-        setClass($('en-map'), 'has-map', true);
-        renderMap(lastData);                                   // dessine tout de suite les voitures de la dernière trame
-      }
-      mapMessage();
-    }).catch(function () { mapBusy = false; });
-  }
-  function mapMessage() {
-    var msg = !mapTrack ? 'pas de circuit'
-            : (mapStatus === 'recording' ? "tracé en cours d'enregistrement · " + Math.round(mapProgress * 100) + ' %' : 'chargement du tracé…');
-    setText('en-map-msg', msg);
-  }
-  function jsonList(v) { try { var a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-  function renderMap(d) {
-    var s = d.session || {}, m = d.trackMap || {}, track = s.trackName ? String(s.trackName) : '';
-    if (!mapEls) mapEls = mapBuild();
-    if (!mapEls) return;
-    if (track !== mapTrack) {                                  // nouveau circuit (ou plus de données) : on repart de zéro
-      mapTrack = track; mapPts = null; mapProj = null; mapStatus = ''; mapProgress = 0;
-      mapEls.road.setAttribute('visibility', 'hidden'); mapEls.line.setAttribute('visibility', 'hidden');
-      setClass($('en-map'), 'has-map', false);
-      mapMessage();
-    }
-    if (track && !mapProj && Date.now() - mapFetchAt > (mapStatus ? MAP_POLL_MS : 0)) mapFetch(track);
-    var show = !!mapProj, i;
-    if (!show) {
-      for (i = 0; i < MAP_MAX_CARS; i++) mapEls.cars[i].setAttribute('visibility', 'hidden');
-      mapEls.me.setAttribute('visibility', 'hidden'); mapEls.ring.setAttribute('visibility', 'hidden');
-      return;
-    }
-    var pct = jsonList(m.oppPct), cls = jsonList(m.oppClass), names = jsonList(m.oppName), me = null, list = d.standings || [], k = 0;
-    for (i = 0; i < list.length; i++) if (list[i] && list[i].isPlayer) { me = list[i].name; break; }
-    for (i = 0; i < pct.length && k < MAP_MAX_CARS; i++) {
-      if (!isNum(pct[i]) || (me && names[i] === me)) continue;                       // le joueur est dessiné à part
-      var pt = mapPoint(pct[i]), c = mapEls.cars[k++], cat = catOf(cls[i]);
-      c.setAttribute('cx', pt[0].toFixed(1)); c.setAttribute('cy', pt[1].toFixed(1));
-      c.setAttribute('fill', cat === 'HY' ? C.red : (cat === 'P2' ? C.blue : (cat === 'GT3' ? C.white : C.text3)));
-      c.setAttribute('visibility', 'visible');
-    }
-    for (; k < MAP_MAX_CARS; k++) mapEls.cars[k].setAttribute('visibility', 'hidden');
-    if (isNum(m.playerPct)) {
-      var pp = mapPoint(m.playerPct);
-      mapEls.me.setAttribute('cx', pp[0].toFixed(1)); mapEls.me.setAttribute('cy', pp[1].toFixed(1));
-      mapEls.ring.setAttribute('cx', pp[0].toFixed(1)); mapEls.ring.setAttribute('cy', pp[1].toFixed(1));
-      mapEls.me.setAttribute('visibility', 'visible'); mapEls.ring.setAttribute('visibility', 'visible');
-    } else { mapEls.me.setAttribute('visibility', 'hidden'); mapEls.ring.setAttribute('visibility', 'hidden'); }
-  }
-
   // ═══ OUTILS DE CLASSEMENT (catégorie, tri, intervalle) ═══════════════════════
   var CAT_NAME = { HY: 'Hypercar', P2: 'LMP2', P3: 'LMP3', GT3: 'LMGT3', GTE: 'GTE' };
   function catOf(vehicleClass) {
@@ -694,21 +520,9 @@ window.Endurance = (function () {
   function byPosition(a, b) {
     return (isNum(a.position) ? a.position : 1e9) - (isNum(b.position) ? b.position : 1e9);
   }
-  function intervalOf(list, i) {
-    var e = list[i];
-    if (!isNum(e.gap) || !e.vehicleClass) return null;
-    for (var j = i - 1; j >= 0; j--) {
-      if (list[j].vehicleClass !== e.vehicleClass) continue;
-      if (isNum(list[j].gap)) return e.gap - list[j].gap;
-      // précédente sans gap : c'est le leader de la catégorie seulement si aucune autre n'est devant elle
-      for (var k = j - 1; k >= 0; k--) if (list[k].vehicleClass === e.vehicleClass) return null;
-      return e.gap;
-    }
-    return null;
-  }
 
   // Fonctions de rendu appelées à chaque trame de télémétrie (pendant LIVE seulement).
-  var RENDERERS = [renderHeader, renderEngineer, renderStd, renderTraffic, renderMap, renderBlock];
+  var RENDERERS = [renderHeader, renderEngineer, renderLeft, renderRight];
   var lastData = {}, warned = {};
   function render(d) {
     if (!initialized) return;
@@ -726,7 +540,19 @@ window.Endurance = (function () {
   // LIVE / ATTENTE est décidé par le SERVEUR (core/race_state.py ; message `race.state`) : les deux tablettes restent
   // d'accord. Les trames de /ws/telemetry ne servent qu'à remplir la page, et seulement pendant LIVE. À la connexion, le
   // serveur renvoie la DERNIÈRE trame connue (parfois vieille de plusieurs heures) : elle ne s'affiche jamais en ATTENTE.
-  var ws = null, retry = null, live = false, knownTrack = '', waitSince = 0, waitTimer = null;
+  var ws = null, retry = null, live = false, knownTrack = '', waitSince = 0, waitTimer = null, lastSummary = null;
+  /* Phase 6 : « Course · Silverstone — 23 tours · meilleur 1:51.700 · moyenne 1:52.430 · P5 en Hypercar · 2 arrêts ». */
+  function summaryText(s) {
+    if (!s || !isNum(s.laps) || s.laps <= 0) return '';
+    var parts = [s.laps + (s.laps > 1 ? ' tours' : ' tour')];
+    if (isNum(s.best)) parts.push('meilleur ' + lapTime(s.best));
+    if (isNum(s.average)) parts.push('moyenne ' + lapTime(s.average));
+    if (isNum(s.classPosition) && s.className) parts.push('P' + s.classPosition + ' en ' + s.className);
+    else if (isNum(s.position)) parts.push('P' + s.position);
+    if (isNum(s.stops) && s.stops > 0) parts.push(s.stops + (s.stops > 1 ? ' arrêts' : ' arrêt'));
+    var head = (PAGE_TITLE[s.session] || '') + (s.track ? (PAGE_TITLE[s.session] ? ' · ' : '') + s.track : '');
+    return (head ? head + ' — ' : '') + parts.join(' · ');
+  }
 
   function gameName() {
     var g = typeof State !== 'undefined' ? State.steamRunning : null;     // jeu détecté par le serveur (game.state)
@@ -743,6 +569,9 @@ window.Endurance = (function () {
     setText('en-wait-game', g ? g + ' détecté' : 'Aucun jeu détecté');
     setText('en-wait-since', waitSince ? fmtWait(Date.now() - waitSince) : '--');
     setText('en-wait-track', knownTrack || '--');
+    var last = summaryText(lastSummary);
+    setHidden($('en-wait-last-row'), !last);
+    setText('en-wait-last', last);
   }
   /* `age` = secondes écoulées depuis le début de l'état, donné par le serveur (les horloges des tablettes ne sont pas fiables). */
   function setLive(on, age) {
@@ -792,11 +621,12 @@ window.Endurance = (function () {
     if (back) back.addEventListener('click', function () {
       if (typeof exitAutomobileFullscreen === 'function') exitAutomobileFullscreen();
     });
-    initKeysButton();
-    initStdFilters();
+    var pb = $('en-stype');
+    if (pb) pb.addEventListener('click', function () { if (typeof send === 'function') send({ type: 'dash.page.next' }); });
     if (typeof State !== 'undefined' && State.audioState) onAudioState(State.audioState);   // état déjà reçu avant le chargement
 
     var rs = typeof State !== 'undefined' ? State.raceState : null;   // instantané reçu avant le chargement de l'onglet
+    if (rs) lastSummary = rs.summary || null;
     setLive(!!(rs && rs.state === 'live'), rs ? rs.age : 0);
     render({});                     // état initial : tout à « -- »
     connect();
@@ -808,8 +638,8 @@ window.Endurance = (function () {
 
   return {
     init: init, onActivate: onActivate, onDeactivate: onDeactivate,
-    setFlag: setFlag, onServerMessage: onServerMessage,
+    onServerMessage: onServerMessage, setPage: setPage,
     isLive: function () { return live; },
-    render: render                  // aussi utilisable en console pour tester une trame
+    paint: render, render: render   // aussi utilisables en console pour tester une trame
   };
 })();

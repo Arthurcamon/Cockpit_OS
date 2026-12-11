@@ -129,7 +129,15 @@ def session_best_sectors(opponents: dict, mine: tuple = (None, None, None)) -> L
 
 
 def apply(frame: dict) -> None:
-    """Complète une trame (classement, effectifs) puis retire les listes brutes : elles ne sont pas diffusées aux tablettes."""
+    """Complète une trame (classement, effectifs, catégorie du joueur) puis retire les listes brutes (pas diffusées aux tablettes)."""
+    _apply(frame)
+    from core.car_category import car_category
+    me = next((e for e in frame.get("standings") or [] if isinstance(e, dict) and e.get("isPlayer")), None)
+    car = frame.get("car") if isinstance(frame.get("car"), dict) else {}
+    frame["playerClass"] = car_category(me.get("vehicleClass") if me else None) or car_category(car.get("class"))
+
+
+def _apply(frame: dict) -> None:
     session = frame.get("session") if isinstance(frame.get("session"), dict) else None
     opponents = frame.get("opponents")
     rows = build(opponents, (session or {}).get("type"))

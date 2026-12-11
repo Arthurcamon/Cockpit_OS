@@ -35,66 +35,73 @@
   function paintTyres(tires) {
     $$('#tyres .ty').forEach(function (e) {
       var t = tires && tires[e.getAttribute('data-k')];
-      var tEl = e.querySelector('.t .num'), wBox = e.querySelector('.w'), wEl = wBox.querySelector('.num');
       var c = t && num(t.carcassTemp) ? Math.round(celsius(t.carcassTemp)) : null;
       var w = t && num(t.wear) ? Math.round(wearPct(t.wear)) : null;
-      tEl.textContent = c === null ? '—' : String(c);
+      e.querySelector('.t .num').textContent = c === null ? '—' : String(c);
       e.classList.toggle('cold', c !== null && c < 76);
       e.classList.toggle('hot', c !== null && c > 95);
-      setNum(wEl, w === null ? '—' : String(w));
-      wBox.classList.toggle('low', w !== null && w < 75);
+      setNum(e.querySelector('.w b'), w === null ? '—' : String(w));
       e.classList.toggle('worn', w !== null && w < 75);
       e.querySelector('.bar i').style.width = (w === null ? 0 : Math.max(0, Math.min(100, w))) + '%';
     });
   }
 
-  // Électronique : clé d'affichage → [champ télémétrie, libellé, couleur du groupe, format]
+  // Électronique : clé d'affichage → [champ télémétrie, groupe, couleur du groupe, format, libellé du jeu]
   var ELEC = {
-    abs: ['abs', 'ABS', 'var(--green)', 'int'],
-    bb: ['brakeBias', 'BB', 'var(--red)', 'bb'],
-    bbm: ['brakeMigration', 'BB-MIG', 'var(--red)', 'dec'],
-    tc: ['tc', 'TC', 'var(--blue)', 'int'],
-    tcs: ['tcSlip', 'TC-SLIP', 'var(--blue)', 'int'],
-    tcc: ['tcCut', 'TC-CUT', 'var(--blue)', 'int'],
-    arbf: ['frontAntiSway', 'ARB AV', 'var(--orange)', 'int', 'frontAntiSwayLabel'],
-    arbr: ['rearAntiSway', 'ARB AR', 'var(--orange)', 'int', 'rearAntiSwayLabel']
+    tc: ['tc', 'tc', 'var(--blue)', 'int'],
+    tcs: ['tcSlip', 'tc', 'var(--blue)', 'int'],
+    tcc: ['tcCut', 'tc', 'var(--blue)', 'int'],
+    abs: ['abs', 'brk', 'var(--red)', 'int'],
+    bb: ['brakeBias', 'brk', 'var(--red)', 'bb'],
+    bbm: ['brakeMigration', 'brk', 'var(--red)', 'dec'],
+    arbf: ['frontAntiSway', 'arb', 'var(--orange)', 'int', 'frontAntiSwayLabel'],
+    arbr: ['rearAntiSway', 'arb', 'var(--orange)', 'int', 'rearAntiSwayLabel']
   };
+  // Tableau des catégories (spec § 5.2, fait foi) : TC, SLIP, CUT et BB partout
+  var CAT_ELEC = { HY: { abs: 0, bbm: 1, arbf: 1, arbr: 1 }, LMP2: { abs: 0, bbm: 1, arbf: 0, arbr: 0 }, LMP3: { abs: 0, bbm: 1, arbf: 0, arbr: 0 },
+                   GT3: { abs: 1, bbm: 0, arbf: 0, arbr: 0 }, GTE: { abs: 0, bbm: 0, arbf: 0, arbr: 0 } };
   function fmt(v, kind) {
     if (!num(v)) return '—';
     if (kind === 'bb') return (v <= 1 ? v * 100 : v).toFixed(1);
     if (kind === 'dec') return Math.round(v * 10) / 10 + '';
     return String(Math.round(v));
   }
-  function paintElec(e) {
+  function gameLabel(e, def) { return def[4] && typeof e[def[4]] === 'string' && e[def[4]] ? e[def[4]] : null; }
+  function paintElec(e, cat) {
     e = e || {};
-    var prev = S.elec, next = {}, changed = null;
+    var table = CAT_ELEC[cat] || null, prev = S.elec, next = {}, changed = null, count = { tc: 0, brk: 0, arb: 0 };
+    var any = Object.keys(ELEC).some(function (k) { return num(e[ELEC[k][0]]) || !!gameLabel(e, ELEC[k]); });
     Object.keys(ELEC).forEach(function (k) {
-      var def = ELEC[k], raw = e[def[0]], max = e[def[0] + 'Max'];
-      var label = def[4] && typeof e[def[4]] === 'string' && e[def[4]] ? e[def[4]] : null;   // libellé du jeu (« P4 »)
-      // Pas d'ABS sur la voiture (maximum annoncé à 0) : « — »
-      var txt = num(max) && max === 0 ? '—' : (label || fmt(raw, def[3]));
+      var def = ELEC[k], raw = e[def[0]], max = e[def[0] + 'Max'], label = gameLabel(e, def);
+      // catégorie connue : le tableau ; inconnue : ce que la voiture transmet (tout, tant que rien n'est arrivé)
+      var show = table ? (table[k] === undefined || table[k] === 1) : (!any || num(raw) || !!label);
+      var cellBox = $('[data-e="' + k + '"]');
+      cellBox.hidden = !show;
+      if (!show) return;
+      count[def[1]]++;
+      var txt = num(max) && max === 0 ? '—' : (label || fmt(raw, def[3]));    // pas d'ABS sur la voiture (maximum 0) : « — »
       next[k] = txt;
-      var cell = $('[data-e="' + k + '"] .num');
+      var cell = cellBox.querySelector('.num');
       cell.textContent = txt;
       cell.classList.toggle('long', txt.length > 5);          // libellé long du jeu : plus petit pour tenir dans la case
-      if (prev && prev[k] !== txt && txt !== '—' && prev[k] !== '—') changed = { key: k, raw: raw, max: max, txt: txt };
+      if (prev && prev[k] !== undefined && prev[k] !== txt && txt !== '—' && prev[k] !== '—') changed = { key: k, from: prev[k], raw: raw, max: max, txt: txt };
     });
+    ['tc', 'brk', 'arb'].forEach(function (g) { var sec = $('#el-' + g); sec.hidden = !count[g]; sec.style.flex = String(count[g] || 1); });
     S.elec = next;
     if (changed) showDial(changed);
   }
 
   var dialTimer = null, flashed = null;
   function showDial(c) {
-    var def = ELEC[c.key], zone = $('#zone');
+    var def = ELEC[c.key], zone = $('#zone'), steps = $('#dial-steps');
     zone.style.setProperty('--dc', def[2]);
-    $('#dial-l').textContent = def[1];
+    $('#dial-l').textContent = $('[data-e="' + c.key + '"] .cap').textContent;
+    $('#dial-from').textContent = c.from + ' →';
     $('#dial-v').textContent = c.txt;
-    var frac = null;
-    if (def[3] === 'bb') frac = (parseFloat(c.txt) - 40) / 30;
-    else if (num(c.max) && c.max > 0) frac = c.raw / c.max;
-    $('#dial-arc').setAttribute('stroke-dasharray', (frac === null ? 0 : 471 * Math.max(0.02, Math.min(1, frac))).toFixed(0) + ' 628');
-    $('#dial-r').textContent = def[3] === 'bb' ? '% avant · réglé au volant'
-      : (num(c.max) && c.max > 0 ? 'sur ' + Math.round(c.max) + ' · réglé au volant' : 'réglé au volant');
+    var html = '', i, n = num(c.max) && c.max > 0 && c.max <= 30 && num(c.raw) ? Math.round(c.max) : 0;
+    for (i = 1; i <= n; i++) html += '<i' + (i <= Math.round(c.raw) ? ' class="on"' : '') + '></i>';
+    steps.innerHTML = html;                                   // balises fixes seulement
+    $('#dial-r').textContent = n ? Math.round(c.raw) + ' sur ' + n : (def[3] === 'bb' ? '% à l\u2019avant' : '');
     if (flashed) flashed.classList.remove('flash');
     flashed = $('[data-e="' + c.key + '"]'); flashed.classList.add('flash');
     zone.classList.add('show-dial');
@@ -111,7 +118,7 @@
   function paintButtons(d) {
     function btn(id) { return $('[data-b="' + id + '"]'); }
     btn('pit_limiter').classList.toggle('amber', d.pitLimiterOn === true);
-    $('#lim-l').textContent = d.pitLimiterOn === true ? 'activé' : '\u00a0';      // état réel du jeu
+    $('#lim-l').textContent = d.pitLimiterOn === true ? 'activé' : '';      // état réel du jeu
     btn('headlights').classList.toggle('on', d.headlightsOn === true);
     var w = d.wipersMode;
     btn('wipers').classList.toggle('on', num(w) && w > 0);
@@ -129,134 +136,55 @@
   function applyNight() {
     document.body.classList.toggle('night', S.night);
     $('#b-night').classList.toggle('on', S.night);
-    $('#night-l').textContent = S.night ? 'activé' : 'désactivé';
+    $('#night-l').textContent = S.night ? 'activé' : '';
   }
-  $('#b-night').addEventListener('click', function () {
+  $('#b-night').addEventListener('pointerdown', function () {      // au premier contact (spec § 5.5)
     S.night = !S.night;
     try { window.localStorage.setItem(NIGHT_KEY, S.night ? '1' : '0'); } catch (e) { /* stockage indisponible */ }
     applyNight();
   });
   applyNight();
 
-  // ═══ Zone d'état (phase 6) : case centrale selon la séance, dégâts ═══
-  var DAMAGE_MS = 10000, DAMAGE_MIN = 0.02, TEMP_LOW = 76, TEMP_HIGH = 95;
-  var CORNERS = [['FL', 'AVG'], ['FR', 'AVD'], ['RL', 'ARG'], ['RR', 'ARD']];
-  var damageTimer = null, damageLevel = 0, damaged = false;
+  // ═══ Case centrale selon la catégorie (spec § 5.1) : HY = batterie, deploy, regen, VE ; GT3 = VE et tours ; autres = litres et tours ═══
   function comma(v, n) { return v.toFixed(n).replace('.', ','); }
-  function tag(id, text, kind) {
-    var e = $('#' + id);
-    e.hidden = !text;
-    if (text) { e.textContent = text; e.className = 'tag' + (kind ? ' ' + kind : ''); }
-  }
   function txt(id, text) { var e = $('#' + id); if (e.textContent !== text) e.textContent = text; }
-
-  function inRange(tires) {
-    var k, n = 0;
-    if (!tires) return false;
-    for (k in tires) {
-      if (!tires[k] || !num(tires[k].carcassTemp)) return false;
-      var c = celsius(tires[k].carcassTemp);
-      if (c < TEMP_LOW || c > TEMP_HIGH) return false;
-      n++;
-    }
-    return n === 4;
-  }
-
+  function pct(v) { return num(v) ? Math.max(0, Math.min(100, Math.round(v))) : 0; }
   function paintMid(d) {
-    var eng = d.engineer || {}, v = eng.values || {}, f = d.fuel || {}, view = eng.session || 'race';
-    var mid = $('#mid'), value = $('#mid-v');
-    mid.setAttribute('data-view', view);
-    value.className = 'num';
-    var liters = num(f.liters) ? f.liters : null, auto = num(v.autonomyLaps) ? v.autonomyLaps : null, per = num(v.fuelPerLap) ? v.fuelPerLap : null;
-    var extra = [num(f.ersPercent) ? 'énergie ' + Math.round(f.ersPercent) + ' %' : '', num(d.hypercarBatteryPercent) ? 'batterie ' + Math.round(d.hypercarBatteryPercent) + ' %' : ''];
-    extra = extra.filter(Boolean);
-    var tag1 = ['', ''], tag2 = ['', ''];
-    if (view === 'practice') {
-      txt('mid-cap', 'Consommation');
-      txt('mid-v', per !== null ? comma(per, 2) : '—');
-      txt('mid-sub', (per !== null ? 'litres par tour' : '') + (liters !== null ? String.fromCharCode(10) + Math.round(liters) + ' L à bord' + (auto !== null ? ' · ' + Math.floor(auto) + ' tours' : '') : ''));
-      if (num(v.wearPerLap)) tag1 = ['usure ' + comma(v.wearPerLap, 1) + ' % / tour', ''];
-    } else if (view === 'qualifying') {
-      txt('mid-cap', 'Carburant');
-      txt('mid-v', auto !== null ? String(Math.floor(auto)) : '—');
-      txt('mid-sub', auto !== null ? 'tours possibles' + String.fromCharCode(10) + 'sur la fin de séance' : '');
-      if (auto !== null && num(v.lapsRemaining)) {
-        var enough = auto >= v.lapsRemaining + Math.min(0.5, v.lapsRemaining);
-        tag1 = enough ? ['suffisant', 'ok'] : ['juste', 'warn'];
-        value.className = 'num ' + (enough ? 'good' : 'bad');
-      }
-      if (inRange(d.tires)) tag2 = ['pneus à température', 'ok'];
+    var cat = d.playerClass, f = d.fuel || {}, el = d.electronics || {}, v = (d.engineer || {}).values || {};
+    var batt = num(d.hypercarBatteryPercent) ? d.hypercarBatteryPercent : null, ve = num(f.ersPercent) ? f.ersPercent : null;
+    var laps = num(v.autonomyLaps) ? comma(v.autonomyLaps, 1) : '—';
+    var kind = cat === 'HY' || (!cat && batt !== null && ve !== null) ? 'batt' : (cat === 'GT3' ? 've' : 'fuel');
+    $('#mid').setAttribute('data-kind', kind);
+    if (kind === 'batt') {
+      txt('mid-cap', 'Batterie'); txt('mid-v', batt === null ? '—' : String(Math.round(batt))); txt('mid-u', '%');
+      $('#mid-bar').style.width = pct(batt) + '%';
+      txt('mid-deploy', num(el.engineMap) ? String(Math.round(el.engineMap)) : '—');
+      txt('mid-regen', num(el.regenSetting) ? String(Math.round(el.regenSetting * 10) / 10).replace('.', ',') : '—');
+      txt('mid-2', ve === null ? '—' : String(Math.round(ve))); txt('mid-2u', '% VE');
+    } else if (kind === 've') {
+      txt('mid-cap', 'Énergie'); txt('mid-v', ve === null ? '—' : String(Math.round(ve))); txt('mid-u', '%');
+      $('#mid-bar').style.width = pct(ve) + '%';
+      txt('mid-2', laps); txt('mid-2u', 'tours');
     } else {
-      txt('mid-cap', 'Carburant');
-      txt('mid-v', auto !== null ? comma(auto, 1) : (liters !== null ? comma(liters, 1) : '—'));
-      var line = [liters !== null && auto !== null ? comma(liters, 1) + ' L' : '', per !== null ? comma(per, 2) + ' L / tour' : ''].filter(Boolean).join(' · ');
-      txt('mid-sub', (auto !== null ? 'tours à bord' : (liters !== null ? 'litres à bord' : '')) + (line ? String.fromCharCode(10) + line : ''));
-      if (v.stops === 0) tag1 = ['sans arrêt', 'ok'];
-      else if (num(v.pitLap)) tag1 = ['arrêt tour ' + v.pitLap, ''];
+      var l = num(f.liters) ? f.liters : null;
+      txt('mid-cap', 'Carburant'); txt('mid-v', l === null ? '—' : comma(l, 1)); txt('mid-u', 'L');
+      $('#mid-bar').style.width = (l !== null && num(f.maxCapacity) && f.maxCapacity > 0 ? pct(l / f.maxCapacity * 100) : 0) + '%';
+      txt('mid-2', laps); txt('mid-2u', 'tours');
     }
-    txt('mid-extra', extra.join(' · '));
-    tag('mid-tag', tag1[0], tag1[1]);
-    tag('mid-tag2', tag2[0], tag2[1]);
-    var tyres = $$('#tyres .ty');
-    tyres.forEach(function (e) {
-      var t = d.tires && d.tires[e.getAttribute('data-k')];
-      var c = t && num(t.carcassTemp) ? celsius(t.carcassTemp) : null;
-      e.classList.toggle('ok', view === 'qualifying' && c !== null && c >= TEMP_LOW && c <= TEMP_HIGH);
-    });
   }
-
-  function damageItems(d) {
-    var x = d.damage || {}, items = [], parts = {}, level = 0;
-    if (num(x.aero) && x.aero >= DAMAGE_MIN) { items.push(['Carrosserie (aéro)', Math.round(x.aero * 100) + ' %']); parts.aero = 'hit'; level += x.aero; }
-    CORNERS.forEach(function (c) {
-      var susp = x['susp' + c[0]];
-      if (x['wheelOff' + c[0]]) { items.push(['Roue ' + c[1], 'arrachée']); parts[c[0]] = 'bad'; level += 3; }
-      else if (x['flat' + c[0]]) { items.push(['Pneu ' + c[1], 'crevé']); parts[c[0]] = 'bad'; level += 2; }
-      if (num(susp) && susp >= DAMAGE_MIN) { items.push(['Suspension ' + c[1], Math.round(susp * 100) + ' %']); parts[c[0]] = parts[c[0]] || 'hit'; level += susp; }
-    });
-    return { items: items, parts: parts, level: level };
-  }
-  function showDamage(on) { $('#zone').classList.toggle('show-damage', on); }
-  function paintDamage(d) {
-    var info = damageItems(d), p = d.pit || {}, v = (d.engineer || {}).values || {};
-    damaged = info.items.length > 0;
-    if (!damaged) { clearTimeout(damageTimer); damageLevel = 0; showDamage(false); tag('mid-dmg', '', ''); return; }
-    var rows = info.items.slice(0, 4);
-    if (num(p.damageSeconds) && p.damageSeconds > 0) rows.push(['Réparation au stand', '≈ ' + Math.round(p.damageSeconds) + ' s']);
-    if (num(v.autonomyLaps)) rows.push(['Carburant', comma(v.autonomyLaps, 1) + ' tours']);
-    var html = rows.map(function (r) { return '<li><span>' + r[0] + '</span><b>' + r[1] + '</b></li>'; }).join('');
-    var list = $('#dmg-list');
-    if (list._html !== html) { list._html = html; list.innerHTML = html; }     // textes fixes et nombres seulement
-    $$('#damage .part').forEach(function (e) {
-      var state = info.parts[e.getAttribute('data-part')] || '';
-      e.setAttribute('class', 'part' + (state ? ' ' + state : ''));
-    });
-    tag('mid-dmg', 'Dégâts · toucher', 'warn');
-    if (info.level > damageLevel + 0.01) {                 // apparition ou aggravation
-      showDamage(true);
-      clearTimeout(damageTimer);
-      damageTimer = setTimeout(function () { showDamage(false); }, DAMAGE_MS);
-    }
-    damageLevel = info.level;
-  }
-  $('#zone').addEventListener('click', function () {
-    if (!damaged) return;
-    clearTimeout(damageTimer);
-    showDamage(!$('#zone').classList.contains('show-damage'));
-  });
 
   function paint(d) {
     if (!d || typeof d !== 'object') return;
     paintTyres(d.tires);
     paintMid(d);
-    paintDamage(d);
-    paintElec(d.electronics);
+    paintElec(d.electronics, d.playerClass);
     paintButtons(d);
   }
   /* ATTENTE : toutes les valeurs repassent à « — » (aucune donnée périmée à l'écran). Le mode nuit n'est pas touché. */
   function reset() {
     hideDial();
-    paintTyres(null); paintMid({}); paintDamage({}); paintElec({}); paintButtons({});
+    S.elec = null;
+    paintTyres(null); paintMid({}); paintElec({}); paintButtons({});
   }
   window.CombineCourse = { paint: paint, reset: reset };      // aussi utilisé par les tests
 
@@ -272,7 +200,7 @@
   function paintKeys() {
     $$('.bbx .btn[data-b]').forEach(function (b) {
       var cfg = S.keys && S.keys[b.getAttribute('data-b')], span = b.querySelector('.key');
-      if (!cfg) { if (span) span.parentNode.removeChild(span); return; }
+      if (!cfg || !cfg.key) { if (span) span.parentNode.removeChild(span); return; }
       if (!span) { span = document.createElement('span'); span.className = 'key'; b.insertBefore(span, b.firstChild); }
       span.textContent = keyLabel(cfg.key);
     });
@@ -298,9 +226,35 @@
     b.addEventListener('lostpointercapture', release);
   });
   C.on('buttonbox.config', function (d) { S.keys = d.buttons || {}; paintKeys(); });
+  var seatTimers = {};
   C.on('buttonbox.ack', function (d) {
-    if (!d.ok && d.action === 'down') C.toast('Touche non envoyée : ' + (d.reason || 'refusée par le PC'));
+    if (d.ok || d.action !== 'down') return;
+    var b = $('[data-b="' + d.button + '"]');
+    // Réglage du siège sans touche : rappel sur le bouton lui-même (1,5 s)
+    if (b && /^seat_/.test(d.button) && /aucune touche/i.test(d.reason || '')) {
+      var sm = b.querySelector('small');
+      sm.textContent = 'à choisir dans les Réglages';
+      clearTimeout(seatTimers[d.button]);
+      seatTimers[d.button] = setTimeout(function () { sm.textContent = ''; }, 1500);
+      return;
+    }
+    C.toast('Touche non envoyée : ' + (d.reason || 'refusée par le PC'));
   });
+
+  // ═══ Actions de la page (dash simplifié) : Séance, Siège / Retour, Repère — au premier contact ═══
+  var PAGES = { practice: 'Essais', qualifying: 'Qualif', race: 'Course' }, markTimer = null;
+  function act(name, fn) { $('#bbx [data-act="' + name + '"]').addEventListener('pointerdown', function (e) { e.preventDefault(); fn(this); }); }
+  act('session', function () { C.send({ type: 'dash.page.next' }); });
+  act('seat', function () { $('#bbx').classList.add('seat-mode'); });
+  act('back', function () { $('#bbx').classList.remove('seat-mode'); });
+  act('marker', function (b) {
+    C.send({ type: 'diag.marker' });
+    b.classList.add('flash');
+    clearTimeout(markTimer);
+    markTimer = setTimeout(function () { b.classList.remove('flash'); }, 1000);
+  });
+  C.on('dash.page', function (d) { if (PAGES[d.page]) $('#ses-l').textContent = PAGES[d.page]; });
+  C.on('diag.marker.ack', function (d) { if (!d.recording) C.toast('Repère : aucun relevé en cours'); });
 
   // ═══ Écran d'attente : jeu détecté, durée de l'attente, dernier circuit connu ═══
   function fmtWait(ms) {
@@ -350,5 +304,5 @@
   }
   connectTelemetry();
 
-  window.CombineCourse = { state: S, paint: paint };      // inspection et tests
+  window.CombineCourse = { state: S, paint: paint, reset: reset };      // inspection et tests
 })();

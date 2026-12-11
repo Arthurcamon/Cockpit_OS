@@ -40,6 +40,13 @@ DEFAULT_BUTTONS = {
     "ignition": {"key": "I"},
     "starter": {"key": "S", "mode": "hold"},
     "escape": {"key": "Esc"},
+    # Dash simplifié (2026-12-11) : réglages du siège, touche à choisir dans les Réglages (comme dans le jeu)
+    "seat_fov_down": {"key": ""},
+    "seat_fov_up": {"key": ""},
+    "seat_back": {"key": ""},
+    "seat_forward": {"key": ""},
+    "seat_down": {"key": ""},
+    "seat_up": {"key": ""},
 }
 
 # Touches nommées : (code de balayage « set 1 », touche étendue). Les lettres / chiffres passent d'abord par la
@@ -275,8 +282,8 @@ class ButtonBox:
     async def press(self, button: str, action: str) -> tuple[bool, str]:
         """action = "down" (doigt posé) ou "up" (doigt levé). Retourne (envoyé, raison du refus)."""
         cfg = self.buttons().get(button)
-        if cfg is None:
-            return False, "Bouton sans touche assignée"
+        if cfg is None or not cfg.get("key"):
+            return False, "Aucune touche choisie (Réglages)"
         hold = cfg.get("mode") == "hold"
         if action == "up":
             if hold:

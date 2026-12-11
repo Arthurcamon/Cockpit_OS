@@ -129,6 +129,19 @@ Une pile de vues avec un bouton **Retour** ; le mini-lecteur reste en bas (masqu
 | barre du haut | **Volume** | feuille des 4 volumes (Général, Jeu, Musique, Discord) |
 Chaque vue Pistes / Albums garde ses propres données dans la pile : revenir en arrière ne mélange pas deux playlists. Les lignes des longues listes sont créées par paquets de 50 pendant le défilement.
 
+### 3 quater. Dash simplifié (2026-12-11) — page de séance, siège, Repère
+| Depuis | Action | Message / effet |
+|---|---|---|
+| iPad ou Samsung | bouton **Séance** | `dash.page.next` → le serveur diffuse `dash.page {page: practice / qualifying / race, manual: true}` aux deux tablettes |
+| serveur | nouveau type de séance du jeu (ingénieur) | `dash.page {page, manual: false}` : le choix manuel est oublié |
+| serveur | annonce d'une tablette (`device.hello`) | `dash.page` (état en cours) |
+| iPad | **Siège** / **Retour** | local : la button box passe en mode siège et revient ; les six réglages envoient `buttonbox.press` (touche vide = refus « Aucune touche choisie ») |
+| iPad | **Repère** | `diag.marker` → événement `repere` dans la boîte noire si un relevé est en cours ; réponse `diag.marker.ack {recording}` |
+| iPad | onglet, **Nuit**, Séance, Siège, Repère | au premier contact du doigt (`pointerdown`) |
+| Samsung | toucher le **nom de la page** (en-tête du dash) | `dash.page.next` (même effet que le bouton Séance de l'iPad) ; la page affichée suit `dash.page` (phase 2) |
+| serveur | situation de l'ingénieur (`engineer.situation`) : Rentrez > Dégâts > Pluie | le bloc gauche de la Samsung est remplacé tant qu'elle dure (au moins 3 s, sauf plus urgente) |
+| serveur | bandeau de l'ingénieur (`engineer.banner`) : limiteur > pénalité > jaune > bleu | le bandeau prend la place du message de l'ingénieur, cadre de couleur autour de l'écran |
+
 ## 4. CIBLE — « données cohérentes » (**validé le 2026-11-25**)
 1. **Les 4 pneus** : température de carcasse **> 0 °C** (le plugin convertit les kelvins ; à 0 K il renvoie « absent »).
 2. `session.trackName` non vide.

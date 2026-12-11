@@ -1,81 +1,123 @@
-<!-- Dash « Le Mans Ultimate » : ingénieur de course (phase 5, 2026-12-04).
-     Conception : docs/ipad/SPEC-ingenieur-LMU.md · maquettes : docs/ipad/maquette/ingenieur-2026-12/.
-     Styles : web/css/endurance.css · logique : web/js/endurance.js. Ancien dash : archive/avant_phase5_2026-12-04/.
-     Aucune valeur de démonstration : tout part à « -- » et n'est rempli que par la télémétrie. -->
-<div class="en-root is-offline" id="en-root">
-  <div class="en-flagband" aria-hidden="true"></div>
+<!-- Dash « Le Mans Ultimate » simplifié de la Samsung (dash simplifié, phase 2, 2026-12-11).
+     Conception : docs/ipad/SPEC-dash-simplifie-LMU.md § 4 · maquettes : docs/ipad/maquette/simplifie-2026-12/samsung-*.png.
+     Styles : web/css/endurance.css · logique : web/js/endurance.js. Version précédente : archive/avant_simplifie_phase2_2026-12-11/.
+     Trois pages (Course, Qualif, Essais) choisies par le serveur (message dash.page) ; aucune valeur de démonstration :
+     tout part à « -- » et n'est rempli que par la télémétrie. -->
+<div class="en-root is-offline" id="en-root" data-page="race">
+  <div class="en-frame" id="en-frame" aria-hidden="true"></div>
 
   <header class="en-hd">
-    <div class="en-who"><b id="en-stype">--</b><span class="en-k" id="en-where">--</span></div>
-    <span class="en-chip" id="en-s-flag" hidden></span>
-    <div class="en-stats en-data">
-      <div class="en-stat" data-k="pos"><span class="en-k">Position</span><span class="en-v" id="en-s-pos"><span id="en-s-posn">--</span><small id="en-s-total"></small></span></div>
-      <div class="en-stat" data-k="tl"><span class="en-k">Temps restant</span><span class="en-v" id="en-s-tl">--:--</span></div>
-      <div class="en-stat" data-k="lap"><span class="en-k">Tour</span><span class="en-v" id="en-s-lap"><span id="en-s-lapn">--</span><small id="en-s-laps"></small></span></div>
-      <div class="en-stat" data-k="last"><span class="en-k">Dernier</span><span class="en-v" id="en-s-last">--:--.---</span></div>
-      <div class="en-stat" data-k="best"><span class="en-k">Meilleur</span><span class="en-v is-violet" id="en-s-best">--:--.---</span></div>
-      <div class="en-stat" data-k="ideal"><span class="en-k">Idéal</span><span class="en-v" id="en-s-ideal">--:--.---</span></div>
-      <div class="en-stat" data-k="pole"><span class="en-k">Pole</span><span class="en-v" id="en-s-pole">--:--.---</span></div>
-      <div class="en-stat" data-k="fuel"><span class="en-k">Carburant</span><span class="en-v" id="en-s-fuel">--</span><span class="en-sub" id="en-s-fuel-sub"></span></div>
-    </div>
-    <button type="button" class="en-pill" id="en-keys" aria-pressed="false" title="Afficher les touches sur les boutons de l'iPad">Touches</button>
-    <button type="button" class="en-pill en-quit" id="en-back" aria-label="Quitter le plein écran (retour Automobile)">✕</button>
+    <button type="button" class="en-pagebtn" id="en-stype" title="Changer de page (Course, Qualif, Essais)">--</button>
+    <div class="en-hs en-data"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+      <span class="en-hv" id="en-s-tl">--:--</span><span class="en-lab">restant</span></div>
+    <div class="en-hs en-data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2.5 3.5L17 12H6"/></svg>
+      <span class="en-hv"><span id="en-s-lapn">--</span><small id="en-s-laps"></small></span><span class="en-lab" id="en-s-lapl">tour</span></div>
+    <button type="button" class="en-quit" id="en-back" aria-label="Quitter le plein écran (retour Automobile)">✕</button>
   </header>
 
-  <div class="en-main en-data">
-    <section class="en-eng" id="en-eng" data-level="none" aria-live="polite">
-      <div class="en-eng__txt"><span class="en-k">Ingénieur</span><h2 id="en-eng-title">--</h2><p id="en-eng-reason"></p></div>
-      <div class="en-fig" hidden><span class="en-k" id="en-f1-k"></span><span class="en-fv" id="en-f1-v"></span></div>
-      <div class="en-fig" hidden><span class="en-k" id="en-f2-k"></span><span class="en-fv" id="en-f2-v"></span></div>
-    </section>
-
-    <div class="en-cols">
-      <section class="en-std">
-        <div class="en-head"><span class="en-k" id="en-std-title">Classement</span>
-          <span class="en-filters"><button type="button" class="en-filt is-on" data-f="all">Tous</button><button type="button" class="en-filt" data-f="HY">HY</button><button type="button" class="en-filt" data-f="P2">P2</button><button type="button" class="en-filt" data-f="GT3">GT3</button></span>
-        </div>
-        <div class="en-sr en-sr--hd"><span>P</span><i></i><span>Pilote</span><span id="en-std-h1"></span><span id="en-std-h2"></span><span id="en-std-h3"></span><span></span></div>
-        <div class="en-std__rows" id="en-std-rows"></div>
-        <p class="en-note"><b class="is-red">Rouge</b> : vous êtes plus lent que ce pilote · <b class="is-green">vert</b> : vous êtes plus rapide</p>
-      </section>
-
-      <div class="en-right">
-        <section>
-          <div class="en-head"><span class="en-k">Trafic autour de vous</span><span class="en-k">écarts en piste ≈</span></div>
-          <div class="en-traffic">
-            <div class="en-map" id="en-map"><svg class="en-map__svg" id="en-map-svg" viewBox="0 0 330 280" aria-hidden="true"></svg><span class="en-map__msg" id="en-map-msg">pas de circuit</span></div>
-            <ul class="en-rel" id="en-rel-list"><li hidden><i></i><b></b><small></small><span></span></li><li hidden><i></i><b></b><small></small><span></span></li><li hidden><i></i><b></b><small></small><span></span></li><li hidden><i></i><b></b><small></small><span></span></li><li hidden><i></i><b></b><small></small><span></span></li></ul>
-          </div>
-        </section>
-
-        <section class="en-block" id="en-block" data-view="race">
-          <div class="en-pace">
-            <div class="en-head"><span class="en-k" id="en-pace-t">Votre rythme</span><span class="en-k">haut = rapide</span></div>
-            <svg id="en-pace-svg" viewBox="0 0 542 150" preserveAspectRatio="none" aria-hidden="true"></svg>
-            <div class="en-legend"><span id="en-pace-l"></span><span id="en-pace-m">pas encore de tour chronométré</span><span id="en-pace-r"></span></div>
-          </div>
-          <div class="en-group">
-            <div class="en-head"><span class="en-k" id="en-bt1"></span></div>
-            <div class="en-trio">
-            <div class="en-tile"><span class="en-k" id="en-b1-k">--</span><span class="en-tv" id="en-b1-v">--</span><span class="en-ts" id="en-b1-s"></span></div>
-            <div class="en-tile"><span class="en-k" id="en-b2-k">--</span><span class="en-tv" id="en-b2-v">--</span><span class="en-ts" id="en-b2-s"></span></div>
-            <div class="en-tile"><span class="en-k" id="en-b3-k">--</span><span class="en-tv" id="en-b3-v">--</span><span class="en-ts" id="en-b3-s"></span></div>
-            </div>
-          </div>
-          <div class="en-group en-group--c">
-            <div class="en-head"><span class="en-k" id="en-bt2"></span></div>
-            <div class="en-trio">
-            <div class="en-tile"><span class="en-k" id="en-c1-k">--</span><span class="en-tv" id="en-c1-v">--</span><span class="en-ts" id="en-c1-s"></span></div>
-            <div class="en-tile"><span class="en-k" id="en-c2-k">--</span><span class="en-tv" id="en-c2-v">--</span><span class="en-ts" id="en-c2-s"></span></div>
-            <div class="en-tile"><span class="en-k" id="en-c3-k">--</span><span class="en-tv" id="en-c3-v">--</span><span class="en-ts" id="en-c3-s"></span></div>
-            </div>
-          </div>
-        </section>
-      </div>
-    </div>
+  <!-- Message de l'ingénieur (titre seul) ; un bandeau d'alerte prend sa place (limiteur, pénalité, drapeaux). -->
+  <section class="en-eng en-data" id="en-eng" data-level="none" aria-live="polite"><h2 id="en-eng-title">--</h2></section>
+  <div class="en-alert" id="en-alert" data-kind="" hidden role="alert">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.3"/></svg>
+    <b id="en-alert-t"></b><span id="en-alert-s"></span>
   </div>
 
-  <!-- Écran d'ATTENTE animé (S2) : remplace la page Course tant que le serveur est en ATTENTE (race.state).
+  <div class="en-grid en-data">
+    <section class="en-card en-left" id="en-left" data-sit="">
+      <!-- Course -->
+      <div class="en-race">
+        <div class="en-hero"><span class="en-v" id="en-auto">--</span><small id="en-auto-s">tours d'autonomie</small></div>
+        <svg class="en-strat" id="en-strat" viewBox="0 0 836 120" aria-hidden="true">
+          <rect class="en-strat__bg" x="0" y="34" width="836" height="70" rx="20"/>
+          <rect class="en-strat__on" id="en-strat-on" x="0" y="34" width="0" height="70" rx="20"/>
+          <rect class="en-strat__add" id="en-strat-add" x="836" y="34" width="0" height="70"/>
+          <rect class="en-strat__mark" id="en-strat-mark" x="0" y="0" width="6" height="120"/>
+          <text class="en-strat__lap" id="en-strat-lap" x="0" y="28" text-anchor="end"></text>
+          <text class="en-strat__txt" id="en-strat-txt" x="418" y="84" text-anchor="middle"></text>
+        </svg>
+      </div>
+      <!-- Qualif / Essais -->
+      <div class="en-sess">
+        <div class="en-hero"><span class="en-v is-violet" id="en-best">--:--.---</span><small>meilleur</small></div>
+        <div class="en-ideal"><span id="en-ideal-v">idéal --</span><span id="en-ideal-p"></span></div>
+        <!-- Phase 4 : delta en direct contre votre meilleur tour (calculé par l'ingénieur) -->
+        <div class="en-capt"><span class="en-lab">En direct contre votre meilleur</span></div>
+        <div class="en-delta" id="en-delta"><div class="en-delta__bar"><i id="en-delta-i"></i><b></b></div><span class="en-v" id="en-delta-v">--</span></div>
+        <div class="en-capt"><span class="en-lab">Dernier tour contre votre meilleur</span></div>
+        <div class="en-sectors">
+          <div class="en-sec" id="en-sec1"><small>S1</small><span id="en-sec1-v">--</span></div>
+          <div class="en-sec" id="en-sec2"><small>S2</small><span id="en-sec2-v">--</span></div>
+          <div class="en-sec" id="en-sec3"><small>S3</small><span id="en-sec3-v">--</span></div>
+        </div>
+      </div>
+      <!-- Courbe (toutes les pages) -->
+      <div class="en-capt en-pace-capt"><span class="en-lab" id="en-pace-t">Votre rythme sur ce relais</span><span class="en-lab" id="en-pace-r"></span></div>
+      <svg class="en-chart" id="en-pace-svg" viewBox="0 0 836 300" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="en-tank en-sess"><i id="en-tank-i"></i><b id="en-tank">carburant : --</b></div>
+
+      <!-- Situations : remplacent le bloc tant qu'elles durent (contour de couleur sur ce bloc seulement) -->
+      <div class="en-sit en-sit--pit">
+        <div class="en-wtitle en-blink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V6l8-3 8 3v14M8 20v-6h8v6"/></svg>RENTREZ CE TOUR</div>
+        <div class="en-wbig"><span class="en-v" id="en-pit-auto">--</span><small>tour d'autonomie</small></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Le jeu va remettre</span><span class="en-v" id="en-pit-menu">--</span></div>
+          <div class="en-wcell"><span class="en-lab">Il faut au moins</span><span class="en-v" id="en-pit-need">--</span></div></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Pneus</span><span class="en-v" id="en-pit-tyres">--</span></div>
+          <div class="en-wcell"><span class="en-lab">Arrêt estimé</span><span class="en-v" id="en-pit-time">--</span></div></div>
+      </div>
+      <!-- Phase 6 : procédure de départ (tour de formation, feux) -->
+      <div class="en-sit en-sit--start">
+        <div class="en-wtitle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5"/><circle cx="18" cy="12" r="2.5"/></svg><span id="en-sd-title">TOUR DE FORMATION</span></div>
+        <div class="en-sd-lights" id="en-sd-lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Place sur la grille</span><span class="en-v" id="en-sd-pos">--</span></div>
+          <div class="en-wcell"><span class="en-lab">Pneus</span><span class="en-v" id="en-sd-tyres">--</span></div></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Freins avant</span><span class="en-v" id="en-sd-brakes">--</span></div>
+          <div class="en-wcell"><span class="en-lab">Consigne</span><span class="en-v en-sd-hint">gardez votre place</span></div></div>
+        <div class="en-st-vs is-amber" id="en-sd-note"></div>
+      </div>
+      <!-- Phase 5 : bilan du relais, après la sortie des stands -->
+      <div class="en-sit en-sit--stint">
+        <div class="en-wtitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg><span id="en-st-title">RELAIS TERMINÉ</span></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Tours</span><span class="en-v" id="en-st-laps">--</span></div>
+          <div class="en-wcell"><span class="en-lab">Tour moyen</span><span class="en-v" id="en-st-avg">--</span></div></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Meilleur</span><span class="en-v is-violet" id="en-st-best">--</span></div>
+          <div class="en-wcell"><span class="en-lab">Consommation / tour</span><span class="en-v" id="en-st-use">--</span></div></div>
+        <div class="en-st-vs" id="en-st-vs"></div>
+      </div>
+      <div class="en-sit en-sit--damage">
+        <div class="en-wtitle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg>DÉGÂTS</div>
+        <div class="en-dmg">
+          <svg viewBox="0 0 220 300" aria-hidden="true"><path class="en-shell" d="M70 20h80l16 46v170l-16 44H70l-16-44V66z"/><path class="en-shell" d="M80 90h60v80H80z"/>
+            <path class="en-part" id="en-dp-aero" d="M70 20h80l16 46H54z"/>
+            <rect class="en-part" id="en-dp-FL" x="14" y="60" width="30" height="62" rx="8"/><rect class="en-part" id="en-dp-FR" x="176" y="60" width="30" height="62" rx="8"/>
+            <rect class="en-part" id="en-dp-RL" x="14" y="190" width="30" height="62" rx="8"/><rect class="en-part" id="en-dp-RR" x="176" y="190" width="30" height="62" rx="8"/></svg>
+          <div class="en-dlist" id="en-dlist">
+            <div hidden><span></span><b></b></div><div hidden><span></span><b></b></div><div hidden><span></span><b></b></div>
+            <div hidden><span></span><b></b></div><div hidden><span></span><b></b></div>
+            <div><span>Réparation</span><b id="en-dmg-time">--</b></div><div><span>Au stand</span><b id="en-dmg-rep">--</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="en-sit en-sit--rain">
+        <div class="en-wtitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15a4.5 4.5 0 1 1 1-8.9A5.5 5.5 0 0 1 18.5 8 3.5 3.5 0 0 1 17 15z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/></svg><span id="en-rain-t">PLUIE</span></div>
+        <div class="en-capt"><span class="en-lab">Risque de pluie</span><span class="en-lab" id="en-rain-wet"></span></div>
+        <div class="en-forecast" id="en-forecast">
+          <div><b>--</b><i></i><span></span></div><div><b>--</b><i></i><span></span></div><div><b>--</b><i></i><span></span></div>
+          <div><b>--</b><i></i><span></span></div><div><b>--</b><i></i><span></span></div>
+        </div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Piste mouillée</span><span class="en-v" id="en-rain-track">--</span></div>
+          <div class="en-wcell"><span class="en-lab">Vos pneus</span><span class="en-v" id="en-rain-tyres">--</span></div></div>
+      </div>
+    </section>
+
+    <section class="en-card en-right">
+      <div class="en-hero" id="en-s-pos"><span class="en-v" id="en-s-posn">--</span><small id="en-s-total"></small></div>
+      <div class="en-rh"><span>P</span><i></i><span>Pilote</span><span id="en-std-h1">Écart</span><span id="en-std-h2">Dernier tour</span></div>
+      <div class="en-rows" id="en-std-rows"></div>
+      <p class="en-note en-lab" id="en-std-note">rouge : vous êtes plus lent · vert : plus rapide</p>
+    </section>
+  </div>
+
+  <!-- Écran d'ATTENTE animé (S2) : remplace la page tant que le serveur est en ATTENTE (race.state).
        Seules la rotation et l'opacité sont animées (pas de flou ni d'ombre : tablettes modestes). -->
   <div class="en-wait" role="status" aria-live="polite">
     <div class="en-wait__ring"><span class="en-wait__core"><i></i><i></i><i></i></span></div>
@@ -85,6 +127,8 @@
       <div><dt>Jeu</dt><dd id="en-wait-game">--</dd></div>
       <div><dt>En attente depuis</dt><dd id="en-wait-since">--</dd></div>
       <div><dt>Dernier circuit</dt><dd id="en-wait-track">--</dd></div>
+      <!-- Phase 6 : bilan de la dernière séance (message race.state, core/engineer.py) -->
+      <div id="en-wait-last-row" hidden><dt>Dernière séance</dt><dd id="en-wait-last"></dd></div>
     </dl>
   </div>
 

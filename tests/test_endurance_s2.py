@@ -76,7 +76,8 @@ with sync_playwright() as p:
     check(anim == ["en-wait-spin", "en-wait-pulse"], f"écran d'attente animé (anneau + points) ({anim})")
     heavy = ev("(() => { const bad = []; document.querySelectorAll('.en-wait, .en-wait *').forEach(e => { const c = getComputedStyle(e); if (c.filter !== 'none' || c.boxShadow !== 'none' || c.backdropFilter !== 'none') bad.push(e.className); }); return bad; })()")
     check(not heavy, f"animation légère : ni flou ni ombre ({heavy})")
-    check(ev("!!document.getElementById('en-keys') && document.getElementById('en-back').getAttribute('aria-label').indexOf('Quitter') === 0"), "boutons Touches et Quitter présents")
+    check(ev("!document.getElementById('en-keys') && document.getElementById('en-back').getAttribute('aria-label').indexOf('Quitter') === 0"),
+          "bouton Quitter présent ; « Touches » retiré de l'en-tête (dash simplifié, phase 2)")
     font = ev("getComputedStyle(document.getElementById('en-root')).fontFamily")
     check("Outfit" in font, f"style Nothing (police {font})")
     page.screenshot(path=str(OUT / "endurance-s2-attente.png"))
@@ -128,6 +129,13 @@ with sync_playwright() as p:
     page.wait_for_timeout(700)
     page.click("#rgx-autoswitch"); page.wait_for_timeout(500)
     check(api("/api/race-state")["auto_switch"] is True, "recocher : auto_switch = true (remis comme avant)")
+    # Phase 6 du dash simplifié : interrupteur « Annonces vocales » (réglage du serveur, renvoyé dans race.state)
+    voice_on = lambda: ev("document.getElementById('rgx-voice').getAttribute('aria-checked')")
+    check(voice_on() == "true", "Réglages : annonces vocales activées par défaut")
+    page.click("#rgx-voice"); page.wait_for_timeout(500)
+    check(ev("State.raceState.voice") is False and voice_on() == "false", "désactiver les annonces : le serveur répond, la case suit")
+    page.click("#rgx-voice"); page.wait_for_timeout(500)
+    check(ev("State.raceState.voice") is True and voice_on() == "true", "réactiver les annonces (remis comme avant)")
 
     # ── Capture de la page LIVE (état forcé : pas de dépendance au flux de trames pendant la capture) ──
     api("/api/race-state/force?state=live", "POST"); post_frame(GOOD); page.wait_for_timeout(500)
@@ -135,16 +143,8 @@ with sync_playwright() as p:
     page.screenshot(path=str(OUT / "endurance-s2-live.png"))
     api("/api/race-state/force?state=auto", "POST"); page.wait_for_timeout(500)
 
-    # ── Touches (T-21) et drapeau ──
+    # ── Bouton « Touches » retiré (dash simplifié, phase 2, 2026-12-11) : l'appui long sur l'onglet Course de l'iPad reste ──
     ev("enterAutomobileFullscreen('endurance')"); page.wait_for_timeout(500)
-    n = len(sent)
-    page.click("#en-keys"); page.wait_for_timeout(300)
-    k = [m for m in sent[n:] if m.get("type") == "buttonbox.keys"]
-    check(k == [{"type": "buttonbox.keys", "show": True}], f"Touches → buttonbox.keys show=true ({k})")
-    ev("handleMessage({type: 'buttonbox.keys', show: false})")
-    check(not ev("document.getElementById('en-keys').classList.contains('is-on')"), "état Touches suit le serveur")
-    r = ev("(() => { try { Endurance.setFlag('jaune'); Endurance.setFlag('aucun'); return true; } catch (e) { return String(e); } })()")
-    check(r is True, f"drapeau jaune puis aucun : sans erreur ({r})")
     page.click("#en-back"); page.wait_for_timeout(300)
 
     # ── Plus de synchronisation d'onglets avec l'iPad ──

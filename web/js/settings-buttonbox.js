@@ -9,7 +9,9 @@
 
 window.ButtonBoxSettings = (function () {
   var NAMES = { pit_limiter: 'Limiteur stand', headlights: 'Phares', wipers: 'Essuie-glace', pit_request: 'Demande d\'arrêt',
-                ffb_reset: 'Reset FFB', ignition: 'Contact', starter: 'Démarreur', escape: 'Échap (menu du jeu)' };
+                ffb_reset: 'Reset FFB', ignition: 'Contact', starter: 'Démarreur', escape: 'Échap (menu du jeu)',
+                seat_fov_down: 'Siège : vision −', seat_fov_up: 'Siège : vision +', seat_back: 'Siège : reculer',
+                seat_forward: 'Siège : avancer', seat_down: 'Siège : descendre', seat_up: 'Siège : monter' };
   var MODS = [['ctrl', 'Ctrl'], ['shift', 'Maj'], ['alt', 'Alt']];
   var LINES = [
     '1 2 3 4 5 6 7 8 9 0', 'A Z E R T Y U I O P', 'Q S D F G H J K L M', 'W X C V B N',

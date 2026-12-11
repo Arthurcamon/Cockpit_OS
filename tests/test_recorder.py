@@ -36,7 +36,7 @@ check(not rec.status()["recording"] and not list(tmp.glob("2*")), "hors relevé 
 st = rec.start()
 session = tmp / st["file"]
 check(st["recording"] and session.is_dir() and rec.start()["file"] == st["file"], "démarrage ; un second démarrage garde le même relevé")
-rec.ingest_raw(b'{"timestamp": 1, "session": {"type": "Race", "trackName": "Le Mans"}}')
+rec.ingest_raw(b'{"timestamp": 1, "session": {"type": "Race", "trackName": "Le Mans", "lap": 7}}')
 clk.t += 0.05
 rec.ingest_raw(b'{"timestamp": 2}')
 check(rec.status()["frames"] == 1, "deux trames à 50 ms : une seule gardée")
@@ -45,6 +45,7 @@ rec.ingest_raw(json.dumps({"timestamp": 3, "inconnue": {"x": 1}, "standings": [{
 clk.t += 2.0
 rec.ingest_raw(b'{"timestamp": 4, "standings": [{"position": "premier"}]}')
 rec.event("essai", valeur=1)
+rec.event("repere", appareil="ipad")                     # phase 6 : bouton Repère de l'iPad
 rec.client({"device": "ipad", "errors": ["TypeError: x"], "fields": {"lim-l": "activé"}, "cut": []})
 rec.client({"device": "ipad", "errors": ["TypeError: x"], "fields": {}, "cut": ["#en-s-pos P12"]})
 st = rec.stop()
@@ -60,6 +61,9 @@ check(s["fields"]["session.type"]["present"] == 1 and s["fields"]["fuel.liters"]
 check(s["screens"]["ipad"]["errors"] == {"TypeError: x": 2} and "#en-s-pos P12" in s["screens"]["ipad"]["cut"], "erreurs et textes coupés des tablettes")
 text = diag_report.format_report(s)
 check("Refus" in text and "ipad" in text and "fuel.liters" in text, "rapport lisible en français")
+mk = s.get("markers") or []
+check(len(mk) == 1 and mk[0]["device"] == "ipad" and mk[0]["t"] == 3.0 and mk[0]["lap"] == 7, f"phase 6 : repère avec l'instant et le tour ({mk})")
+check("## Repères" in text and "3 s · tour 7 · ipad" in text, "phase 6 : repères dans le rapport")
 
 sent, waits = [], []
 path = session / "telemetrie.jsonl.gz"

@@ -102,7 +102,7 @@ with sync_playwright() as p:
     hd = ev("[document.getElementById('hd').hidden, document.getElementById('hd-title').textContent, document.getElementById('hd-time').textContent]")
     check(not hd[0] and hd[1] == "Média" and len(hd[2]) == 5 and hd[2][2] == ":", f"en-tête : titre et heure ({hd})")
     labels = ev("[...document.querySelectorAll('#nav .tab')].map(b => [b.dataset.tab, getComputedStyle(b.querySelector('em')).display !== 'none', !!b.querySelector('svg'), b.getAttribute('aria-label')])")
-    check([x[1] for x in labels] == [True, False, False] and all(x[2] and x[3] for x in labels), f"barre : icônes ; seul l'onglet actif montre son nom ({labels})")
+    check(all(x[1] and x[2] and x[3] for x in labels), f"barre : icône et nom sur chaque onglet (dash simplifié) ({labels})")
     check(texts("#m-plsort") == ["Récentes ▾"], "tri des playlists : « Récentes » par défaut")
     pg.click("#m-plsort"); pg.wait_for_timeout(100)
     check(texts("#m-plsort") == ["A-Z ▾"], "appui : A-Z")

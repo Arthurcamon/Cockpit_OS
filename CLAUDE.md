@@ -28,6 +28,8 @@ Ce projet est repris sur plusieurs PC par des assistants qui ne partagent aucune
 
 - **Lancer les tests jeu fermé** : avec Le Mans Ultimate en cours, des suites se bloquent et celles qui attendent « aucun jeu détecté » échouent (2026-12-04).
 
+- **Dash simplifié (depuis le 2026-12-11)** : refonte par séance et par catégorie de voiture, [SPEC-dash-simplifie-LMU.md](docs/ipad/SPEC-dash-simplifie-LMU.md) (validée) ; phase 1 (iPad), phase 2 (Samsung : trois pages, situations, bandeaux ; règles SimHub `pitMenu.*`) phase 3 (ingénieur : consommation des plugins et mémorisée dans `data/engineer/`, menu des stands, objectif d'économie) phase 4 (delta en direct calculé sur le PC, tour idéal ; règle SimHub `session.currentLapTimeSeconds`) phase 5 (trafic, undercut, bilan de relais, freins, réglages mémorisés dans `data/engineer/reglages.json`) et phase 6 (procédure de départ, bilan de séance sur l'écran d'attente, repères dans le diagnostic, annonces vocales `services/voice.py` désactivables ; les tests posent `COCKPIT_VOICE_DRY_RUN`) codées, à essayer ; attendre l'accord avant la phase 7. Voir le journal.
+
 - **Dash « Le Mans Ultimate » (phase 5, 2026-12-04)** : ingénieur de course (`core/engineer.py`, calculs sur le PC ; la page n'affiche que). Conception : `docs/ipad/SPEC-ingenieur-LMU.md`. `tools/ingenieur.py` rejoue un relevé à travers l'ingénieur.
 
 ## Dépôt Git (public)

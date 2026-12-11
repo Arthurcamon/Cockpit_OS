@@ -104,7 +104,8 @@ def summarize(session: Path) -> dict:
     session = Path(session)
     fields = {p: {"present": 0, "min": None, "max": None, "values": []} for p in _expected()}
     s = {"session": session.name, "frames": 0, "seconds": 0.0, "rejected": 0, "first_error": None, "session_types": [], "tracks": [],
-         "max_standings": 0, "unknown_keys": [], "fields": fields, "screens": {}, "events": [], "states": []}
+         "max_standings": 0, "unknown_keys": [], "fields": fields, "screens": {}, "events": [], "states": [], "markers": []}
+    laps = []                                           # phase 6 : (instant, tour) pour situer les repères
     unknown = set()
     for t, raw in read_recording(session / "telemetrie.jsonl.gz"):
         s["frames"] += 1
@@ -122,6 +123,9 @@ def summarize(session: Path) -> dict:
             s["rejected"] += 1
             s["first_error"] = s["first_error"] or " ".join(str(e).split())[:400]
         unknown.update(_unknown(frame))
+        lap = _lookup(frame, "session.lap")
+        if isinstance(lap, (int, float)) and not isinstance(lap, bool) and (not laps or laps[-1][1] != lap):
+            laps.append((t, int(lap)))
         for key, bucket in (("session.type", s["session_types"]), ("session.trackName", s["tracks"])):
             v = _lookup(frame, key)
             if v and v not in bucket:
@@ -144,6 +148,10 @@ def summarize(session: Path) -> dict:
     for e in _jsonl(session / "evenements.jsonl"):
         if e.get("kind") == "etat_course" or (e.get("kind") == "debut" and e.get("etat")):
             s["states"].append((e.get("t"), e.get("etat")))
+        elif e.get("kind") == "repere":                # bouton Repère (iPad, phase 1) : instant signalé par l'utilisateur
+            t = e.get("t")
+            lap = next((n for at, n in reversed(laps) if isinstance(t, (int, float)) and at <= t), None)
+            s["markers"].append({"t": t, "lap": lap, "device": e.get("appareil") or "inconnu"})
         elif e.get("kind") in ("journal", "refus"):
             s["events"].append(f"{e.get('t')} s · {e.get('kind')} · {e.get('message')}")
     for r in _jsonl(session / "ecrans.jsonl"):
@@ -185,6 +193,8 @@ def format_report(s: dict, missing_rules: Optional[list] = None) -> str:
         out += [f"- erreur ×{n} : {e}" for e, n in d["errors"].items()] or ["- aucune erreur"]
         out += [f"- texte coupé : {c}" for c in d["cut"]]
     out += ["", "## État de course", ", ".join(f"{t} s → {e}" for t, e in s["states"]) or "inconnu"]
+    out += ["", "## Repères"] + ([f"- {m['t']:.0f} s · tour {m['lap'] if m['lap'] is not None else '?'} · {m['device']}"
+                                 for m in s.get("markers", []) if isinstance(m.get("t"), (int, float))] or ["aucun"])
     out += ["", "## Avertissements et refus"] + (s["events"][:40] or ["aucun"])
     return "\n".join(out) + "\n"
 

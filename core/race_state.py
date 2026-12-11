@@ -202,6 +202,15 @@ def load_pause_standby() -> bool:
     return bool(_load_settings().get("pause_standby", False))
 
 
+def _voice_enabled() -> bool:
+    """Réglage « Annonces vocales » (services/voice.py), renvoyé aux tablettes avec l'état de course (phase 6)."""
+    try:
+        from services.voice import voice
+        return bool(voice.enabled)
+    except Exception:
+        return False
+
+
 class RaceStateService:
     """Colle la machine au serveur : ingestion des trames, tâche de silence, diffusion `race.state`."""
 
@@ -211,9 +220,19 @@ class RaceStateService:
         self.auto_switch = load_auto_switch()
         self.machine.pause_standby = load_pause_standby()
         self._broadcast: Optional[Callable[[dict], Any]] = None
+        self._summary: Optional[Callable[[], Any]] = None     # phase 6 : bilan de la dernière séance (core/engineer.py)
 
     def set_broadcaster(self, fn: Callable[[dict], Any]) -> None:
         self._broadcast = fn
+
+    def set_summary_provider(self, fn: Callable[[], Any]) -> None:
+        self._summary = fn
+
+    def _summary_now(self) -> Any:
+        try:
+            return self._summary() if self._summary else None
+        except Exception:
+            return None
 
     def message(self, event: Optional[str] = None) -> dict:
         """`event` = « live » / « standby » quand l'état vient de changer (front), None pour un simple instantané.
@@ -221,7 +240,7 @@ class RaceStateService:
         m = self.machine
         # `age` = secondes depuis le début de l'état : les horloges des tablettes ne sont pas synchronisées avec le PC
         return {"type": "race.state", "state": m.state, "since": round(m.since_wall, 3), "age": round(time.time() - m.since_wall, 1), "event": event,
-                "forced": m.forced, "auto_switch": self.auto_switch, "switch": event == LIVE and self.auto_switch}
+                "forced": m.forced, "auto_switch": self.auto_switch, "switch": event == LIVE and self.auto_switch, "summary": self._summary_now(), "voice": _voice_enabled()}
 
     async def _publish(self, new_state: Optional[str]) -> None:
         if new_state is None:

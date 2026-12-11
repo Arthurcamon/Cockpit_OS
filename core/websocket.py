@@ -324,6 +324,14 @@ class WebSocketManager:
 # Instance unique partagée dans toute l'application
 ws_manager = WebSocketManager()
 race_state.set_broadcaster(ws_manager.broadcast)    # état « course » diffusé à toutes les tablettes (core/race_state.py)
+
+
+def _session_summary():
+    from core.engineer import engineer        # import tardif : pas de cycle au chargement
+    return engineer.summary()
+
+
+race_state.set_summary_provider(_session_summary)   # phase 6 : bilan de la dernière séance sur l'écran d'attente
 deezer_queue.set_broadcaster(ws_manager.broadcast)  # file d'attente musicale partagée (services/deezer_queue.py)
 
 
@@ -734,6 +742,8 @@ async def _handle_device_hello(websocket: WebSocket, data: dict) -> None:
     presence = ws_manager.presence_message()
     presence.pop("type")
     await ws_manager.send_to_client(websocket, {"type": "device.welcome", "role": role, "keys_shown": ws_manager.keys_shown, **presence})
+    from core.dash_page import dash_page
+    await ws_manager.send_to_client(websocket, dash_page.state())
     if role == "slave":
         from services.scancode_input import button_box
         await ws_manager.send_to_client(websocket, button_box.public_config())
@@ -797,6 +807,16 @@ async def _handle_race_auto_switch(websocket: WebSocket, data: dict) -> None:
     await race_state.set_auto_switch(data["enabled"])
 
 
+async def _handle_voice_enabled(websocket: WebSocket, data: dict) -> None:
+    """Case « Annonces vocales » de Réglages (maître seulement, phase 6) : mémorisée sur le PC, renvoyée à tous avec race.state."""
+    if ws_manager.role_of(websocket) != "master":
+        await ws_manager.send_to_client(websocket, {"type": "error", "message": "Seul l'écran maître règle les annonces vocales"})
+        return
+    from services.voice import voice
+    voice.set_enabled(bool(data.get("enabled")))
+    await ws_manager.broadcast(race_state.message(None))
+
+
 async def _handle_race_state_request(websocket: WebSocket, data: dict) -> None:
     await ws_manager.send_to_client(websocket, race_state.message(None))
 
@@ -848,6 +868,21 @@ async def _handle_buttonbox_press(websocket: WebSocket, data: dict) -> None:
     await ws_manager.send_to_client(websocket, {"type": "buttonbox.ack", "button": button, "action": action, "ok": ok, "reason": reason})
 
 
+async def _handle_dash_page_next(websocket: WebSocket, data: dict) -> None:
+    """Bouton « Séance » (iPad ou Samsung) : page suivante sur les deux tablettes (dash simplifié, 2026-12-11)."""
+    from core.dash_page import dash_page
+    await ws_manager.broadcast(dash_page.next())
+
+
+async def _handle_diag_marker(websocket: WebSocket, data: dict) -> None:
+    """Bouton « Repère » : marque l'instant dans la boîte noire (dash simplifié, 2026-12-11)."""
+    from core.recorder import recorder
+    recording = recorder.recording
+    if recording:
+        recorder.event("repere", appareil=ws_manager.role_of(websocket) or "inconnu")
+    await ws_manager.send_to_client(websocket, {"type": "diag.marker.ack", "recording": recording})
+
+
 # Registre des handlers par type de message. "audio.command" et "bluetooth.command"
 # partagent le même handler (windows_audio_service route déjà sur data["command"]).
 _HANDLERS: dict[str, Callable[[WebSocket, dict], Awaitable[None]]] = {
@@ -868,6 +903,8 @@ _HANDLERS: dict[str, Callable[[WebSocket, dict], Awaitable[None]]] = {
     "deezer.album.tracks": _handle_deezer_album_tracks,
     "device.hello": _handle_device_hello,
     "buttonbox.press": _handle_buttonbox_press,
+    "dash.page.next": _handle_dash_page_next,
+    "diag.marker": _handle_diag_marker,
     "buttonbox.keys": _handle_buttonbox_keys,
     "buttonbox.settings.request": _handle_buttonbox_settings,
     "buttonbox.set": _handle_buttonbox_set,
@@ -883,6 +920,7 @@ _HANDLERS: dict[str, Callable[[WebSocket, dict], Awaitable[None]]] = {
     "queue.state.request": _handle_queue_state_request,
     "queue.tracks.request": _handle_queue_tracks_request,
     "race.state.request": _handle_race_state_request,
+    "voice.enabled": _handle_voice_enabled,
 }
 
 

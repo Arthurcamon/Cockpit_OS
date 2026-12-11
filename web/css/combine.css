@@ -44,12 +44,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .tabpanel.on { display: flex; }
 /* Barre d'onglets : toujours visible ; une colonne par onglet enregistré (un onglet de plus = une colonne de plus) */
 /* Capsule noire de la Samsung, couchée (D1) : onglet actif = pastille rouge avec son nom, les autres = icône seule */
-.nav { flex: none; height: 88px; margin: 0 20px 14px; padding: 8px; border-radius: 99px; background: #000; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.nav { flex: none; height: 100px; margin: 0 20px 14px; padding: 8px; border-radius: 99px; background: #000; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .tab { min-width: 0; border-radius: 99px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--text-2); }
-.tab .ic { width: 28px; height: 28px; }
-.tab em { display: none; font: 600 15px var(--ui); font-style: normal; }
+.tab .ic { width: 30px; height: 30px; }
+.tab em { display: block; font: 600 18px var(--ui); font-style: normal; }   /* icône + nom (dash simplifié, spec § 5.5) */
 .tab.on { background: var(--red); color: #0f0f0f; }
-.tab.on em { display: block; }
 /* En-tête commun */
 .hd { flex: none; height: 70px; padding: 14px 20px 0; display: flex; align-items: center; justify-content: space-between; }
 .hd[hidden] { display: none; }
@@ -69,70 +68,78 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
    touche en roulant), fonds pleins sans contour blanc ── */
 .btn { position: relative; border-radius: 26px; background: var(--card2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 21px; font-weight: 600; line-height: 1.2; min-height: 0; }
 .btn .ic { width: 34px; height: 34px; }
-.btn small { display: block; min-height: 15px; font: 400 12px/15px var(--mono); color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; }
+.btn small { display: block; font: 400 17px/20px var(--ui); color: var(--text-3); }
+.btn small:empty { display: none; }
 .btn.on { background: var(--ink); color: var(--on-ink); } .btn.on small { color: #555; }
 .btn.amber { background: var(--amber); color: var(--on-sig); } .btn.amber small { color: rgba(0,0,0,.7); }
 .btn.blue { background: var(--blue); color: #fff; } .btn.blue small { color: rgba(255,255,255,.85); }
 .btn:active, .btn.press { background: var(--ink); color: var(--on-ink); }
 .btn.press small { color: #555; }
 .btn:disabled { opacity: .35; }
-.btn .key { display: none; position: absolute; top: 8px; right: 8px; min-width: 34px; height: 30px; padding: 0 8px; border-radius: 8px; background: var(--blue); color: #fff; font: 400 16px/30px var(--mono); }
+.btn .key { display: none; position: absolute; top: 8px; right: 8px; min-width: 34px; height: 30px; padding: 0 8px; border-radius: 8px; background: var(--blue); color: #fff; font: 400 17px/30px var(--mono); }
 .keys-on .btn .key { display: block; }
 .btn.blue .key { background: rgba(0,0,0,.45); }
 
 /* ── Course ── */
 #tab-course { gap: 10px; padding: 12px 20px 12px; }
 .ip-race { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-/* Zone pneus / cadran (même place) : 300 px sur 1024 de haut, réduite si la hauteur manque */
-.zone { position: relative; flex: 0 1 300px; min-height: 220px; }
-.tyres { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: minmax(0, 1fr) 196px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-.ty { position: relative; border-radius: 22px; background: var(--card); overflow: hidden; padding: 11px 18px; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; min-width: 0; }
-.ty .lb .cap { font-size: 12px; letter-spacing: .08em; }
-.ty .t { display: flex; align-items: baseline; gap: 6px; }
-.ty .t .num { font: 300 66px/1 var(--ui); letter-spacing: -.02em; } .ty .t small { font: 400 16px var(--ui); color: var(--text-3); }
-.ty.cold .t .num { color: var(--blue); } .ty.hot .t .num { color: var(--red); } .ty.ok .t .num { color: var(--green); }
-.ty .bar { height: 6px; border-radius: 3px; background: var(--card2); overflow: hidden; } .ty .bar i { display: block; height: 100%; background: var(--ink); }
-.ty .w { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
-.ty .w .cap { font: 400 14px var(--ui); text-transform: none; letter-spacing: 0; }
-.ty .w .num { font: 400 20px/1 var(--ui); } .ty .w .num small { font: 400 13px var(--ui); color: var(--text-3); margin-left: 2px; }
-.ty .w.low .num { color: var(--amber); } .ty .w.low ~ .bar i, .ty.worn .bar i { background: var(--amber); }
-/* Case centrale */
-.mid { grid-column: 2; grid-row: 1 / 3; min-width: 0; min-height: 0; border-radius: 22px; background: var(--card); overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 8px; text-align: center; }
-.mid .cap { font-size: 12px; letter-spacing: .08em; } .mid .num { font: 300 62px/1 var(--ui); letter-spacing: -.02em; }
-.mid[data-view="qualifying"] .num.good { color: var(--green); } .mid[data-view="qualifying"] .num.bad { color: var(--amber); }
-.mid .sub { font: 400 14px/1.35 var(--ui); color: var(--text-3); white-space: pre-line; } .mid .sub:empty { display: none; }
-.tag { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 99px; background: var(--card2); font: 500 13px var(--ui); white-space: nowrap; }
-.tag.ok { background: rgba(47,210,122,.16); color: var(--green); } .tag.warn { background: rgba(255,176,32,.18); color: var(--amber); }
-.mid [hidden] { display: none; }
-/* Dégâts */
-.damage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: none; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; padding: 14px 20px; border-radius: 22px; background: var(--card); align-items: center; overflow: hidden; }
-.damage svg { width: 220px; height: 100%; max-height: 260px; min-height: 0; }
-.damage .shell { fill: none; stroke: var(--text-3); stroke-width: 2; } .damage .part { fill: none; stroke: var(--text-3); stroke-width: 2; }
-.damage .part.hit { fill: rgba(255,176,32,.35); stroke: var(--amber); } .damage .part.bad { fill: rgba(237,38,48,.4); stroke: var(--red); }
-.damage .dmg-txt { min-width: 0; } .damage h3 { margin: 0 0 6px; font: 500 24px var(--ui); color: var(--amber); }
-.damage ul { list-style: none; margin: 0; padding: 0; }
-.damage li { display: flex; justify-content: space-between; gap: 10px; align-items: center; height: 34px; border-top: 1px solid var(--line); font: 400 17px var(--ui); white-space: nowrap; }
-.damage li b { font-weight: 500; }
-.zone.show-damage .damage { display: grid; } .zone.show-damage .tyres { visibility: hidden; }
-/* Cadran de réglage (2 s) : gardé grand, on le lit en roulant */
-.dial { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 22px; background: var(--card); border: 3px solid var(--dc); display: none; align-items: center; justify-content: center; gap: 30px; }
-.zone.show-dial .dial { display: flex; } .zone.show-dial .tyres, .zone.show-dial .damage { visibility: hidden; }
-.dial svg { width: 220px; height: 220px; }
-.dial .lab { display: flex; flex-direction: column; gap: 10px; }
-.dial .lab .cap { font-size: 26px; color: var(--dc); } .dial .lab .num { font-size: 120px; color: var(--text); }
-.dial .lab small { font: 400 15px var(--mono); color: var(--text-3); text-transform: uppercase; }
-/* Électronique (lecture seule), style C (2026-12-04) : trois blocs Freinage / Antipatinage / Barres, 150 px comme avant */
-.elec { flex: none; height: 150px; display: flex; gap: 10px; }
-.elec section { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 12px 6px 8px; border-radius: 22px; background: var(--card); overflow: hidden; }
-.elec h4 { margin: 0 8px; padding-bottom: 8px; border-bottom: 2px solid var(--gc); text-align: center; font: 400 13px/18px var(--mono); text-transform: uppercase; letter-spacing: .12em; color: var(--gc); }
-.elec .grp { flex: 1; min-height: 0; display: flex; padding-top: 4px; }
-.elec [data-e] { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 14px; overflow: hidden; }
-.elec .num { font: 400 38px/38px var(--ui); white-space: nowrap; }
-.elec .cap { font-size: 12px; line-height: 16px; letter-spacing: .06em; white-space: nowrap; }
+/* Zone d'état (dash simplifié, 2026-12-11 ; maquette docs/ipad/maquette/simplifie-2026-12/ipad-HY-normal.png) : 262 px sur 1024,
+   réduite si la hauteur manque. Libellés d'au moins 17 px (spec § 2). */
+.zone { position: relative; flex: 0 1 262px; min-height: 200px; }
+.tyres { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; grid-template-columns: minmax(0, 1fr) 210px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.ty { position: relative; border-radius: 22px; background: var(--card); overflow: hidden; padding: 12px 18px 14px; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; min-width: 0; }
+.ty .lab { position: absolute; top: 12px; right: 18px; font: 500 17px var(--ui); color: var(--text-3); }
+.ty .t { display: flex; align-items: flex-start; gap: 2px; }
+.ty .t .num { font: 300 58px/1 var(--ui); letter-spacing: -.02em; } .ty .t small { font: 400 20px var(--ui); color: var(--text-3); margin-top: 6px; }
+.ty.cold .t .num { color: var(--blue); } .ty.hot .t .num { color: var(--red); }
+.ty .w { display: flex; align-items: center; gap: 12px; }
+.ty .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--card2); overflow: hidden; } .ty .bar i { display: block; height: 100%; background: var(--ink); }
+.ty .w b { font: 600 22px/1 var(--ui); white-space: nowrap; } .ty .w b small { font: 600 17px var(--ui); }
+.ty.worn .bar i { background: var(--amber); } .ty.worn .w b { color: var(--amber); }
+
+.mid { grid-column: 2; grid-row: 1 / 3; min-width: 0; min-height: 0; border-radius: 22px; background: var(--card); overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 12px 14px 14px; }
+.mid .lab { font: 500 17px var(--ui); color: var(--text-3); }
+.mid .big { display: flex; align-items: baseline; gap: 6px; color: var(--text); }
+.mid .big .ic { width: 30px; height: 30px; align-self: center; }
+.mid .big .num { font: 300 56px/1 var(--ui); letter-spacing: -.02em; } .mid .big small { font: 400 20px var(--ui); color: var(--text-3); }
+.mid[data-kind="batt"] .big { color: var(--green); }
+.mid[data-kind="fuel"] .big .ic { display: none; }
+.mid .vbar { height: 12px; border-radius: 6px; background: var(--card2); overflow: hidden; } .mid .vbar i { display: block; height: 100%; background: var(--text); }
+.mid[data-kind="batt"] .vbar i { background: var(--green); }
+.mid .dr { display: flex; gap: 8px; } .mid .dr div { flex: 1; min-width: 0; border-radius: 12px; background: var(--card2); padding: 5px 6px; display: flex; align-items: baseline; justify-content: center; gap: 5px; white-space: nowrap; }
+.mid .dr em { font: 400 17px var(--ui); font-style: normal; color: var(--text-3); } .mid .dr b { font: 400 24px/1 var(--ui); }
+.mid:not([data-kind="batt"]) .dr { display: none; }
+.mid .sec { display: flex; align-items: baseline; gap: 6px; } .mid .sec .num { font: 300 40px/1 var(--ui); } .mid .sec small { font: 400 18px var(--ui); color: var(--text-3); white-space: nowrap; }
+
+/* Fenêtre de réglage : nom dans la couleur du groupe, « 4 → 5 », valeur en très grand, échelle des crans */
+.dial { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 22px; background: var(--card); border: 3px solid var(--dc); display: none;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: 20px; row-gap: 12px; padding: 20px 28px; align-items: center; }
+.zone.show-dial .dial { display: grid; } .zone.show-dial .tyres { visibility: hidden; }
+.dial .lab { font: 600 64px/1 var(--ui); color: var(--dc); white-space: nowrap; }
+.dial .dv { display: flex; align-items: baseline; justify-content: flex-end; gap: 14px; white-space: nowrap; }
+.dial .dv small { font: 400 40px var(--ui); color: var(--text-3); } .dial .dv .num { font: 300 140px/1 var(--ui); color: var(--text); }
+.dial .steps { display: flex; gap: 6px; height: 18px; } .dial .steps:empty { display: none; }
+.dial .steps i { flex: 1; border-radius: 4px; background: var(--card2); } .dial .steps i.on { background: var(--dc); }
+.dial .of { justify-self: end; font: 400 20px var(--ui); color: var(--text-3); white-space: nowrap; }
+
+.elec { flex: none; height: 118px; display: flex; gap: 10px; }
+.elec section { min-width: 0; min-height: 0; display: flex; padding: 10px 6px; border-radius: 22px; background: var(--card); border-top: 5px solid var(--gc); overflow: hidden; }
+.elec section[hidden] { display: none; }
+.elec .grp { flex: 1; min-width: 0; display: flex; }
+.elec [data-e] { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border-radius: 14px; overflow: hidden; }
+.elec [data-e][hidden] { display: none; }
+.elec .num { font: 400 40px/1 var(--ui); white-space: nowrap; }
+.elec .cap { font: 600 17px/1 var(--ui); letter-spacing: .02em; color: var(--gc); white-space: nowrap; }
 .elec .num.long { font-size: 17px; }                                  /* libellé long du jeu (« Detached ») */
 .elec .flash { background: var(--ink); } .elec .flash .num, .elec .flash .cap { color: var(--on-ink); }
-/* Button box 3 × 3 : se partage la hauteur restante */
-.bbx { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr 1fr; gap: 10px; }
+
+.bbx { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.bbx .btn { padding: 4px 6px; gap: 4px; }
+.bbx .btn.mode { background: #1d2533; box-shadow: inset 0 0 0 2px var(--blue); } .bbx .btn.mode small { color: var(--blue); }
+.bbx .btn.flash { background: var(--blue); color: #fff; }
+.bbx .s { display: none; } .bbx.seat-mode .s { display: flex; } .bbx.seat-mode .n { display: none; }
+.bbx .btn.s small { color: var(--amber); text-align: center; }
+.seatbar { align-items: center; justify-content: center; gap: 10px; border-radius: 26px; border: 2px dashed var(--tick); color: var(--text-2); font: 600 21px var(--ui); }
 
 /* Écran d'ATTENTE animé de l'onglet Course (race.state = standby). Seules la rotation et l'opacité bougent : iPad Air 2. */
 .att { display: none; flex: 1; align-items: center; justify-content: center; flex-direction: column; gap: 22px; text-align: center; }

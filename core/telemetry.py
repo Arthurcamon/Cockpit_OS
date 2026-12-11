@@ -5,7 +5,7 @@ WebSocket en direct via /ws/telemetry.
 """
 
 from typing import Optional, Any, Dict, Set, List
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from core.logger import get_logger
 
@@ -23,6 +23,7 @@ class ElectronicsData(BaseModel):
     absActive: Optional[bool] = None
     brakeBias: Optional[float] = None
     engineMap: Optional[int] = None
+    motorMap: Optional[float] = None                  # phase 6 : carte du moteur électrique (Hypercar)
     tcSlip: Optional[float] = None
     tcCut: Optional[float] = None
     frontAntiSway: Optional[float] = None
@@ -51,9 +52,15 @@ class FuelData(BaseModel):
     percent: Optional[float] = None
     estimatedLaps: Optional[float] = None
     ersPercent: Optional[float] = None
+    batteryPercent: Optional[float] = None          # phase 6 : charge de la batterie (Hypercar), pour le conseil n° 19
     avgConsumptionPerLap: Optional[float] = None
     lastLapConsumption: Optional[float] = None
     refuelLiters: Optional[float] = None
+    # Phase 3 du dash simplifié (2026-12-11) : valeurs des plugins utilisées par l'ingénieur tant qu'il n'a pas ses mesures
+    lapsByFuel: Optional[float] = None
+    lapsByEnergy: Optional[float] = None
+    vePerLapPlugin: Optional[float] = None
+    veRefillPercent: Optional[float] = None
 
 
 class TireDetail(BaseModel):
@@ -157,6 +164,19 @@ class PitEstimateData(BaseModel):
     lastStopSeconds: Optional[float] = None
 
 
+class PitMenuData(BaseModel):
+    """Menu des stands du jeu (LMU_NeoRedPlugin.PitMenu.*, dash simplifié 2026-12-11) : ce que le jeu fera au prochain arrêt."""
+    virtualEnergyText: Optional[str] = None      # « 100% 31 laps »
+    virtualEnergy: Optional[float] = None
+    fuel: Optional[float] = None
+    fuelRatio: Optional[float] = None
+    repairDamage: Optional[str] = None
+    tyreFL: Optional[str] = None                 # « No Change » ou nom de la gomme
+    tyreFR: Optional[str] = None
+    tyreRL: Optional[str] = None
+    tyreRR: Optional[str] = None
+
+
 class TyreOptimalData(BaseModel):
     soft: Optional[float] = None
     medium: Optional[float] = None
@@ -173,6 +193,10 @@ class SessionData(BaseModel):
     position: Optional[int] = None
     totalOpponents: Optional[int] = None
     deltaToSessionBest: Optional[float] = None
+    gamePhase: Optional[float] = None                 # phase 6 (2026-12-11) : 3 formation, 4 feux, 5 vert, 6 voiture de sécurité
+    startLight: Optional[float] = None
+    redLights: Optional[float] = None
+    currentLapTimeSeconds: Optional[float] = None   # phase 4 du dash simplifié (2026-12-11) : chrono du tour en cours (delta calculé sur le PC)
     lastLapTimeSeconds: Optional[float] = None
     bestLapTimeSeconds: Optional[float] = None
     currentSectorIndex: Optional[int] = None
@@ -219,6 +243,15 @@ class SessionData(BaseModel):
     lapHistCur7: Optional[bool] = None
     lapHistCur8: Optional[bool] = None
     lapHistCur9: Optional[bool] = None
+
+
+class CarData(BaseModel):
+    """Voiture du joueur, envoyée par le plugin (dash simplifié, 2026-12-11 : la catégorie sert à l'affichage de l'iPad)."""
+    model_config = {"populate_by_name": True}
+    name: Optional[str] = None
+    id: Optional[str] = None
+    model: Optional[str] = None
+    class_: Optional[str] = Field(default=None, alias="class")
 
 
 class TrackMapData(BaseModel):
@@ -323,18 +356,21 @@ class TelemetryIngestModel(BaseModel):
     opponentAhead: Optional[OpponentData] = None
     opponentBehind: Optional[OpponentData] = None
     trackMap: Optional[TrackMapData] = None          # R3b : carte du circuit
+    car: Optional[CarData] = None
+    playerClass: Optional[str] = None                # posée par le serveur (core/standings.apply)
     opponents: Optional[OpponentsData] = None        # phase 2 : listes des concurrents (classement)
     damage: Optional[DamageData] = None
     weather: Optional[WeatherData] = None
     penalties: Optional[PenaltiesData] = None
     pit: Optional[PitEstimateData] = None
+    pitMenu: Optional[PitMenuData] = None
     tyreOptimal: Optional[TyreOptimalData] = None
 
 
 # ── Flux allégé du combiné iPad (chantier docs/ipad/, phase 4) ────────────────
 # /ws/telemetry?profile=combine : l'iPad ne reçoit que ce qu'il affiche (pneus, électronique, états des boutons,
 # type de session, heure de piste). Le flux complet (sans paramètre) ne change pas.
-_COMBINE_TOP = ("timestamp", "game", "pitLimiterOn", "isInPit", "headlightsOn", "wipersMode", "engineRunning",
+_COMBINE_TOP = ("timestamp", "game", "playerClass", "pitLimiterOn", "isInPit", "headlightsOn", "wipersMode", "engineRunning",
                 "ignitionOn", "starterActive", "pitState", "electronics",
                 # phase 6 : zone d'état de l'iPad
                 "fuel", "damage", "pit", "engineer", "hypercarBatteryPercent")
@@ -424,6 +460,11 @@ def _feed_engineer(frame: Dict[str, Any]) -> None:
         from core.recorder import recorder
         engineer.ingest(frame)
         frame["engineer"] = engineer.state()          # diffusé au flux complet (la Samsung) ; absent du flux allégé de l'iPad
+        try:                                          # phase 6 : annonces vocales des alertes importantes (services/voice.py)
+            from services.voice import announcer
+            announcer.on_state(frame["engineer"])
+        except Exception:
+            pass
         m = frame["engineer"]["message"]
         key = None if m is None else (m["key"], m["level"], m["title"])
         if key != _engineer_last:
@@ -441,7 +482,7 @@ async def ingest_telemetry(payload: TelemetryIngestModel):
     2. Stocke le dernier état en mémoire
     3. Broadcast à tous les clients WebSocket connectés
     """
-    data_dict = payload.model_dump() if hasattr(payload, "model_dump") else payload.dict()
+    data_dict = payload.model_dump(by_alias=True) if hasattr(payload, "model_dump") else payload.dict()
     from core import standings                       # classement reconstruit à partir des listes des concurrents
     standings.apply(data_dict)
     from core.race_state import race_state          # état LIVE / ATTENTE (docs/ipad/TRANSITIONS.md)
@@ -449,6 +490,11 @@ async def ingest_telemetry(payload: TelemetryIngestModel):
     from core.track_map import track_map            # enregistrement du tracé du circuit (R3b)
     track_map.ingest(data_dict)
     _feed_engineer(data_dict)                         # phase 4 : l'ingénieur de course ; son état part avec la trame (phase 5)
+    from core.dash_page import dash_page             # dash simplifié : la page suit la séance du jeu
+    change = dash_page.on_session((data_dict.get("engineer") or {}).get("session"))
+    if change:
+        from core.websocket import ws_manager
+        await ws_manager.broadcast(change)
     await telemetry_manager.update_and_broadcast(data_dict)
     return {"status": "ok"}
 

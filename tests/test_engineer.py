@@ -64,7 +64,7 @@ def msg(state):
 # ── Mesure puis plan d'arrêt ──
 car = Car(length=1200, fuel=30, ve=100, ve_use=2)
 st = car.drive(30)
-check(msg(st)[0] == "mesure", f"premier tour : « je mesure » ({msg(st)})")
+check(msg(st)[0] != "mesure", f"premier tour : plus de « je mesure » (phase 3) ({msg(st)})")
 st = car.drive(60 * 4)                                   # 4,5 tours bouclés : conso 3 L/tour, 20 tours au total
 v = st["values"]
 check(abs(v["fuelPerLap"] - 3) < 0.05 and abs(v["vePerLap"] - 2) < 0.05 and abs(v["paceSeconds"] - 60) < 0.5, f"moyennes sur tours propres ({v['fuelPerLap']}, {v['vePerLap']}, {v['paceSeconds']})")
@@ -221,7 +221,7 @@ check(sum(1 for x in car.e.laps if x["clean"]) <= before + 1 and car.e.laps[-1][
 car = Car()
 car.extra = {"fuel": {"liters": None, "ersPercent": None}}
 st = car.drive(60 * 4)
-check(st["values"]["autonomyLaps"] is None and msg(st)[0] in ("mesure", "plan_inconnu"), f"carburant non transmis : pas de conseil inventé ({msg(st)})")
+check(st["values"]["autonomyLaps"] is None and msg(st)[0] in (None, "plan_inconnu"), f"carburant non transmis : pas de conseil inventé ({msg(st)})")
 car = Car()
 car.drive(60 * 3)
 laps = len(car.e.laps)

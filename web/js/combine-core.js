@@ -90,19 +90,17 @@
     var nav = $('#nav');
     nav.innerHTML = '';
     tabs.forEach(function (t) {
-      var b = document.createElement('button'), timer = null, fired = false;
+      var b = document.createElement('button'), timer = null;
       b.type = 'button';
       b.className = 'tab';
       b.setAttribute('data-tab', t.id);
       b.setAttribute('aria-label', t.label);
       b.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + (t.icon || '<circle cx="12" cy="12" r="8"/>') + '</svg><em></em>';
       b.querySelector('em').textContent = t.label;
-      b.addEventListener('click', function () {
-        if (fired) { fired = false; return; }          // le doigt est resté posé : c'était un appui long, pas un changement d'onglet
-        selectTab(t.id);
-      });
+      // Au premier contact (dash simplifié, spec § 5.5) : un doigt qui glisse ne perd plus le changement d'onglet
+      b.addEventListener('pointerdown', function () { selectTab(t.id); });
       if (t.longPress) {                // appui long (0,6 s) : action cachée de l'onglet
-        b.addEventListener('pointerdown', function () { fired = false; timer = setTimeout(function () { timer = null; fired = true; t.longPress(); }, 600); });
+        b.addEventListener('pointerdown', function () { timer = setTimeout(function () { timer = null; t.longPress(); }, 600); });
         var cancel = function () { if (timer) { clearTimeout(timer); timer = null; } };
         b.addEventListener('pointerup', cancel); b.addEventListener('pointercancel', cancel); b.addEventListener('pointerleave', cancel);
       }

@@ -122,7 +122,7 @@ with sync_playwright() as p:
     stream(0.9)
     m = ev("""({tab: Combine.state.tab, live: Combine.raceLive(), standby: document.getElementById('tab-course').classList.contains('standby'),
         tyres: [...document.querySelectorAll('#tyres .ty')].map(e => [e.querySelector('.t .num').textContent, e.className]),
-        wear: [...document.querySelectorAll('#tyres .w')].map(e => [e.querySelector('.num').textContent.trim(), e.classList.contains('low')]),
+        wear: [...document.querySelectorAll('#tyres .w')].map(e => [e.querySelector('b').textContent.trim(), e.closest('.ty').classList.contains('worn')]),
         elec: Object.fromEntries([...document.querySelectorAll('#elec [data-e]')].map(e => [e.dataset.e, e.querySelector('.num').textContent])),
         zone: document.getElementById('zone').classList.contains('show-dial')})""")
     check(m["tab"] == "course" and m["live"] and not m["standby"], f"LIVE : l'iPad bascule tout seul sur Course ({m['tab']})")
@@ -149,32 +149,32 @@ with sync_playwright() as p:
     box = ev("""(() => { const b = document.querySelector('[data-b=escape]').getBoundingClientRect(), t = document.getElementById('nav').getBoundingClientRect();
         const n = document.querySelector('#nav .tab').getBoundingClientRect(); return [Math.round(b.height), Math.round(t.bottom), innerHeight, Math.round(n.height)]; })()""")
     check(box[1] <= box[2], f"rien ne dépasse en bas ({box[1]} ≤ {box[2]})")
-    check(box[0] >= 88, f"boutons de la button box ≥ 88 px ({box[0]} px)")
-    check(box[3] >= 72, f"boutons de la barre d'onglets ≥ 72 px ({box[3]} px)")
+    check(box[0] >= 80, f"boutons de la button box (3 × 4) ≥ 80 px à 921 de haut ({box[0]} px)")
+    check(box[3] >= 84, f"boutons de la barre d'onglets ≥ 84 px ({box[3]} px)")
     check(ev("document.fonts.check('40px Doto') && document.fonts.check('20px \"Space Mono\"')"), "polices Doto et Space Mono chargées")
 
     # ── D3 : présentation de Course ──
     stream(2.6, frame(tc=5, tc_max=11, limiter=True, arb=("P4", "Detached")))   # en continu : le cadran de réglage se referme
     lim = ev("[document.getElementById('lim-l').textContent, document.querySelector('[data-b=pit_limiter]').classList.contains('amber')]")
     check(lim == ["activé", True], f"limiteur : orange et « activé », d'après le jeu ({lim})")
-    cut = ev("""[...document.querySelectorAll('#elec .num, #elec .cap, .ty .num, .ty .cap, .bbx .btn, .bbx small')].filter(e => {
+    cut = ev("""[...document.querySelectorAll('#elec .num, #elec .cap, .ty .num, .ty .lab, .bbx .btn, .bbx small')].filter(e => { if (!e.getClientRects().length) return false;
         const box = e.closest('#elec [data-e], .ty, .btn'); if (!box) return false; const r = e.getBoundingClientRect(), b = box.getBoundingClientRect();
         return r.right > b.right + .5 || r.bottom > b.bottom + .5 || r.left < b.left - .5; }).map(e => (e.textContent || '').trim().slice(0, 18))""")
     check(not cut, f"Course : aucun texte ne sort de sa case, même « Detached » ({cut})")
     style = ev("(() => { const b = document.querySelector('[data-b=ffb_reset]'), s = getComputedStyle(b), r = b.getBoundingClientRect(); return [s.borderTopWidth, Math.round(r.width), Math.round(r.height)]; })()")
-    check(style[0] == "0px" and style[1] >= 230 and style[2] >= 96, f"boutons : fond plein sans contour, toujours grands ({style})")
+    check(style[0] == "0px" and style[1] >= 230 and style[2] >= 80, f"boutons : fond plein sans contour, toujours grands ({style})")
     ipad.screenshot(path=str(OUT / "combine_course_d3.png"))
     # ── Électronique, style C (2026-12-04) ──
-    grp = ev("""[...document.querySelectorAll('#elec section')].map(s => [s.querySelector('h4').textContent,
+    grp = ev("""[...document.querySelectorAll('#elec section')].map(s => [s.id,
         [...s.querySelectorAll('[data-e]')].map(c => c.dataset.e + ':' + c.querySelector('.cap').textContent)])""")
-    check(grp == [["Freinage", ["abs:ABS", "bb:BB", "bbm:MIG"]], ["Antipatinage", ["tc:TC", "tcs:Slip", "tcc:Cut"]], ["Barres", ["arbf:AV", "arbr:AR"]]],
+    check(grp == [["el-tc", ["tc:TC", "tcs:SLIP", "tcc:CUT"]], ["el-brk", ["abs:ABS", "bb:BB", "bbm:MIG"]], ["el-arb", ["arbf:AV", "arbr:AR"]]],
           f"électronique en trois blocs ({grp})")
     h = ev("Math.round(document.getElementById('elec').getBoundingClientRect().height)")
-    check(h == 150, f"bloc électronique : 150 px comme avant, la button box ne bouge pas ({h})")
+    check(h == 118, f"bloc électronique : 118 px (dash simplifié) ({h})")
     sans_abs = frame(tc=5, tc_max=11)
     del sans_abs["electronics"]["abs"]
     stream(0.4, sans_abs)
-    check(ev("document.querySelector('[data-e=abs] .num').textContent") == "—", "ABS non transmis : —")
+    check(ev("document.querySelector('[data-e=abs]').hidden"), "catégorie inconnue, ABS non transmis : case masquée")
     stream(0.4, frame(tc=5, tc_max=11))
     check(ev("document.getElementById('lim-l').textContent.trim()") == "", "limiteur coupé : mention retirée")
 

@@ -209,6 +209,7 @@ async def server():
         a, b = await drain(sam, 1.4), await drain(ipad, 0.1)
         sb = [m for m in a + b if m["event"] == "standby"]
         check(len(sb) == 2 and all(m["switch"] is False for m in sb), f"silence : événement ATTENTE sur les deux tablettes ({len(sb)})")
+        check(all("summary" in m for m in sb), "phase 6 : le message race.state porte le bilan de la dernière séance")
 
         # Trames incohérentes (pneus absents) : jamais LIVE
         await stream(0.9, variant(tires__fl__carcassTemp=None))

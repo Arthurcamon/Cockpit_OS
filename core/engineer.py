@@ -6,9 +6,14 @@ Rien n'est affiché à cette phase (`GET /api/engineer`, événements de la boî
 Unités relevées en jeu (2026-12-04) : dégâts `aero` / `susp*` de 0 à 1 ; `trackWetness` en % ; prévisions `n0..n4Rain` en %,
 aux 0 / 25 / 50 / 75 / 100 % de `weather.sessionMinutes` ; durées d'arrêt `pit.*` en secondes ; usure des pneus = gomme RESTANTE (%).
 """
+import bisect
 import datetime as _dt
+import json
 import math
+import re
 from typing import Any, List, Optional
+
+from core.car_category import car_category
 
 RESERVE_LAPS = 0.5          # marge de carburant / énergie
 TYRE_CHANGE_BELOW = 50.0    # gomme restante projetée à l'arrivée (%)
@@ -24,6 +29,39 @@ STEPS_PER_POINT = 4         # limites de piste : 1 unité = 0,25 point (vérifi�
 LIMIT_WARNING = 1.5         # avertissement persistant quand il reste au plus ce nombre de points
 LIMIT_NOTICE_SECONDS = 10.0
 CORNERS = (("FL", "AVG"), ("FR", "AVD"), ("RL", "ARG"), ("RR", "ARD"))
+# Dash simplifié (2026-12-11, docs/ipad/SPEC-dash-simplifie-LMU.md § 4.3 et 4.4) : situations du bloc gauche de la Samsung et bandeaux
+SITUATION_HOLD = 3.0        # une situation reste au moins ce temps (pas d'aller-retour), sauf plus urgente
+AERO_CRITICAL = 0.30        # [choix par défaut] aéro à partir duquel les dégâts sont « critiques »
+RAIN_SOON_SECONDS = 600     # pluie annoncée dans le bloc gauche : dans les 10 minutes
+SITUATION_ORDER = ("start", "pit", "damage", "rain", "stint")  # phase 6 : départ en premier ; phase 5 : bilan de relais en dernier
+LIMITER_SPEED = 5.0         # km/h : au-dessus, dans la voie des stands sans limiteur = limiteur oublié
+# Dash simplifié, phase 3 (2026-12-11, docs/ipad/PLAN-dash-simplifie-phase3.md) : carburant
+MEMORY_MIN_LAPS = 3         # tours propres au moins pour mémoriser une consommation (core/fuel_memory.py)
+SAVE_MAX = 0.10             # [choix par défaut, à régler en phase 7] économie proposée au plus 10 % de la consommation
+PIT_MENU_LAPS = 2           # le menu des stands est vérifié à partir de 2 tours avant l'arrêt
+# Dash simplifié, phase 4 (2026-12-11, docs/ipad/PLAN-dash-simplifie-phase4.md) : delta en direct calculé ici (celui du plugin est inutilisable)
+TRACE_BACK = 0.05           # recul de la position (fraction du tour) au-delà duquel le tour n'est plus une référence
+TRACE_JUMP = 0.20           # saut de la position entre deux trames au-delà duquel le tour n'est plus une référence
+TRACE_MIN_POINTS = 20
+CLOCK_STEP_MAX = 0.5        # sans chrono du jeu : écart maximal compté entre deux trames (secondes)
+# Dash simplifié, phase 5 (2026-12-11, docs/ipad/PLAN-dash-simplifie-phase5.md) : course. Seuils [choix par défaut, à régler en phase 7]
+TRAFFIC_MIN_GAIN = 1.0      # s/tour : plus lente que vous d'au moins ce temps
+TRAFFIC_WINDOW = (5.0, 30.0)  # rejointe dans ce délai (s)
+TRAFFIC_GROUP = 5.0         # voitures rejointes dans les 5 s qui suivent la première : comptées ensemble
+UNDERCUT_LAPS = 3.0         # arrêt prévu dans au plus ce nombre de tours
+UNDERCUT_MIN_GAIN = 0.3     # gain des pneus neufs (s) au moins
+UNDERCUT_MIN_LAPS = 6       # tours propres du relais au moins
+STINT_SHOW = 45.0           # bilan de relais affiché au plus ce temps après la sortie des stands
+BRAKE_LIMITS = {"carbon": (850.0, 250.0), "steel": (750.0, 200.0)}   # (trop chauds, trop froids) en °C
+CARBON_BRAKES = ("HY", "LMP2")
+BRAKE_HOT_SECONDS = 3.0
+SETUP_KEYS = (("tc", "TC"), ("tcSlip", "TC slip"), ("tcCut", "TC cut"), ("abs", "ABS"), ("brakeBias", "répartition"),
+              ("brakeMigration", "migration"), ("engineMap", "carte moteur"), ("frontAntiSway", "antiroulis av."),
+              ("rearAntiSway", "antiroulis ar."), ("regenSetting", "regen"), ("deploySetting", "deploy"))
+SETUP_LISTED = 3
+# Dash simplifié, phase 6 (2026-12-11, docs/ipad/PLAN-dash-simplifie-phase6.md) : procédure de départ (mGamePhase du jeu)
+PHASE_FORMATION, PHASE_LIGHTS = 3, 4
+TYRE_COLD = 70.0            # °C : pneus froids pendant le tour de formation [choix par défaut]
 
 
 def _num(v: Any) -> Optional[float]:
@@ -64,7 +102,13 @@ def _kind(session_type: Any) -> Optional[str]:
 
 
 class Engineer:
-    def __init__(self) -> None:
+    def __init__(self, memory: Any = None, setups: Any = None, summaries: Any = None) -> None:
+        # memory : core.fuel_memory.FuelMemory ; setups : core.setup_memory.SetupMemory (le serveur).
+        # Sans mémoire (outils de rejeu, tests), rien n'est lu ni écrit.
+        self.memory = memory
+        self.setups = setups
+        self.summaries = summaries                 # core.session_summary.SessionSummaryStore (phase 6) : bilan de la dernière séance
+        self.car = ""
         self.reset()
 
     def reset(self, kind: Optional[str] = None, track: str = "") -> None:
@@ -77,16 +121,35 @@ class Engineer:
         self._message: Optional[dict] = None
         self._since = 0.0
         self._values = self._empty_values()
+        self._saved = 0                            # tours déjà passés à la mémoire de consommation
+        self._save_from: Optional[int] = None      # premier tour roulé avec l'objectif d'économie
+        self._ref: Optional[dict] = None           # trace du meilleur tour propre : {"time", "pct": [...], "t": [...]}
+        self._live: Optional[dict] = None          # delta en direct contre cette référence
+        self._clock_at: Optional[float] = None     # heure de la dernière trame comptée (chrono de secours)
+        self._bounds: dict = {}                    # phase 5 : position où commence chaque secteur (apprise)
+        self._sector_idx: Optional[float] = None
+        self._stint_summary: Optional[dict] = None # bilan du relais qui vient de finir
+        self._stint_until = 0.0
+        self._stint_lap: Optional[int] = None
+        self._hot_since: dict = {"avant": None, "arrière": None}
+        self._setup_ref: Optional[dict] = None     # réglages mémorisés (lus une fois par séance)
+        self._setup_loaded = False
+        self._setup_best: Optional[float] = None
+        self._me: dict = {}                        # phase 6 : ma place au classement (bilan de séance)
         self._left: Optional[float] = None
         self._points: Optional[float] = None
         self._points_at: Optional[float] = None
         self._now = 0.0
+        self._situation: Optional[dict] = None
+        self._situation_since = 0.0
+        self._banner: Optional[dict] = None
 
     @staticmethod
     def _empty_values() -> dict:
         return {k: None for k in ("fuelPerLap", "vePerLap", "paceSeconds", "paceEstimated", "regularitySeconds", "trendSecondsPerLap", "lapsRemaining", "autonomyLaps",
                                   "limiter", "pitLap", "stops", "refuelLiters", "refuelVePercent", "wearPerLap", "tyresAtFinish", "tyresAdvice",
-                                  "trackLimitPoints", "trackLimitAllowed", "lapInvalid")}
+                                  "trackLimitPoints", "trackLimitAllowed", "lapInvalid",
+                                  "fuelSource", "saveTarget", "saveUnit", "saveRate", "lastLapVsTarget", "idealLap", "idealVsPole")}
 
     # ── Entrée ──
     def ingest(self, frame: Any) -> None:
@@ -95,20 +158,30 @@ class Engineer:
         session = frame.get("session") if isinstance(frame.get("session"), dict) else {}
         kind = _kind(session.get("type"))
         if kind is None or frame.get("gamePaused"):
+            self._clock_at = None                  # la pause ne compte pas dans le chrono de secours du tour
             return
         track = str(session.get("trackName") or "")
         left, lap = _num(session.get("timeLeftSeconds")), _num(session.get("lap"))
         restarted = (self._current is not None and lap is not None and lap < self._current["n"]) or \
                     (left is not None and self._left is not None and left > self._left + 30)
-        if kind != self.kind or track != self.track or restarted:
+        car = frame.get("car") if isinstance(frame.get("car"), dict) else {}
+        car = str(car.get("name") or car.get("model") or "").strip() or self.car
+        if kind != self.kind or track != self.track or restarted or car != self.car:
+            self._flush_memory()                   # fin de séance : la consommation mesurée est mémorisée
+            self.car = car
             self.reset(kind, track)
         self._left = left
         now = _stamp(frame.get("timestamp")) or 0.0
         self._now = now
         self._follow_laps(frame, session, now)
+        self._follow_trace(frame, session, now)
+        self._follow_sectors(frame, session)
+        self._follow_me(frame)
+        self._follow_brakes(frame, now)
         self._compute(frame, session)
         self._follow_limits(frame, now)
         self._choose(self._candidates(frame, session), now)
+        self._follow_situation(frame, session, now)
 
     # ── Mémoire des tours ──
     def _follow_laps(self, frame: dict, session: dict, now: float) -> None:
@@ -119,7 +192,12 @@ class Engineer:
         liters, ve = _num(fuel.get("liters")), _num(fuel.get("ersPercent"))
         wear = {c: _num(((frame.get("tires") or {}).get(c) or {}).get("wear")) for c in ("fl", "fr", "rl", "rr")}
         in_pit = bool(frame.get("isInPit"))
+        if in_pit and not self._was_pit:
+            self._flush_memory()                   # fin de relais
         if self._was_pit and not in_pit:
+            if self.kind == "race":                # phase 5 : bilan du relais qui vient de finir
+                self._stint_summary = self._stint_report(self.stint)
+                self._stint_until, self._stint_lap = now + STINT_SHOW, int(lap)
             self.stint += 1
         self._was_pit = in_pit
         cur = self._current
@@ -135,10 +213,17 @@ class Engineer:
                 self._pending = done
             first = cur is None
             left = _num(session.get("timeLeftSeconds"))
-            self._current = cur = {"n": int(lap), "fuel": liters, "ve": ve, "wear": wear, "pit": in_pit, "invalid": False, "yellow": False,
+            self._current = cur = {"brakes": [None, None], "setup": {}, "trace": [], "started": False, "broken": False, "clock": 0.0, "n": int(lap), "fuel": liters, "ve": ve, "wear": wear, "pit": in_pit, "invalid": False, "yellow": False,
                                    "out": in_pit, "partial": first, "stint": self.stint, "sectors": [None, None, None],
                                    "previousLast": _num(session.get("lastLapTimeSeconds")), "lastFuel": liters, "left": left}
         cur["lastFuel"] = liters
+        br = frame.get("brakes") if isinstance(frame.get("brakes"), dict) else {}
+        for i, pair in enumerate((("fl", "fr"), ("rl", "rr"))):           # température maximale du tour, avant / arrière
+            hot = max((t for t in (_num(br.get(c)) for c in pair) if t is not None), default=None)
+            if hot is not None and (cur["brakes"][i] is None or hot > cur["brakes"][i]):
+                cur["brakes"][i] = hot
+        el = frame.get("electronics") if isinstance(frame.get("electronics"), dict) else {}
+        cur["setup"] = {k: _num(el.get(k)) for k, _ in SETUP_KEYS if _num(el.get(k)) is not None}
         cur["pit"] = cur["pit"] or in_pit
         cur["invalid"] = cur["invalid"] or bool(session.get("lapInvalidated")) or _num((frame.get("penalties") or {}).get("countLapFlag")) == 1
         cur["yellow"] = cur["yellow"] or str(session.get("flag") or "").lower() == "yellow"
@@ -170,9 +255,147 @@ class Engineer:
                "wear": max((w for w in wear if w is not None), default=None)}
         lap["clean"] = bool(last) and not (p["pit"] or p["out"] or p["invalid"] or p["yellow"] or p["partial"] or (self.kind == "race" and p["n"] == 1))
         lap["duration"] = p["duration"]
+        lap["brakes"] = p.get("brakes")
+        if lap["clean"] and (self._setup_best is None or last < self._setup_best):     # phase 5 : réglages du meilleur tour
+            self._setup_best = last
+            if self.setups is not None and self.car and self.track and p.get("setup"):
+                try:
+                    self.setups.put(self.car, self.track, p["setup"], last)
+                except Exception:
+                    pass
         lap["usable"] = not (p["pit"] or p["partial"])          # consommation exploitable même si le chrono ne compte pas
+        trace = p.get("trace") or []
+        if lap["clean"] and not p.get("broken") and len(trace) >= TRACE_MIN_POINTS and trace[0][0] < 0.05 and trace[-1][0] > 0.95                 and (self._ref is None or last < self._ref["time"]):
+            self._ref = {"time": last, "pct": [x[0] for x in trace], "t": [x[1] for x in trace]}
         self.laps.append(lap)
         del self.laps[:-200]
+        if self.summaries is not None:             # phase 6 : bilan de séance à jour à chaque tour
+            try:
+                self.summaries.put(self._summary_now())
+            except Exception:
+                pass
+
+    # ── Delta en direct (phase 4, n° 2) ──
+    def _follow_trace(self, frame: dict, session: dict, now: float) -> None:
+        """Trace du tour en cours (position 0-1, temps dans le tour) et delta contre la trace du meilleur tour propre."""
+        cur, self._live = self._current, None
+        step = 0.0 if self._clock_at is None else min(max(now - self._clock_at, 0.0), CLOCK_STEP_MAX)
+        self._clock_at = now
+        if cur is None:
+            return
+        cur["clock"] += step
+        timer = _num(session.get("currentLapTimeSeconds"))
+        elapsed = timer if timer is not None and timer >= 0 else cur["clock"]
+        pct = _num((frame.get("trackMap") or {}).get("playerPct"))
+        if pct is None or not 0 <= pct <= 1:
+            return
+        trace = cur["trace"]
+        if not cur["started"]:
+            if pct >= 0.5:                         # dernière position du tour précédent, pas encore passée à zéro
+                return
+            cur["started"] = True
+        prev = trace[-1][0] if trace else None
+        if prev is not None:
+            if pct < prev - 0.5:                   # ligne franchie avant que le numéro du tour change : ignoré
+                return
+            if pct < prev - TRACE_BACK or pct - prev > TRACE_JUMP:
+                cur["broken"] = True
+        if prev is None or pct >= prev:
+            trace.append((pct, elapsed))
+        ref = self._ref
+        if ref is None or pct < ref["pct"][0] or pct > ref["pct"][-1]:
+            return
+        i = bisect.bisect_left(ref["pct"], pct)
+        if i == 0:
+            at = ref["t"][0]
+        else:
+            p0, p1, t0, t1 = ref["pct"][i - 1], ref["pct"][i], ref["t"][i - 1], ref["t"][i]
+            at = t0 if p1 <= p0 else t0 + (t1 - t0) * (pct - p0) / (p1 - p0)
+        self._live = {"delta": round(elapsed - at, 3), "valid": not (cur["invalid"] or cur["out"] or cur["pit"] or cur["broken"])}
+
+    # ── Phase 5 : secteurs appris, freins, bilan de relais ──
+    def _follow_sectors(self, frame: dict, session: dict) -> None:
+        """Position où commence chaque secteur : là où le numéro de secteur augmente."""
+        idx, pct = _num(session.get("currentSectorIndex")), _num((frame.get("trackMap") or {}).get("playerPct"))
+        if idx is not None and self._sector_idx is not None and idx == self._sector_idx + 1 and pct is not None and 0 < pct < 1:
+            self._bounds[int(idx)] = pct
+        if idx is not None:
+            self._sector_idx = idx
+
+    def _sector_of(self, pct: float) -> Optional[int]:
+        bounds = sorted(self._bounds.values())
+        return 1 + sum(1 for b in bounds if pct >= b) if len(bounds) == 2 else None
+
+    def _brake_limits(self, frame: dict):
+        car = frame.get("car") if isinstance(frame.get("car"), dict) else {}
+        me = next((e for e in (frame.get("standings") or []) if isinstance(e, dict) and e.get("isPlayer")), {})
+        cat = car_category(car.get("class") or car.get("class_") or me.get("vehicleClass"))
+        return BRAKE_LIMITS["carbon" if cat in CARBON_BRAKES else "steel"]
+
+    def _follow_brakes(self, frame: dict, now: float) -> None:
+        br = frame.get("brakes") if isinstance(frame.get("brakes"), dict) else {}
+        hot = self._brake_limits(frame)[0]
+        for axle, pair in (("avant", ("fl", "fr")), ("arrière", ("rl", "rr"))):
+            t = max((x for x in (_num(br.get(c)) for c in pair) if x is not None), default=None)
+            if t is None or t <= hot or frame.get("isInPit"):
+                self._hot_since[axle] = None
+            elif self._hot_since[axle] is None:
+                self._hot_since[axle] = now
+
+    # ── Phase 6 : bilan de séance (écran d'attente de la Samsung) ──
+    def _follow_me(self, frame: dict) -> None:
+        rows = [e for e in (frame.get("standings") or []) if isinstance(e, dict)]
+        me = next((e for e in rows if e.get("isPlayer")), None)
+        if not me or not me.get("position"):
+            return
+        mates = [e for e in rows if me.get("vehicleClass") and e.get("vehicleClass") == me["vehicleClass"] and e.get("position")]
+        self._me = {"position": int(me["position"]), "className": me.get("vehicleClass"),
+                    "classPosition": 1 + sum(1 for e in mates if e["position"] < me["position"]) if mates else None}
+
+    def _summary_now(self) -> Optional[dict]:
+        if not self.laps or not self.kind:
+            return None
+        clean = [x["time"] for x in self.laps if x["clean"] and x["time"]]
+        ve = [x["ve"] for x in self.laps if x["clean"] and x["ve"] is not None]
+        fuel = [x["fuel"] for x in self.laps if x["clean"] and x["fuel"] is not None]
+        return {"session": self.kind, "track": self.track or None, "car": self.car or None, "laps": len(self.laps),
+                "best": min(clean) if clean else None, "average": round(_mean(clean), 3) if clean else None,
+                "position": self._me.get("position"), "classPosition": self._me.get("classPosition"), "className": self._me.get("className"),
+                "stops": self.stint - 1, "perLap": round(_mean(ve), 2) if ve else (round(_mean(fuel), 2) if fuel else None), "unit": "%" if ve else "L",
+                "trackLimitPoints": self._values.get("trackLimitPoints"), "date": _dt.datetime.now().isoformat(timespec="seconds")}
+
+    def summary(self) -> Optional[dict]:
+        """Bilan de la séance en cours, sinon celui de la dernière séance mémorisée (écran d'attente)."""
+        now = self._summary_now()
+        if now is not None or self.summaries is None:
+            return now
+        try:
+            return self.summaries.get()
+        except Exception:
+            return None
+
+    def _stint_report(self, stint: int) -> Optional[dict]:
+        laps = [x for x in self.laps if x["stint"] == stint]
+        clean = [x for x in laps if x["clean"] and x["time"]]
+        if not clean:
+            return None
+        count = len(laps) + sum(1 for x in (self._pending, self._current) if x is not None and x["stint"] == stint)
+        ve = [x["ve"] for x in clean if x["ve"] is not None]
+        fuel = [x["fuel"] for x in clean if x["fuel"] is not None]
+        avg = _mean([x["time"] for x in clean])
+        prev = [x["time"] for x in self.laps if x["stint"] == stint - 1 and x["clean"] and x["time"]]
+        return {"kind": "stint", "stint": stint, "laps": count, "average": round(avg, 3), "best": min(x["time"] for x in clean),
+                "perLap": round(_mean(ve), 2) if ve else (round(_mean(fuel), 2) if fuel else None), "unit": "%" if ve else "L",
+                "vsPrevious": round(avg - _mean(prev), 3) if prev else None}
+
+    def _stint_now(self) -> Optional[dict]:
+        s = self._stint_summary
+        if s is None:
+            return None
+        if self._now > self._stint_until or (self._current is not None and self._stint_lap is not None and self._current["n"] > self._stint_lap):
+            self._stint_summary = None
+            return None
+        return s
 
     def _follow_limits(self, frame: dict, now: float) -> None:
         p = frame.get("penalties") or {}
@@ -185,12 +408,44 @@ class Engineer:
         self._values["trackLimitAllowed"] = _num(p.get("pointsAllowed"))
         self._values["lapInvalid"] = None if flag is None else flag == 1
 
+    # ── Mémoire de consommation (phase 3, n° 1) ──
+    def _flush_memory(self) -> None:
+        if self.memory is None or not self.car or not self.track:
+            return
+        laps = [x for x in self.laps[self._saved:] if x["clean"]]
+        if len(laps) < MEMORY_MIN_LAPS:
+            return
+        fuel = _mean([x["fuel"] for x in laps if x["fuel"] is not None])
+        ve = _mean([x["ve"] for x in laps if x["ve"] is not None])
+        try:
+            self.memory.add(self.car, self.track, fuel, ve, len(laps))
+        except Exception:                          # la mémoire ne doit jamais arrêter l'ingénieur
+            pass
+        self._saved = len(self.laps)
+
+    def _remembered(self) -> Optional[dict]:
+        if self.memory is None or not self.car or not self.track:
+            return None
+        try:
+            return self.memory.get(self.car, self.track)
+        except Exception:
+            return None
+
     # ── Calculs ──
     def _average(self, key: str) -> Optional[float]:
         clean = [x[key] for x in self.laps if x["clean"] and x[key] is not None]
         if len(clean) < MIN_CLEAN_LAPS:
             clean = [x[key] for x in self.laps if x["usable"] and x[key] is not None]
         return _mean(clean[-AVERAGE_LAPS:]) if len(clean) >= MIN_CLEAN_LAPS else None
+
+    @staticmethod
+    def _class_best(frame: dict) -> Optional[float]:
+        """Meilleur tour de ma catégorie au classement (la pole), moi compris."""
+        rows = [e for e in (frame.get("standings") or []) if isinstance(e, dict)]
+        me = next((e for e in rows if e.get("isPlayer")), None)
+        if me is None or not me.get("vehicleClass"):
+            return None
+        return min((t for t in (_num(e.get("bestLapTime")) for e in rows if e.get("vehicleClass") == me["vehicleClass"]) if t and t > 0), default=None)
 
     @staticmethod
     def _class_pace(frame: dict) -> Optional[float]:
@@ -208,7 +463,26 @@ class Engineer:
     def _compute(self, frame: dict, session: dict) -> None:
         v = self._empty_values()
         fuel = frame.get("fuel") or {}
-        v["fuelPerLap"], v["vePerLap"], v["wearPerLap"] = self._average("fuel"), self._average("ve"), self._average("wear")
+        v["wearPerLap"] = self._average("wear")
+        best = [_num(session.get(f"sector{i}BestSeconds")) for i in (1, 2, 3)]
+        if all(b and b > 0 for b in best):                    # tour idéal (phase 4, n° 14) et écart à la pole de ma catégorie
+            v["idealLap"] = round(sum(best), 3)
+            pole = self._class_best(frame)
+            v["idealVsPole"] = round(v["idealLap"] - pole, 3) if pole else None
+        # Consommation : vos mesures de la séance, sinon la mémoire (même voiture, même circuit), sinon le plugin (spec § 7).
+        capacity = _num(fuel.get("maxCapacity"))
+        plug_f = _num(fuel.get("avgConsumptionPerLap"))
+        plug_f = plug_f if plug_f is not None and 0 < plug_f <= (capacity or 100) else None       # valeur incohérente ignorée
+        plug_v = _num(fuel.get("vePerLapPlugin"))
+        plug_v = plug_v if plug_v is not None and 0 < plug_v <= 100 else None
+        mem = self._remembered() or {}
+        chains = {"fuelPerLap": [(self._average("fuel"), "mesure"), (mem.get("fuel"), "memoire"), (plug_f, "plugin")],
+                  "vePerLap": [(self._average("ve"), "mesure"), (mem.get("ve"), "memoire"), (plug_v, "plugin")]}
+        for name, chain in chains.items():
+            value, source = next(((x, s) for x, s in chain if x), (None, None))
+            v[name] = value
+            if v["fuelSource"] is None:
+                v["fuelSource"] = source
         stint = [x["time"] for x in self.laps if x["clean"] and x["stint"] == self.stint]
         pace = _mean([x["time"] for x in self.laps if x["clean"]][-AVERAGE_LAPS:])
         v["paceSeconds"] = pace or _num(session.get("bestLapTimeSeconds")) or _num(session.get("lastLapTimeSeconds"))
@@ -258,6 +532,7 @@ class Engineer:
                     v["refuelLiters"] = round(min(need * v["fuelPerLap"], capacity or 1e9), 1)
                 if v["vePerLap"]:
                     v["refuelVePercent"] = round(min(need * v["vePerLap"], 100.0))
+        self._compute_saving(v, liters, ve)
 
         worst = min((w for w in (_num(((frame.get("tires") or {}).get(c) or {}).get("wear")) for c in ("fl", "fr", "rl", "rr")) if w is not None), default=None)
         if self.kind == "race" and worst is not None and v["wearPerLap"] and remaining is not None:
@@ -268,6 +543,30 @@ class Engineer:
                 v[k] = round(v[k], 3)
         self._values = v
 
+    def _compute_saving(self, v: dict, liters: Optional[float], ve: Optional[float]) -> None:
+        """Objectif d'économie (phase 3, n° 11) : un arrêt prévu, mais finir sans arrêt en économisant au plus SAVE_MAX par tour."""
+        remaining = v["lapsRemaining"]
+        if self.kind != "race" or v["stops"] != 1 or not remaining or remaining <= 1:
+            self._save_from = None
+            return
+        short = []
+        for have, per, unit, key in ((liters, v["fuelPerLap"], "L", "fuel"), (ve, v["vePerLap"], "%", "ve")):
+            if have is None or not per:
+                continue
+            rate = have / (remaining + RESERVE_LAPS)          # consommation par tour qui permet de finir avec la réserve
+            if rate < per:
+                short.append(((per - rate) / per, per - rate, rate, unit, key))
+        if not short or any(x[0] > SAVE_MAX for x in short):
+            self._save_from = None
+            return
+        if self._save_from is None:                # seuls les tours commencés après la proposition sont jugés
+            self._save_from = (self._current["n"] + 1) if self._current else 0
+        _, save, rate, unit, key = max(short)
+        v["saveTarget"], v["saveUnit"], v["saveRate"] = round(save, 2 if unit == "L" else 1), unit, round(rate, 3)
+        last = self.laps[-1] if self.laps else None
+        if last and last["usable"] and last[key] is not None and last["stint"] == self.stint and last["n"] >= self._save_from:
+            v["lastLapVsTarget"] = round(last[key] - rate, 3)
+
     # ── Messages ──
     @staticmethod
     def _msg(priority: int, key: str, level: str, title: str, reason: str = "") -> dict:
@@ -275,7 +574,9 @@ class Engineer:
 
     def _candidates(self, frame: dict, session: dict) -> list:
         out = []
-        for rule in (self._rule_fuel_critical, self._rule_damage, self._rule_penalty, self._rule_limits, self._rule_weather, self._rule_plan, self._rule_session):
+        for rule in (self._rule_fuel_critical, self._rule_damage, self._rule_penalty, self._rule_limits, self._rule_weather, self._rule_last_lap,
+                     self._rule_pit_menu, self._rule_save, self._rule_plan, self._rule_session,
+                     self._rule_traffic, self._rule_undercut, self._rule_brakes, self._rule_setup, self._rule_start):
             found = rule(frame, session)
             if found:
                 out.append(found)
@@ -334,6 +635,25 @@ class Engineer:
             return self._msg(46, "tour_annule", "amber", "Tour annulé", "Limites de piste : préparez le tour suivant.")
         return None
 
+    def _rule_last_lap(self, frame: dict, session: dict):
+        r = self._values["lapsRemaining"]
+        if self.kind == "race" and r is not None and 0 < r <= 1:
+            return self._msg(42, "dernier_tour", "white", "Dernier tour", "")
+        return None
+
+    def _rain_coming(self, frame: dict, session: dict):
+        """(secondes avant la pluie, risque %) au premier point de prévision ≥ RAIN_ALERT, sinon None."""
+        w = frame.get("weather") or {}
+        minutes, left = _num(w.get("sessionMinutes")), _num(session.get("timeLeftSeconds"))
+        if not (minutes and left is not None and 0 <= minutes * 60 - left):
+            return None
+        elapsed = minutes * 60 - left
+        for i in range(5):
+            chance, at = _num(w.get(f"n{i}Rain")), minutes * 60 * i / 4
+            if at > elapsed and chance is not None and chance >= RAIN_ALERT:
+                return at - elapsed, chance
+        return None
+
     def _rule_weather(self, frame: dict, session: dict):
         w = frame.get("weather") or {}
         wet = _num(w.get("trackWetness"))
@@ -341,16 +661,7 @@ class Engineer:
             return None
         compound = str((((frame.get("tires") or {}).get("fl") or {}).get("compound")) or "").upper()
         rain = _num(w.get("rainIntensity")) or 0.0
-        minutes, left = _num(w.get("sessionMinutes")), _num(session.get("timeLeftSeconds"))
-        coming = None
-        nodes = [_num(w.get(f"n{i}Rain")) for i in range(5)]
-        if minutes and left is not None and 0 <= minutes * 60 - left:
-            elapsed = minutes * 60 - left
-            for i, chance in enumerate(nodes):
-                at = minutes * 60 * i / 4
-                if at > elapsed and chance is not None and chance >= RAIN_ALERT:
-                    coming = (at - elapsed, chance)
-                    break
+        coming = self._rain_coming(frame, session)
         if compound and compound != "W" and wet >= WET_TRACK:
             return self._msg(35, "meteo", "amber", "Piste mouillée : passez en pneus pluie", f"Piste à {_fr(wet, 0)} % de mouillage.")
         if compound == "W" and wet < DRY_TRACK and rain <= 0 and (coming is None or coming[0] > 300):
@@ -392,6 +703,169 @@ class Engineer:
         reason = f"{v['limiter'].capitalize()} limitant. À remettre : {' · '.join(amount) or '—'}. {v['stops']} arrêt{'s' if v['stops'] > 1 else ''}.{tyres}"
         return self._msg(45 if in_laps <= 1 else 55, "arret", "amber" if in_laps <= 1 else "white", title, reason)
 
+    def _amount(self, value: float, unit: str) -> str:
+        return f"{_fr(value, 2)} L" if unit == "L" else f"{_fr(value, 1)} % de VE"
+
+    def _rule_save(self, frame: dict, session: dict):
+        v = self._values
+        if v["saveTarget"] is None:
+            return None
+        goal = f"Économisez {self._amount(v['saveTarget'], v['saveUnit'])} / tour pour finir sans arrêt"
+        diff = v["lastLapVsTarget"]
+        if diff is None:
+            return self._msg(52, "economie", "white", goal, "Sinon : un arrêt.")
+        if diff <= 0:
+            return self._msg(52, "economie", "green", "Objectif tenu : vous pouvez finir sans arrêt", goal + ".")
+        return self._msg(52, "economie", "amber", f"{self._amount(diff, v['saveUnit'])} de trop ce tour", goal + ".")
+
+    # ── Phase 5 : course ──
+    @staticmethod
+    def _json_list(v: Any) -> list:
+        if isinstance(v, list):
+            return v
+        try:
+            out = json.loads(v) if isinstance(v, str) and v else []
+        except ValueError:
+            return []
+        return out if isinstance(out, list) else []
+
+    def _rule_traffic(self, frame: dict, session: dict):
+        """Trafic à doubler (n° 6) : voitures plus lentes devant vous sur la piste, rejointes bientôt."""
+        if self.kind not in ("race", "qualifying") or frame.get("isInPit"):
+            return None
+        tm = frame.get("trackMap") or {}
+        me_pct = _num(tm.get("playerPct"))
+        mine = self._values["paceSeconds"] or _num(session.get("bestLapTimeSeconds")) or _num(session.get("lastLapTimeSeconds"))
+        if me_pct is None or not mine:
+            return None
+        rows = [e for e in (frame.get("standings") or []) if isinstance(e, dict)]
+        by_name = {e.get("name"): e for e in rows if e.get("name")}
+        me_name = next((e.get("name") for e in rows if e.get("isPlayer")), None)
+        pcts, classes, names = (self._json_list(tm.get(k)) for k in ("oppPct", "oppClass", "oppName"))
+        found = []
+        for i, pct in enumerate(pcts):
+            pct = _num(pct)
+            name = names[i] if i < len(names) else None
+            if pct is None or (me_name and name == me_name) or (not me_name and abs(pct - me_pct) < 1e-9):
+                continue
+            row = by_name.get(name) or {}
+            if row.get("inPits"):
+                continue
+            theirs = _num(row.get("lastLapTime")) or _num(row.get("bestLapTime"))
+            ahead = (pct - me_pct) % 1.0
+            if not theirs or ahead <= 0 or ahead > 0.5 or theirs - mine < TRAFFIC_MIN_GAIN:
+                continue
+            t = ahead / (1 / mine - 1 / theirs)
+            if TRAFFIC_WINDOW[0] <= t <= TRAFFIC_WINDOW[1]:
+                found.append((t, str(classes[i] if i < len(classes) else row.get("vehicleClass") or "Voiture")))
+        if not found:
+            return None
+        found.sort()
+        first = found[0][0]
+        group = [x for x in found if x[0] <= first + TRAFFIC_GROUP]
+        what = f"{group[0][1]} lente" if len(group) == 1 else f"{len(group)} voitures lentes"
+        sector = self._sector_of((me_pct + first / mine) % 1.0)
+        return self._msg(38, "trafic", "white", f"{what} dans {round(first)} s" + (f" · secteur {sector}" if sector else ""))
+
+    def _rule_undercut(self, frame: dict, session: dict):
+        """Undercut (n° 7) : rentrer avant la voiture juste devant (même catégorie) vous ferait passer devant elle."""
+        v = self._values
+        a = v["autonomyLaps"]
+        if self.kind != "race" or not v["stops"] or a is None or a > UNDERCUT_LAPS or frame.get("isInPit"):
+            return None
+        clean = [x["time"] for x in self.laps if x["clean"] and x["time"] and x["stint"] == self.stint]
+        if len(clean) < UNDERCUT_MIN_LAPS:
+            return None
+        gain = _mean(clean[-3:]) - _mean(sorted(clean[:5])[:3])
+        if gain < UNDERCUT_MIN_GAIN:
+            return None
+        rows = [e for e in (frame.get("standings") or []) if isinstance(e, dict)]
+        me = next((e for e in rows if e.get("isPlayer")), None)
+        if not me or not me.get("vehicleClass") or not me.get("position"):
+            return None
+        mates = [e for e in rows if e.get("vehicleClass") == me["vehicleClass"] and not e.get("isPlayer") and e.get("position") and e["position"] < me["position"]]
+        if not mates:
+            return None
+        rival = max(mates, key=lambda e: e["position"])
+        if rival.get("inPits") or rival.get("pitstops") != me.get("pitstops") or rival.get("lapsCompleted") != me.get("lapsCompleted"):
+            return None
+        mg, rg = _num(me.get("gapLeader")), _num(rival.get("gapLeader"))
+        if mg is None or rg is None or not 0 < mg - rg < gain:
+            return None
+        return self._msg(47, "undercut", "white", f"Undercut possible sur {rival.get('name') or 'la voiture devant'} : {_fr(mg - rg, 1)} s devant, pneus neufs ≈ {_fr(gain, 1)} s",
+                         "Rentrez avant elle.")
+
+    def _rule_brakes(self, frame: dict, session: dict):
+        """Freins (n° 9) : trop chauds pendant plus de BRAKE_HOT_SECONDS, ou trop froids sur tout le dernier tour propre."""
+        br = frame.get("brakes") if isinstance(frame.get("brakes"), dict) else {}
+        hot, cold = self._brake_limits(frame)
+        for axle, pair in (("avant", ("fl", "fr")), ("arrière", ("rl", "rr"))):
+            since = self._hot_since[axle]
+            if since is not None and self._now - since >= BRAKE_HOT_SECONDS:
+                t = max(x for x in (_num(br.get(c)) for c in pair) if x is not None)
+                return self._msg(41, "freins", "amber", f"Freins {axle} trop chauds ({round(t)} °C)", "Reculez la répartition ou ouvrez les écopes.")
+        last = self.laps[-1] if self.laps else None
+        if not last or not last["clean"] or not last.get("brakes") or frame.get("isInPit"):
+            return None
+        for i, axle in enumerate(("avant", "arrière")):
+            t = last["brakes"][i]
+            if t is not None and t < cold:
+                return self._msg(41, "freins", "white", f"Freins {axle} froids ({round(t)} °C au plus)", "Freinez plus fort ou fermez les écopes.")
+        return None
+
+    def _rule_setup(self, frame: dict, session: dict):
+        """Réglages mémorisés (n° 20) : jusqu'au premier tour propre, signale ce qui diffère de votre meilleur tour sur ce circuit."""
+        if self.setups is None or not self.car or not self.track or any(x["clean"] for x in self.laps):
+            return None
+        if not self._setup_loaded:
+            self._setup_loaded = True
+            try:
+                self._setup_ref = self.setups.get(self.car, self.track)
+            except Exception:
+                self._setup_ref = None
+        ref = self._setup_ref
+        el = frame.get("electronics") if isinstance(frame.get("electronics"), dict) else {}
+        if not ref:
+            return None
+
+        def show(k, x):
+            return _fr(x, 1) if k == "brakeBias" else (str(int(x)) if float(x).is_integer() else _short(x))
+
+        diff = []
+        for k, label in SETUP_KEYS:
+            now, before = _num(el.get(k)), _num(ref.get(k))
+            if now is not None and before is not None and abs(now - before) > 1e-6:
+                diff.append(f"{label} {show(k, now)} ({show(k, before)})")
+        if not diff:
+            return None
+        text = ", ".join(diff[:SETUP_LISTED]) + (" …" if len(diff) > SETUP_LISTED else "")
+        return self._msg(30, "reglages", "white", f"Réglages différents de votre meilleur tour : {text}")
+
+    def _rule_start(self, frame: dict, session: dict):
+        """Procédure de départ (phase 6, n° 15)."""
+        phase = _num(session.get("gamePhase"))
+        if self.kind != "race":
+            return None
+        if phase == PHASE_FORMATION:
+            return self._msg(20, "depart", "white", "Tour de formation : chauffez pneus et freins, gardez votre place")
+        if phase == PHASE_LIGHTS:
+            return self._msg(20, "depart", "white", "Feux : préparez le départ")
+        return None
+
+    def _rule_pit_menu(self, frame: dict, session: dict):
+        """Vérification du menu des stands (phase 3, n° 3), à partir de PIT_MENU_LAPS tours avant l'arrêt."""
+        v, lap = self._values, _num(session.get("lap"))
+        if self.kind != "race" or not v["stops"] or v["pitLap"] is None or lap is None or not frame.get("pitMenu"):
+            return None
+        if not 0 <= v["pitLap"] - lap <= PIT_MENU_LAPS:
+            return None
+        text, need, over = self._menu_energy(frame)
+        if over and need:
+            return self._msg(44, "menu", "amber", f"Menu des stands : remettez au moins {need}", f"Le menu prévoit {text}." if text else "")
+        if self._menu_tyres(frame)[1]:
+            return self._msg(44, "menu", "amber", "Menu des stands : pneus non changés", "Pneus à changer d'après l'usure.")
+        return None
+
     def _rule_session(self, frame: dict, session: dict):
         if self.kind == "practice" and self.laps and self.laps[-1]["clean"]:
             last = self.laps[-1]
@@ -402,9 +876,8 @@ class Engineer:
                 if gap >= 0.05:
                     return self._msg(80, "secteurs", "white", f"Vous perdez surtout dans le secteur {n} : +{_fr(gap)} s", "Dernier tour contre votre meilleur secteur.")
                 return self._msg(80, "secteurs", "green", "Dernier tour au niveau de vos meilleurs secteurs", "")
-        if sum(1 for x in self.laps if x["usable"]) < MIN_CLEAN_LAPS:
-            return self._msg(90, "mesure", "white", "Je mesure votre consommation", "Encore un ou deux tours complets.")
-        if self._values["autonomyLaps"] is None:
+        # phase 3 : plus de « Je mesure votre consommation » (valeurs du plugin ou de la mémoire en attendant)
+        if self._values["autonomyLaps"] is None and _num((frame.get("fuel") or {}).get("liters")) is None:
             return self._msg(90, "plan_inconnu", "white", "Carburant non transmis : pas de plan", "")
         return None
 
@@ -422,12 +895,151 @@ class Engineer:
             self._since = now
         self._message = best
 
+    # ── Situations du bloc gauche de la Samsung et bandeaux (dash simplifié) ──
+    @staticmethod
+    def _menu_text(text: Any) -> Optional[str]:
+        t = str(text or "").strip()
+        m = re.match(r"(\d+(?:[.,]\d+)?)\s*%\s*(\d+)\s*laps?$", t, re.I)
+        return f"{m.group(1)} % · {m.group(2)} tours" if m else (t or None)
+
+    def _situation_start(self, frame: dict, session: dict) -> Optional[dict]:
+        """Procédure de départ (phase 6, n° 15) : tour de formation puis feux, jusqu'au drapeau vert."""
+        phase = _num(session.get("gamePhase"))
+        if self.kind != "race" or phase not in (PHASE_FORMATION, PHASE_LIGHTS):
+            return None
+        temps = [_num(((frame.get("tires") or {}).get(c) or {}).get("temp")) for c in ("fl", "fr", "rl", "rr")]
+        temps = [t for t in temps if t is not None and t > 0]
+        tyres = round(_mean(temps), 1) if temps else None
+        br = frame.get("brakes") if isinstance(frame.get("brakes"), dict) else {}
+        brakes = max((t for t in (_num(br.get(c)) for c in ("fl", "fr")) if t is not None), default=None)
+        pos, total = _num(session.get("position")), _num(session.get("totalCars"))
+        lights, red = _num(session.get("startLight")), _num(session.get("redLights"))
+        return {"kind": "start", "phase": "formation" if phase == PHASE_FORMATION else "lights",
+                "position": int(pos) if pos and pos > 0 else None, "total": int(total) if total and total > 0 else None,
+                "tyres": tyres, "tyresCold": tyres is not None and tyres < TYRE_COLD,
+                "brakes": round(brakes, 1) if brakes is not None else None, "brakesCold": brakes is not None and brakes < self._brake_limits(frame)[1],
+                "pitLane": bool(frame.get("isInPit")),
+                "lights": int(lights) if lights is not None and lights >= 0 else None, "redLights": int(red) if red and red > 0 else None}
+
+    def _situation_pit(self, frame: dict) -> Optional[dict]:
+        v = self._values
+        a = v["autonomyLaps"]
+        if self.kind != "race" or not v["stops"] or a is None or frame.get("isInPit") or a >= 1 + RESERVE_LAPS:
+            return None
+        text, need, over = self._menu_energy(frame)
+        tyres, tyres_over = self._menu_tyres(frame)
+        total = _num((frame.get("pit") or {}).get("totalSeconds"))
+        return {"kind": "pit", "autonomyLaps": round(a, 1), "menu": text, "need": need, "needOver": bool(over), "tyres": tyres, "tyresOver": tyres_over,
+                "pitSeconds": round(total, 1) if total and total > 0 else None}
+
+    def _menu_energy(self, frame: dict):
+        """(ce que le menu des stands va remettre, ce qu'il faut au moins, le menu ne suffit pas)."""
+        v = self._values
+        menu, fuel = frame.get("pitMenu") or {}, frame.get("fuel") or {}
+        text, need, over = None, None, False
+        if v["refuelVePercent"] is not None or (v["limiter"] == "énergie"):
+            level = _num(menu.get("virtualEnergy"))
+            level = level if level is not None and 0 <= level <= 100 else None           # valeur incohérente ignorée (spec § 7)
+            if level is not None:
+                text = self._menu_text(menu.get("virtualEnergyText")) or f"{round(level)} %"
+            if v["refuelVePercent"] is not None:
+                need = f"+{round(v['refuelVePercent'])} %"
+                now = _num(fuel.get("ersPercent")) or 0.0
+                over = level is not None and level < min(100.0, now + v["refuelVePercent"])
+        else:
+            liters, cap = _num(menu.get("fuel")), _num(fuel.get("maxCapacity"))
+            liters = liters if liters is not None and liters >= 0 and (not cap or liters <= cap) else None
+            if liters is not None:
+                text = f"{round(liters)} L"
+            if v["refuelLiters"] is not None:
+                need = f"+{round(v['refuelLiters'])} L"
+                over = liters is not None and liters < v["refuelLiters"]
+        return text, need, bool(over)
+
+    def _menu_tyres(self, frame: dict):
+        """(pneus prévus au menu, pneus à changer d'après l'usure mais aucun changement prévu)."""
+        menu = frame.get("pitMenu") or {}
+        names = [menu.get("tyre" + c) for c, _ in CORNERS]
+        known = [n for n in names if isinstance(n, str) and n.strip()]
+        changed = sum(1 for n in known if n.strip().lower() != "no change")
+        tyres = None if not known else ("aucun changement" if not changed else f"{changed} pneu{'s' if changed > 1 else ''}")
+        return tyres, bool(known) and not changed and self._values["tyresAdvice"] == "changer"
+
+    def _situation_damage(self, frame: dict) -> Optional[dict]:
+        d = frame.get("damage") or {}
+        parts, items = {}, []
+        aero = _num(d.get("aero")) or 0.0
+        if aero >= AERO_CRITICAL:
+            parts["aero"] = "hit"
+            items.append(["Carrosserie (aéro)", f"{round(aero * 100)} %"])
+        for code, fr in CORNERS:
+            susp = _num(d.get("susp" + code)) or 0.0
+            if d.get("wheelOff" + code):
+                parts[code] = "bad"; items.append([f"Roue {fr}", "perdue"])
+            elif d.get("flat" + code):
+                parts[code] = "bad"; items.append([f"Pneu {fr}", "crevé"])
+            if susp >= SUSP_SERIOUS:
+                parts.setdefault(code, "hit"); items.append([f"Suspension {fr}", f"{round(susp * 100)} %"])
+        if not items:
+            return None
+        repair = _num((frame.get("pit") or {}).get("damageSeconds"))
+        choice = str((frame.get("pitMenu") or {}).get("repairDamage") or "").strip()
+        # [à vérifier en jeu] libellés du menu : « N/A » = inconnu ; « Do not repair » / « Ne pas réparer » = non
+        answer = None if not choice or choice.upper() == "N/A" else ("non" if re.search(r"\b(no|not|non|ne pas|aucune?)\b", choice, re.I) else "oui")
+        return {"kind": "damage", "parts": parts, "items": items, "repairSeconds": round(repair, 1) if repair and repair > 0 else None, "repair": answer}
+
+    def _situation_rain(self, frame: dict, session: dict) -> Optional[dict]:
+        msg = self._rule_weather(frame, session)
+        if msg is None:
+            return None
+        coming = self._rain_coming(frame, session)
+        if msg["title"].startswith("Pluie dans") and (coming is None or coming[0] > RAIN_SOON_SECONDS):
+            return None
+        w = frame.get("weather") or {}
+        return {"kind": "rain", "minutes": max(1, round(coming[0] / 60)) if coming and msg["title"].startswith("Pluie dans") else None,
+                "nodes": [_num(w.get(f"n{i}Rain")) for i in range(5)], "title": msg["title"]}
+
+    def _banner_now(self, frame: dict, session: dict) -> Optional[dict]:
+        speed = _num(frame.get("speedKmh")) or 0.0
+        if frame.get("isInPit") and frame.get("pitLimiterOn") is False and speed > LIMITER_SPEED:
+            return {"kind": "limiter", "text": "Limiteur oublié"}
+        pen = self._rule_penalty(frame, session)
+        if pen:
+            return {"kind": "penalty", "text": pen["title"]}
+        flag = str(session.get("flag") or "").lower()
+        if flag == "yellow":
+            return {"kind": "yellow", "text": "Drapeau jaune · ne doublez pas"}
+        if flag == "blue":
+            return {"kind": "blue", "text": "Drapeau bleu · laissez passer"}
+        return None
+
+    def _follow_situation(self, frame: dict, session: dict, now: float) -> None:
+        found = {"start": self._situation_start(frame, session), "pit": self._situation_pit(frame), "damage": self._situation_damage(frame), "rain": self._situation_rain(frame, session),
+                 "stint": self._stint_now()}
+        best = next((found[k] for k in SITUATION_ORDER if found[k]), None)
+        cur = self._situation
+        if cur is not None and (best is None or best["kind"] != cur["kind"]):
+            urgent = best is not None and SITUATION_ORDER.index(best["kind"]) < SITUATION_ORDER.index(cur["kind"])
+            if not urgent and now - self._situation_since < SITUATION_HOLD:
+                self._situation = found[cur["kind"]] or cur          # données à jour si elle dure encore
+                self._banner = self._banner_now(frame, session)
+                return
+        if best is not None and (cur is None or best["kind"] != cur["kind"]):
+            self._situation_since = now
+        self._situation = best
+        self._banner = self._banner_now(frame, session)
+
     def state(self) -> dict:
         m = self._message
         stint = [[x["n"], x["time"]] for x in self.laps if x["clean"] and x["stint"] == self.stint][-8:]
         return {"session": self.kind, "track": self.track, "stint": self.stint, "laps": len(self.laps), "values": dict(self._values),
                 "stintLaps": stint, "lastSectors": list(self.laps[-1]["sectors"]) if self.laps else None,
-                "message": None if m is None else {k: m[k] for k in ("key", "level", "title", "reason")}}
+                "message": None if m is None else {k: m[k] for k in ("key", "level", "title", "reason")},
+                "situation": self._situation, "banner": self._banner, "live": self._live}
 
 
-engineer = Engineer()
+from core.fuel_memory import fuel_memory  # noqa: E402  (mémoires sur le PC ; les autres ingénieurs n'en ont pas)
+from core.setup_memory import setup_memory  # noqa: E402
+from core.session_summary import session_summary_store  # noqa: E402
+
+engineer = Engineer(memory=fuel_memory, setups=setup_memory, summaries=session_summary_store)
