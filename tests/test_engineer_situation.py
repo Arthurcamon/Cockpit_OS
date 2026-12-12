@@ -27,7 +27,7 @@ BASE = {"fuel": {"ersPercent": 4.0, "liters": 30}, "pitMenu": MENU, "pit": {"tot
 
 # ── Rentrez ce tour ──
 s = run(eng(), BASE)["situation"]
-check(s and s["kind"] == "pit" and s["autonomyLaps"] == 1.2 and s["menu"] == "100 % · 31 tours" and s["need"] == "+42 %" and s["needOver"] is False
+check(s and s["kind"] == "pit" and s["autonomyLaps"] == 1.2 and s["menu"] == "100 % · 31 tours" and s["need"] == "46 %" and s["needOver"] is False
       and s["tyres"] == "aucun changement" and s["pitSeconds"] == 41.6, f"Rentrez ce tour ({s})")
 s = run(eng({"autonomyLaps": 1.6}), BASE)["situation"]
 check(s is None, "autonomie de 1,6 tour (au-delà d'un tour + réserve) : pas encore")
@@ -35,7 +35,7 @@ s = run(eng({"stops": 0}), BASE)["situation"]
 check(s is None, "fin sans arrêt : rien")
 # Essais en jeu du 2026-12-11 : hors course aussi, « Rentrez » dès que l'ingénieur a une quantité à remettre pour finir la séance
 s = run(eng(kind="qualifying"), BASE)["situation"]
-check(s and s["kind"] == "pit" and s["need"] == "+42 %", f"hors course, quantité connue : « Rentrez ce tour » ({s})")
+check(s and s["kind"] == "pit" and s["need"] == "46 %", f"hors course, quantité connue : « Rentrez ce tour » ({s})")
 s = run(eng({"refuelVePercent": None, "refuelLiters": None}, kind="qualifying"), BASE)["situation"]
 check(s is None, "hors course, rien à remettre (la séance finit avant la panne) : pas de « Rentrez »")
 s = run(eng(), dict(BASE, pitMenu={"virtualEnergy": 30.0, "virtualEnergyText": "30%", "tyreFL": "Medium", "tyreFR": "Medium"}))["situation"]
@@ -106,7 +106,7 @@ def menu_eng(**values):
 S = {"type": "Race", "lap": 12}
 F = {"fuel": {"ersPercent": 4.0}, "session": S}
 m = menu_eng()._rule_pit_menu(dict(F, pitMenu=dict(MENU, virtualEnergy=30.0)), S)
-check(m and m["title"] == "Menu des stands : remettez au moins +42 %" and m["level"] == "amber", f"menu : trop peu d'énergie ({m})")
+check(m and m["title"] == "Menu des stands : réglez au moins 46 %" and m["level"] == "amber", f"menu : trop peu d'énergie ({m})")
 check(menu_eng()._rule_pit_menu(dict(F, pitMenu=MENU), S) is None, "menu suffisant : rien")
 m = menu_eng(tyresAdvice="changer")._rule_pit_menu(dict(F, pitMenu=MENU), S)
 check(m and m["title"] == "Menu des stands : pneus non changés", f"menu : pneus usés non changés ({m})")

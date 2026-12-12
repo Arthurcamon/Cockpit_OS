@@ -181,7 +181,7 @@ check(v["paceSeconds"] is not None and abs(v["paceSeconds"] - 66) <= 1 and v["pa
 car = Car(length=1200, fuel=30)
 check(car.drive(60 * 4)["values"]["paceEstimated"] is False, "avec mes tours : pas d'estimation")
 
-# ── Limites de piste (relevé du 2026-12-04 : 1 unité = 0,25 point ; countLapFlag 1 = tour annulé, 2 = tour valable) ──
+# ── Limites de piste (relevé du 2026-12-04 : 1 unité = 0,25 point ; countLapFlag s'allume aussi à 0 point : seul un point pris annule le tour) ──
 def limits(steps, flag=2):
     return {"penalties": {"trackLimitSteps": steps, "pointsAllowed": 5, "countLapFlag": flag}}
 
@@ -191,7 +191,7 @@ car.extra = limits(0)
 car.drive(60 * 3)
 car.extra = limits(0, flag=1)
 st = car.drive(2)
-check(st["values"]["lapInvalid"] is True, "tour annulé détecté")
+check(st["values"]["lapInvalid"] is False, "sortie de piste sans point : tour valable")
 car.extra = limits(5, flag=1)
 st = car.drive(6)                      # l'annonce des points dure 10 s
 check(msg(st)[:2] == ("limites", "white") and "1,25 sur 5" in msg(st)[2] and st["values"]["trackLimitPoints"] == 1.25, f"points pris : {msg(st)[2]}")
@@ -209,9 +209,12 @@ car = Car(kind="Practice", length=3600, fuel=90)
 car.extra = limits(0)
 car.drive(60 * 3)
 before = sum(1 for x in car.e.laps if x["clean"])
-car.extra = limits(0, flag=1)
+car.extra = limits(1, flag=1)
 st = car.drive(12)
 check(msg(st)[:2] == ("tour_annule", "amber"), f"essais : « Tour annulé » ({msg(st)[2]})")
+_in_pit = car.frame()
+_in_pit["isInPit"] = True
+check(car.e._rule_limits(_in_pit, _in_pit["session"]) is None, "au stand : pas de « Tour annulé » (essais du 2026-12-12)")
 car.drive(60)
 car.extra = limits(0)
 car.drive(5)

@@ -1,12 +1,12 @@
 /**
- * Cockpit OS — Dash « Le Mans Ultimate » simplifié de la Samsung (dash simplifié, phase 2, 2026-12-11).
+ * Cockpit OS — Dash « Le Mans Ultimate » de la Samsung : une page, deux emplacements à widgets (2026-12-12).
  *
- * Conception : docs/ipad/SPEC-dash-simplifie-LMU.md § 4 ; maquettes docs/ipad/maquette/simplifie-2026-12/samsung-*.png.
- * Trois pages (Course, Qualif, Essais) choisies par le serveur (message dash.page) ; toucher le nom de la page demande la
- * suivante. Les calculs, le message, les situations (Rentrez, Dégâts, Pluie) et les bandeaux viennent du PC (core/engineer.py,
- * champ `engineer` de chaque trame) ; cette page ne fait qu'afficher. Une donnée absente s'affiche « -- ».
+ * Conception : docs/ipad/SPEC-widgets-samsung.md ; maquettes docs/ipad/maquette/widgets-2026-12/.
+ * Le PC tient la sélection et le widget affiché de chaque côté (core/widgets.py, message widgets.state). Toucher un
+ * emplacement demande le widget suivant ; maintenir montre le « coup d'œil » tant que le doigt reste. Les calculs, le
+ * message, les situations (bloc gauche) et les bandeaux viennent du PC (core/engineer.py, champ `engineer` de chaque
+ * trame) ; cette page ne fait qu'afficher. Une donnée absente s'affiche « -- ».
  * Chaque valeur a son élément, mis à jour seulement si elle change ; aucun HTML n'est reconstruit à la réception d'une trame.
- * Retirés de la version précédente (archive/avant_simplifie_phase2_2026-12-11/) : carte, trafic, filtres, tuiles, « Touches ».
  */
 
 'use strict';
@@ -53,11 +53,9 @@ window.Endurance = (function () {
   /* Jauge : blanc, orange sous 15 %, rouge sous 5 %. */
   function levelColor(p) { return p < 5 ? C.red : (p < 15 ? C.orange : C.white); }
 
-  // ═══ PAGE (Course / Qualif / Essais) ════════════════════════════════════
-  // La page vient du serveur (message dash.page, core/dash_page.py) : elle suit la séance du jeu, ou le choix fait en touchant
-  // son nom (ici ou sur l'iPad). Avant le premier message : la séance vue par l'ingénieur.
-  var PAGE_TITLE = { race: 'Course', qualifying: 'Qualif', practice: 'Essais' };
-  var page = null;
+  // ═══ SÉANCE ═════════════════════════════════════════════════════════════
+  // La séance du jeu donne le nom dans l'en-tête et les colonnes du classement ; elle ne change plus de page.
+  var KIND_TITLE = { race: 'Course', qualifying: 'Qualif', practice: 'Essais' };
   function sessionKind(s) {
     var t = String((s && s.type) || '').toLowerCase();
     if (t.indexOf('race') !== -1) return 'race';
@@ -67,12 +65,7 @@ window.Endurance = (function () {
   }
   function eng(d) { return d.engineer || {}; }
   function vals(d) { return eng(d).values || {}; }
-  function pageOf(d) { return page || (PAGE_TITLE[eng(d).session] ? eng(d).session : '') || sessionKind(d.session) || 'race'; }
-  function setPage(p) {
-    if (!PAGE_TITLE[p]) return;
-    page = p;
-    if (initialized) render(lastData);
-  }
+  function kindOf(d) { return (KIND_TITLE[eng(d).session] ? eng(d).session : '') || sessionKind(d.session) || 'race'; }
   function comma(v, n) { return v.toFixed(n).replace('.', ','); }
   function signed(v, n) { return (v > 0.00001 ? '+' : (v < -0.00001 ? '−' : '')) + comma(Math.abs(v), n); }
   function hmsShort(sec) {
@@ -85,11 +78,11 @@ window.Endurance = (function () {
   function setCls(el, cls) { if (el && el.getAttribute('class') !== cls) el.setAttribute('class', cls); }
   function hasVE(d) { var f = d.fuel || {}; return isNum(f.ersPercent) && f.ersPercent > 0; }
 
-  // ── En-tête : nom de la page, temps restant, tour ──
+  // ── En-tête : séance, temps restant, tour ──
   function renderHeader(d) {
-    var s = d.session || {}, pg = pageOf(d), race = pg === 'race';
-    setAttr(root, 'data-page', pg);
-    setText('en-stype', PAGE_TITLE[pg]);
+    var s = d.session || {}, kind = kindOf(d), race = kind === 'race';
+    setAttr(root, 'data-page', kind);
+    setText('en-stype', KIND_TITLE[kind]);
     setText('en-s-tl', isNum(s.timeLeftSeconds) ? hmsShort(s.timeLeftSeconds) : '--:--');
     var lap = isNum(s.lap) ? (race ? s.lap : Math.max(0, s.lap - 1)) : null;
     setText('en-s-lapn', lap !== null ? String(lap) : '--');
@@ -111,45 +104,13 @@ window.Endurance = (function () {
     setText('en-alert-s', parts.slice(1).join(' · '));
   }
 
-  // ── Bloc gauche, course : autonomie, frise du relais ──
-  var STRAT_W = 836;
-  function renderRace(d) {
-    var v = vals(d), s = d.session || {}, f = d.fuel || {}, ve = hasVE(d);
-    setText('en-auto', isNum(v.autonomyLaps) ? comma(v.autonomyLaps, 1) : '--');
-    var sub = ve ? Math.round(f.ersPercent) + ' %' : (isNum(f.liters) ? comma(f.liters, 1) + ' L' : '');
-    setText('en-auto-s', "tours d'autonomie" + (sub ? ' · ' + sub : ''));
-    var svg = $('en-strat'), lap = isNum(s.lap) ? s.lap : null, rem = v.lapsRemaining, W = STRAT_W, x = W, state = 'empty', txt = '--', mark = '';
-    if (lap !== null && isNum(rem) && rem > 0 && v.stops === 0) { state = 'nostop'; txt = 'sans arrêt'; }
-    else if (lap !== null && isNum(rem) && rem > 0 && isNum(v.pitLap) && v.stops >= 1) {
-      state = 'stop';
-      x = Math.round(W * Math.min(1, Math.max(0, (v.pitLap - lap) / rem)));
-      var need = ve && isNum(v.refuelVePercent) ? '+' + Math.round(v.refuelVePercent) + ' %' : (isNum(v.refuelLiters) ? '+' + Math.round(v.refuelLiters) + ' L' : '--');
-      txt = 'remettre ' + need; mark = 'arrêt T' + v.pitLap;
-    }
-    setCls(svg, 'en-strat' + (state === 'nostop' ? ' is-nostop' : ''));
-    setAttr($('en-strat-on'), 'width', state === 'nostop' ? W : (state === 'stop' ? x : 0));
-    setAttr($('en-strat-add'), 'x', state === 'stop' ? x : W);
-    setAttr($('en-strat-add'), 'width', state === 'stop' ? W - x : 0);
-    setAttr($('en-strat-mark'), 'x', x - 3);
-    setAttr($('en-strat-mark'), 'visibility', state === 'stop' ? 'visible' : 'hidden');
-    var left = x < 260, lab = $('en-strat-lap');
-    setAttr(lab, 'x', left ? x + 14 : x - 14);
-    setAttr(lab, 'text-anchor', left ? 'start' : 'end');
-    setText('en-strat-lap', mark);
-    setAttr($('en-strat-txt'), 'x', state === 'stop' ? Math.round((x + W) / 2) : W / 2);
-    setText('en-strat-txt', txt);
-  }
-
-  // ── Bloc gauche, qualif / essais : meilleur tour, secteurs, carburant ──
-  function renderSess(d) {
-    var s = d.session || {}, mine = eng(d).lastSectors || [], bests = eng(d).bestSectors || [], v = vals(d), f = d.fuel || {}, i;
+  // ── Widget Chrono : meilleur, dernier, idéal, delta en direct, secteurs ──
+  function renderChrono(d) {
+    var s = d.session || {}, mine = eng(d).lastSectors || [], bests = eng(d).bestSectors || [], v = vals(d), i;
     setText('en-best', lapTime(s.bestLapTimeSeconds));
-    // Phase 4 : tour idéal (somme de vos meilleurs secteurs) et écart à la pole de votre catégorie ; rouge = encore plus lent que la pole
-    setText('en-ideal-v', 'idéal ' + (isNum(v.idealLap) ? lapTime(v.idealLap) : '--'));
-    var hasPole = isNum(v.idealLap) && isNum(v.idealVsPole);
-    setText('en-ideal-p', hasPole ? ' · pole ' + signed(v.idealVsPole, 2) : '');
-    setCls($('en-ideal-p'), hasPole ? (v.idealVsPole > 0.0005 ? 'is-red' : 'is-green') : '');
-    // Phase 4 : delta en direct, barre depuis le centre (pleine échelle ±1 s) ; gris si le tour ne compte pas
+    setText('en-last', isNum(s.lastLapTimeSeconds) && s.lastLapTimeSeconds > 0 ? lapTime(s.lastLapTimeSeconds) : '--');
+    setText('en-ideal', isNum(v.idealLap) ? lapTime(v.idealLap) : '--');
+    // Delta en direct, barre depuis le centre (pleine échelle ±1 s) ; gris si le tour ne compte pas
     var lv = eng(d).live, dl = lv && isNum(lv.delta) ? lv.delta : null, half = dl === null ? 0 : Math.min(Math.abs(dl), 1) * 50;
     setText('en-delta-v', dl === null ? '--' : signed(dl, 2));
     setCls($('en-delta'), 'en-delta' + (dl === null ? '' : (!lv.valid ? ' is-off' : (dl < 0 ? ' is-fast' : ' is-slow'))));
@@ -162,10 +123,37 @@ window.Endurance = (function () {
       setText('en-sec' + (i + 1) + '-v', has ? signed(delta, 2) : '--');
       setCls($('en-sec' + (i + 1)), 'en-sec' + (has ? (delta > 0.0005 ? ' is-slow' : ' is-fast') : ''));
     }
-    var pct = hasVE(d) ? f.ersPercent : (isNum(f.liters) && isNum(f.maxCapacity) && f.maxCapacity > 0 ? 100 * f.liters / f.maxCapacity : 0);
-    setWidth('en-tank-i', Math.round(clampPct(pct)));
-    var n = isNum(v.autonomyLaps) ? Math.floor(v.autonomyLaps) : null;
-    setText('en-tank', 'carburant : ' + (n !== null ? n + (n > 1 ? ' tours' : ' tour') : (isNum(f.liters) ? comma(f.liters, 1) + ' L' : '--')));
+  }
+
+  // ── Widget Énergie : ce qu'il reste à bord, la consommation, ce qu'il faut pour finir ──
+  function renderEnergy(d) {
+    var v = vals(d), f = d.fuel || {}, ve = hasVE(d), auto = isNum(v.autonomyLaps) ? v.autonomyLaps : null;
+    setText('en-nrg-laps', auto !== null ? comma(auto, 1) : '--');
+    setText('en-nrg-unit', 'tours' + (auto !== null && isNum(v.paceSeconds) ? ' · ' + Math.round(auto * v.paceSeconds / 60) + ' min' : ''));
+    var tank = isNum(f.liters) && isNum(f.maxCapacity) && f.maxCapacity > 0 ? 100 * f.liters / f.maxCapacity : 0;
+    setText('en-nrg-cap', ve ? 'Énergie virtuelle' : 'Carburant');
+    setWidth('en-nrg-bar', Math.round(clampPct(ve ? f.ersPercent : tank)));
+    setHidden($('en-nrg-vec'), !ve);
+    setHidden($('en-nrg-uvec'), !ve);
+    setText('en-nrg-ve', ve ? String(Math.round(f.ersPercent)) : '--');
+    setText('en-nrg-l', isNum(f.liters) ? comma(f.liters, 1) : '--');
+    setText('en-nrg-uve', isNum(v.vePerLap) ? comma(v.vePerLap, 1) : '--');
+    setText('en-nrg-ul', isNum(v.fuelPerLap) ? comma(v.fuelPerLap, 2) : '--');
+    // énergie virtuelle : niveau à atteindre, comme le menu des stands (essais du 2026-12-12) ; sinon litres à ajouter
+    var fin = '--', when = '', stop = isNum(v.stops) && v.stops >= 1;
+    if (v.stops === 0) fin = 'sans arrêt';
+    else if (stop) {
+      if (ve && isNum(v.refuelVeTarget)) fin = 'remplir à ' + Math.round(v.refuelVeTarget) + ' %';
+      else if (isNum(v.refuelLiters)) fin = 'remettre +' + Math.round(v.refuelLiters) + ' L';
+      if (isNum(v.pitLap)) when = 'arrêt à la fin du tour ' + v.pitLap;
+    }
+    setText('en-nrg-fin', fin);
+    setText('en-nrg-when', when);
+    setCls($('en-nrg-finc'), 'en-wcell en-fin' + (stop && fin !== '--' ? ' is-amber' : ''));
+    var eco = isNum(v.saveTarget) && isNum(v.saveRate), litres = v.saveUnit === 'L';
+    setHidden($('en-nrg-ecoc'), !eco);
+    setText('en-nrg-eco', eco ? comma(v.saveRate, 2) : '--');
+    setText('en-nrg-eco-u', eco ? (litres ? 'L' : '% de VE') + ' par tour à viser (−' + comma(v.saveTarget, litres ? 2 : 1) + ')' : '');
   }
 
   // ── Courbe des tours (plus rapide = plus haut ; meilleur en violet ; moyenne en pointillé en course) ──
@@ -176,12 +164,11 @@ window.Endurance = (function () {
     svg.appendChild(e);
     return e;
   }
-  function renderPace(d, pg) {
-    var laps = eng(d).stintLaps || [], v = vals(d), svg = $('en-pace-svg'), race = pg === 'race';
-    setText('en-pace-t', race ? 'Votre rythme sur ce relais' : 'Vos tours');
-    setText('en-pace-r', race ? (isNum(v.regularitySeconds) ? 'régularité ±' + comma(v.regularitySeconds, 2) + ' s' : '') : (laps.length ? 'violet = meilleur' : ''));
+  function renderPace(d) {
+    var laps = eng(d).stintLaps || [], svg = $('en-pace-svg');
+    setText('en-pace-r', laps.length ? 'violet = meilleur' : '');
     if (!svg) return;
-    var W = svg.clientWidth || 836, H = svg.clientHeight || 300, key = pg + W + 'x' + H + JSON.stringify(laps);
+    var W = svg.clientWidth || 836, H = svg.clientHeight || 200, key = W + 'x' + H + JSON.stringify(laps);
     if (key === paceKey) return;
     paceKey = key;
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
@@ -192,14 +179,10 @@ window.Endurance = (function () {
       return;
     }
     var times = laps.map(function (x) { return x[1]; }), lo = Math.min.apply(null, times), hi = Math.max.apply(null, times), span = Math.max(hi - lo, 0.4);
-    var P = 26, pts = [], i, sum = 0;
+    var P = 14, pts = [], i;
     function xy(i, t) { return [P + (W - 2 * P) * (times.length === 1 ? 0.5 : i / (times.length - 1)), P + (H - 2 * P) * (t - lo) / span]; }
-    for (i = 0; i < times.length; i++) { var p = xy(i, times[i]); pts.push(p[0].toFixed(0) + ',' + p[1].toFixed(0)); sum += times[i]; }
+    for (i = 0; i < times.length; i++) { var p = xy(i, times[i]); pts.push(p[0].toFixed(0) + ',' + p[1].toFixed(0)); }
     svgEl(svg, 'polygon', { points: xy(0, lo)[0].toFixed(0) + ',' + H + ' ' + pts.join(' ') + ' ' + xy(times.length - 1, lo)[0].toFixed(0) + ',' + H, fill: 'rgba(244,244,242,.06)' });
-    if (race && times.length > 1) {
-      var ya = xy(0, sum / times.length)[1].toFixed(0);
-      svgEl(svg, 'line', { x1: P, x2: W - P, y1: ya, y2: ya, stroke: '#55554f', 'stroke-width': 2, 'stroke-dasharray': '8 8' });
-    }
     svgEl(svg, 'polyline', { points: pts.join(' '), fill: 'none', stroke: '#f4f4f2', 'stroke-width': 4, 'stroke-linejoin': 'round' });
     for (i = 0; i < times.length; i++) {
       var best = times[i] <= lo + 0.0005, q = xy(i, times[i]);
@@ -277,11 +260,75 @@ window.Endurance = (function () {
       cellText('en-rain-tyres', t.compound);
     }
   }
-  function renderLeft(d) {
-    var pg = pageOf(d);
-    if (pg === 'race') renderRace(d); else renderSess(d);
-    renderPace(d, pg);
-    renderSituation(d);
+  // ═══ EMPLACEMENTS ═══════════════════════════════════════════════════════
+  var SIDES = ['left', 'right'], HOLD_MS = 500;
+  var widgets = null, panels = {}, quickSide = null, press = null;
+  var DEFAULT_SHOWN = { left: 'chrono', right: 'classement' };
+  function otherSide(side) { return side === 'left' ? 'right' : 'left'; }
+  function sideState(side) { return (widgets && widgets.sides && widgets.sides[side]) || { active: [], quick: null, shown: DEFAULT_SHOWN[side] }; }
+  /* Le widget à montrer : celui du PC, ou le « coup d'œil » pendant qu'on maintient (s'il n'est pas déjà de l'autre côté). */
+  function shownOf(side) {
+    var s = sideState(side);
+    if (quickSide === side && s.quick && panels[s.quick] && s.quick !== sideState(otherSide(side)).shown) return s.quick;
+    return s.shown;
+  }
+  function paintDots(side, shown) {
+    var host = $('en-dots-' + side), list = sideState(side).active || [], key = list.join(',') + '|' + shown, i;
+    if (!host || host._enKey === key) return;
+    host._enKey = key;
+    while (host.firstChild) host.removeChild(host.firstChild);
+    if (list.length < 2) return;
+    for (i = 0; i < list.length; i++) {
+      var dot = document.createElement('i');
+      if (list[i] === shown) dot.className = 'is-on';
+      host.appendChild(dot);
+    }
+  }
+  /* Déplace les panneaux : d'abord ranger ceux qui partent, puis poser ceux qui arrivent. */
+  function place() {
+    var pool = $('en-pool'), want = {}, name, i;
+    if (!pool) return;
+    for (i = 0; i < SIDES.length; i++) want[shownOf(SIDES[i])] = SIDES[i];
+    for (name in panels) if (!want[name] && panels[name].parentNode !== pool) pool.appendChild(panels[name]);
+    for (name in panels) {
+      if (!want[name]) continue;
+      var host = $('en-host-' + want[name]);
+      if (panels[name].parentNode !== host) host.appendChild(panels[name]);
+    }
+    for (i = 0; i < SIDES.length; i++) paintDots(SIDES[i], shownOf(SIDES[i]));
+  }
+  function refresh() { place(); render(lastData); }
+
+  // Toucher : widget suivant. Maintenir : coup d'œil. Une situation affichée à gauche ne se fait pas défiler.
+  function pressStart(side, e) {
+    if (press || (side === 'left' && $('en-left').getAttribute('data-sit'))) return;
+    press = { side: side, id: e.pointerId, held: false, timer: setTimeout(function () {
+      press.held = true;
+      quickSide = side;
+      refresh();
+    }, HOLD_MS) };
+  }
+  function pressEnd(e, cancelled) {
+    if (!press || e.pointerId !== press.id) return;
+    var done = press;
+    press = null;
+    clearTimeout(done.timer);
+    if (done.held) { quickSide = null; refresh(); }
+    else if (!cancelled && typeof send === 'function') send({ type: 'widgets.next', side: done.side });
+  }
+  function bindSlots() {
+    SIDES.forEach(function (side) {
+      var slot = $('en-' + side);
+      if (!slot) return;
+      slot.addEventListener('pointerdown', function (e) {
+        if (slot.setPointerCapture) { try { slot.setPointerCapture(e.pointerId); } catch (err) { /* déjà relâché */ } }
+        pressStart(side, e);
+      });
+      slot.addEventListener('contextmenu', function (e) { e.preventDefault(); });   // appui long sur la tablette
+    });
+    // sur la fenêtre : le panneau touché peut avoir été déplacé entre-temps
+    window.addEventListener('pointerup', function (e) { pressEnd(e, false); });
+    window.addEventListener('pointercancel', function (e) { pressEnd(e, true); });
   }
 
   // ═══ CLASSEMENT DE LA CATÉGORIE ═════════════════════════════════════════
@@ -312,18 +359,20 @@ window.Endurance = (function () {
   }
   function lapsWord(n) { return '+' + n + (n > 1 ? ' tours' : ' tour'); }
   /* Écart de `e` à `ahead` (voiture de devant dans la catégorie), en secondes ou en tours. */
-  function gapTo(e, ahead) {
+  function gapTo(e, ahead, forming) {     // forming : tour de formation, les écarts ne veulent rien dire
     var lb = (e.lapsBehindLeader || 0) - (ahead.lapsBehindLeader || 0);
+    if (lb <= 0 && forming) return { text: '—', sec: null };
     if (lb > 0) return { text: lapsWord(lb), sec: null };
-    if (ahead.position === e.position - 1 && isNum(e.gapNext)) return { text: '+' + comma(e.gapNext, 1), sec: e.gapNext };
+    if (ahead.position === e.position - 1 && isNum(e.gapNext)) return { text: signed(e.gapNext, 1), sec: e.gapNext };
     var base = isNum(ahead.gapLeader) ? ahead.gapLeader : (ahead.position === 1 ? 0 : null);
-    if (isNum(e.gapLeader) && base !== null) return { text: '+' + comma(e.gapLeader - base, 1), sec: e.gapLeader - base };
+    if (isNum(e.gapLeader) && base !== null) return { text: signed(e.gapLeader - base, 1), sec: e.gapLeader - base };
     return { text: '--', sec: null };
   }
-  function renderStd(d, pg) {
+  function renderStd(d, kind) {
     if (!stdEls) stdEls = stdBuild();
     if (!stdEls) return;
-    var all = (d.standings || []).slice().sort(byPosition), s = d.session || {}, me = null, i, race = pg === 'race';
+    var all = (d.standings || []).slice().sort(byPosition), s = d.session || {}, me = null, i, race = kind === 'race';
+    var sit = eng(d).situation, forming = !!(sit && sit.phase === 'formation');
     for (i = 0; i < all.length; i++) if (all[i] && all[i].isPlayer) { me = all[i]; break; }
     var cat = me ? catOf(me.vehicleClass) : '', list = [];
     for (i = 0; i < all.length; i++) if (!me || catOf(all[i].vehicleClass) === cat) list.push(all[i]);
@@ -334,7 +383,7 @@ window.Endurance = (function () {
     setText('en-s-posn', pos ? 'P' + pos : '--');
     var sub = total ? '/' + total : '';
     if (race && mi === 0) sub += ' · en tête';
-    else if (race && mi > 0) { var g = gapTo(me, list[0]); if (g.text !== '--') sub += ' · ' + g.text + (g.sec !== null ? ' s' : '') + ' du leader'; }
+    else if (race && mi > 0) { var g = gapTo(me, list[0], forming); if (g.text !== '--' && g.text !== '—') sub += ' · ' + g.text + (g.sec !== null ? ' s' : '') + ' du leader'; }
     setText('en-s-total', sub);
     setText('en-std-h1', race ? 'Écart' : 'Meilleur tour');
     setText('en-std-h2', race ? 'Dernier tour' : 'Face à vous');
@@ -351,7 +400,7 @@ window.Endurance = (function () {
       if (idx === undefined) { r.classList.add('is-empty'); continue; }
       var e = list[idx], cells, cols;
       if (race) {
-        var gap = idx === 0 ? { text: '—', sec: null } : gapTo(e, list[idx - 1]);
+        var gap = idx === 0 ? { text: '—', sec: null } : gapTo(e, list[idx - 1], forming);
         var last = e.isPlayer ? [shortLap(e.lastLapTime), ''] : (e.inPits ? ['STAND', ''] : versus(me && me.lastLapTime, e.lastLapTime, 1));
         cols = [[gap.text, idx === mi + 1 && mi >= 0 && gap.sec !== null && gap.sec < 1 ? 'is-amber' : ''], last];
       } else {
@@ -372,7 +421,7 @@ window.Endurance = (function () {
       }
     }
   }
-  function renderRight(d) { renderStd(d, pageOf(d)); }
+  function renderClassement(d) { renderStd(d, kindOf(d)); }
 
   // ═══ MIXEUR GLOBAL ═══════════════════════════════════════════════════════
   // (S2) Le lecteur et les colonnes de volume de la page Média d'Endurance sont retirés (l'iPad a son onglet Média,
@@ -469,7 +518,7 @@ window.Endurance = (function () {
   }
 
   function onServerMessage(data) {
-    if (data && data.type === 'dash.page') { setPage(data.page); return; }      // retenu même avant l'ouverture de l'onglet
+    if (data && data.type === 'widgets.state') { widgets = data; if (initialized) refresh(); return; }   // retenu même avant l'ouverture de l'onglet
     if (!initialized || !data) return;
     var k;
     switch (data.type) {
@@ -520,7 +569,7 @@ window.Endurance = (function () {
   }
 
   // Fonctions de rendu appelées à chaque trame de télémétrie (pendant LIVE seulement).
-  var RENDERERS = [renderHeader, renderEngineer, renderLeft, renderRight];
+  var RENDERERS = [renderHeader, renderEngineer, renderSituation, renderClassement, renderChrono, renderPace, renderEnergy];
   var lastData = {}, warned = {};
   function render(d) {
     if (!initialized) return;
@@ -548,7 +597,7 @@ window.Endurance = (function () {
     if (isNum(s.classPosition) && s.className) parts.push('P' + s.classPosition + ' en ' + s.className);
     else if (isNum(s.position)) parts.push('P' + s.position);
     if (isNum(s.stops) && s.stops > 0) parts.push(s.stops + (s.stops > 1 ? ' arrêts' : ' arrêt'));
-    var head = (PAGE_TITLE[s.session] || '') + (s.track ? (PAGE_TITLE[s.session] ? ' · ' : '') + s.track : '');
+    var head = (KIND_TITLE[s.session] || '') + (s.track ? (KIND_TITLE[s.session] ? ' · ' : '') + s.track : '');
     return (head ? head + ' — ' : '') + parts.join(' · ');
   }
 
@@ -619,13 +668,14 @@ window.Endurance = (function () {
     if (back) back.addEventListener('click', function () {
       if (typeof exitAutomobileFullscreen === 'function') exitAutomobileFullscreen();
     });
-    var pb = $('en-stype');
-    if (pb) pb.addEventListener('click', function () { if (typeof send === 'function') send({ type: 'dash.page.next' }); });
+    [].forEach.call(root.querySelectorAll('.en-w'), function (p) { panels[p.getAttribute('data-w')] = p; });
+    bindSlots();
     if (typeof State !== 'undefined' && State.audioState) onAudioState(State.audioState);   // état déjà reçu avant le chargement
 
     var rs = typeof State !== 'undefined' ? State.raceState : null;   // instantané reçu avant le chargement de l'onglet
     if (rs) lastSummary = rs.summary || null;
     setLive(!!(rs && rs.state === 'live'), rs ? rs.age : 0);
+    place();
     render({});                     // état initial : tout à « -- »
     connect();
   }
@@ -636,7 +686,7 @@ window.Endurance = (function () {
 
   return {
     init: init, onActivate: onActivate, onDeactivate: onDeactivate,
-    onServerMessage: onServerMessage, setPage: setPage,
+    onServerMessage: onServerMessage,
     isLive: function () { return live; },
     paint: render, render: render   // aussi utilisables en console pour tester une trame
   };

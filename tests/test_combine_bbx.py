@@ -1,4 +1,4 @@
-"""Dash simplifié, phase 1 : button box 3 × 4 de l'iPad, mode siège, Séance, Repère, onglets au premier contact.
+"""Dash simplifié, phase 1 : button box 3 × 4 de l'iPad, mode siège, Widgets, Repère, onglets au premier contact.
 Serveur de test (touches en essai à blanc). Spec : docs/ipad/SPEC-dash-simplifie-LMU.md § 5.3 et 5.5."""
 import json
 import urllib.request
@@ -7,14 +7,13 @@ from playwright.sync_api import sync_playwright
 
 from _common import BASE, OUT, TOKEN, check, finish
 
-NORMAL = [["[data-b=pit_limiter]", "[data-b=headlights]", "[data-act=session]"],
+NORMAL = [["[data-b=pit_limiter]", "[data-b=headlights]", "[data-act=widgets]"],
           ["[data-b=pit_request]", "[data-b=ffb_reset]", "[data-act=seat]"],
           ["[data-b=ignition]", "[data-b=starter]", "[data-b=escape]"],
           ["[data-b=wipers]", "[data-b=night]", "[data-act=marker]"]]
-SEAT = [["[data-b=seat_fov_down]", "[data-b=seat_fov_up]", "[data-act=session]"],
+SEAT = [["[data-b=seat_fov_down]", "[data-b=seat_fov_up]", "[data-act=widgets]"],
         ["[data-b=seat_back]", "[data-b=seat_forward]", "[data-act=back]"],
         ["[data-b=seat_down]", "[data-b=seat_up]", "[data-b=escape]"]]
-NEXT = {"Essais": "Qualif", "Qualif": "Course", "Course": "Essais"}
 
 sent, received, errors = [], [], []
 with sync_playwright() as p:
@@ -58,14 +57,21 @@ with sync_playwright() as p:
     small = ev("""[...document.querySelectorAll('#bbx .btn, #bbx small, #nav em')].filter(e => e.getClientRects().length && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize) < 17).map(e => e.textContent.trim())""")
     check(not small, f"libellés d'au moins 17 px ({small})")
     subs = ev("[...document.querySelectorAll('#bbx .btn')].filter(e => e.getClientRects().length && e.querySelector('small') && e.querySelector('small').textContent.trim()).map(e => e.dataset.b || e.dataset.act)")
-    check(set(subs) <= {"wipers", "session", "pit_limiter", "night"}, f"sous-libellés seulement pour un état ({subs})")
+    check(set(subs) <= {"wipers", "pit_limiter", "night"}, f"sous-libellés seulement pour un état ({subs})")
     page.screenshot(path=str(OUT / "combine-bbx-normal.png"))
 
-    # Séance : page suivante sur les deux tablettes
-    before = ev("document.getElementById('ses-l').textContent")
-    page.tap("#bbx [data-act=session]"); page.wait_for_timeout(500)
-    after = ev("document.getElementById('ses-l').textContent")
-    check({"type": "dash.page.next"} in sent and NEXT.get(before) == after, f"Séance : {before} → {after}")
+    # Widgets : appui bref = widget suivant à gauche, appui long = à droite (une seule fois)
+    def widgets_sent(ms):
+        n = len(sent)
+        box = ev("(() => { const r = document.querySelector('#bbx [data-act=widgets]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()")
+        page.mouse.move(*box); page.mouse.down(); page.wait_for_timeout(ms); page.mouse.up(); page.wait_for_timeout(400)
+        return [m for m in sent[n:] if m.get("type") == "widgets.next"]
+    check(ev("document.querySelector('#bbx [data-act=widgets]').textContent.trim()") == "Widgets", "le bouton s'appelle « Widgets »")
+    got = widgets_sent(80)
+    check(got == [{"type": "widgets.next", "side": "left"}], f"appui bref : widget suivant à gauche ({got})")
+    got = widgets_sent(900)
+    check(got == [{"type": "widgets.next", "side": "right"}], f"appui long : à droite, une seule fois ({got})")
+    check(any(m.get("type") == "widgets.state" for m in received), "l'iPad reçoit l'état des widgets")
 
     # Repère
     page.tap("#bbx [data-act=marker]"); page.wait_for_timeout(500)

@@ -94,7 +94,7 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-root.is-offline .en-data { opacity: 0.45; }
 
 /* ══ Dash simplifié (phase 2, 2026-12-11) — maquettes docs/ipad/maquette/simplifie-2026-12/samsung-*.png ══
-   Trois pages (data-page = race | qualifying | practice), situations du bloc gauche (data-sit), bandeaux (data-alert).
+   Une page (data-page = séance du jeu), deux emplacements à widgets (2026-12-12), situations à gauche (data-sit), bandeaux (data-alert).
    Libellés de 20 px au moins (spec § 2) ; seule l'opacité est animée. Version précédente : archive/avant_simplifie_phase2_2026-12-11/. */
 .en-root { --d-bg: #0a0a0a; --d-s1: #121212; --d-s2: #1c1c1c; --d-line: rgba(255,255,255,.08); --d-t: #f4f4f2; --d-m: #8a8a86; --d-m2: #55554f;
   --d-red: #ed2630; --d-amber: #ffb020; --d-green: #2fd27a; --d-violet: #b061ff; --d-blue: #3d8bff; --d-yellow: #f5d90a;
@@ -112,8 +112,7 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-root[data-alert="penalty"] .en-frame { display: block; box-shadow: inset 0 0 0 14px var(--d-amber); }
 /* En-tête */
 .en-hd { flex: none; height: 84px; display: flex; align-items: center; gap: 48px; position: relative; z-index: 5; }
-.en-root button.en-pagebtn { margin-right: auto; height: 84px; padding: 0; border: 0; background: transparent; color: var(--d-t);
-  font: 700 40px 'Doto', monospace; text-transform: uppercase; letter-spacing: .02em; }
+.en-title { margin-right: auto; font: 700 40px 'Doto', monospace; text-transform: uppercase; letter-spacing: .02em; }
 .en-hs { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
 .en-hs svg { width: 40px; height: 40px; fill: none; stroke: var(--d-m); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .en-hv { font-size: 56px; font-weight: 300; line-height: 1; } .en-hv small { font-size: 30px; color: var(--d-m); }
@@ -140,16 +139,16 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-hero { display: flex; align-items: baseline; gap: 16px; min-width: 0; white-space: nowrap; }
 .en-hero .en-v { font-size: 150px; } .en-hero small { font-size: 52px; color: var(--d-m); font-weight: 300; overflow: hidden; text-overflow: ellipsis; }
 .en-capt { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; }
-.en-race, .en-sess { display: flex; flex-direction: column; gap: 22px; }
-.en-root[data-page="race"] .en-sess, .en-root:not([data-page="race"]) .en-race { display: none; }
-.en-strat { flex: none; width: 100%; height: 120px; display: block; }
-.en-strat__bg { fill: var(--d-s2); } .en-strat__on { fill: var(--d-t); } .en-strat__add { fill: rgba(255,176,32,.28); } .en-strat__mark { fill: var(--d-amber); }
-.en-strat__lap { font: 600 30px 'Outfit', sans-serif; fill: var(--d-amber); } .en-strat__txt { font: 500 40px 'Outfit', sans-serif; fill: var(--d-amber); }
-.en-strat.is-nostop .en-strat__txt { fill: #0a0a0a; }
+/* Emplacements et widgets */
+.en-slot { position: relative; touch-action: none; -webkit-user-select: none; user-select: none; }
+.en-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.en-w { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+.en-wname { line-height: 26px; }
+.en-dots { position: absolute; right: 36px; top: 36px; display: flex; gap: 14px; }
+.en-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--d-m2); }
+.en-dots i.is-on { background: var(--d-m); border-color: var(--d-m); }
 .en-chart { flex: 1; min-height: 0; width: 100%; display: block; }
-/* Phase 4 : tour idéal et delta en direct (Qualif / Essais) */
-.en-ideal { font-size: 36px; color: var(--d-m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.en-ideal #en-ideal-v { color: var(--d-t); }
+/* Chrono : delta en direct et secteurs */
 .en-delta { flex: none; display: flex; align-items: center; gap: 28px; }
 .en-delta__bar { position: relative; flex: 1; height: 44px; border-radius: 14px; background: var(--d-s2); overflow: hidden; }
 .en-delta__bar i { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: var(--d-m); }
@@ -163,10 +162,16 @@ body.endurance-active #automobile-exit-btn { display: none; }
   background: var(--d-s2); color: var(--d-t); font-size: 50px; font-weight: 600; white-space: nowrap; }
 .en-sec small { font-size: 20px; font-weight: 500; opacity: .7; }
 .en-sec.is-slow { background: var(--d-yellow); color: #0a0a0a; } .en-sec.is-fast { background: var(--d-green); color: #0a0a0a; }
-.en-tank { position: relative; flex: none; height: 72px; border-radius: 20px; background: var(--d-s2); overflow: hidden; }
-.en-tank i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--d-t); opacity: .35; }
-.en-tank b { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); font-size: 38px; font-weight: 400; white-space: nowrap; }
-.en-root:not([data-page="race"]) .en-tank { display: block; }
+/* Énergie */
+.en-hero--nrg .en-v { font-size: 136px; }
+.en-gauge { flex: none; height: 56px; border-radius: 18px; background: var(--d-s2); overflow: hidden; }
+.en-gauge i { display: block; height: 100%; width: 0; background: var(--d-t); }
+.en-w[data-w="energie"] .en-wcell { padding: 12px 24px; gap: 4px; }
+.en-w[data-w="energie"] .en-wcell .en-v { font-size: 52px; font-weight: 400; }
+.en-w[data-w="energie"] .en-wcell > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.en-wcell small { font-size: 28px; color: var(--d-m); margin-left: 8px; }
+.en-fin { border: 3px solid transparent; } .en-fin.is-amber { border-color: var(--d-amber); }
+.en-fin.is-amber .en-v { color: var(--d-amber); }
 /* Situations (bloc gauche) */
 .en-sit { display: none; }
 .en-left[data-sit="pit"], .en-left[data-sit="damage"] { box-shadow: inset 0 0 0 4px var(--d-red); }
@@ -220,6 +225,8 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-r.is-empty, .en-rsep.is-empty { display: none; }
 .en-rsep { height: 30px; text-align: center; color: var(--d-m2); letter-spacing: .4em; font-size: 22px; line-height: 30px; }
 .en-note { margin: 0; }
+.en-w[data-w="chrono"] .en-wcell { padding: 14px 24px; gap: 4px; }
+.en-w[data-w="chrono"] .en-wcell .en-v { font-size: 52px; font-weight: 400; }
 .en-root:not([data-page="race"]) .en-note { display: none; }
 /* Écran d'attente */
 .en-wait { display: none; position: absolute; left: 0; right: 0; top: 116px; bottom: 21px; z-index: 4;

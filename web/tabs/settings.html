@@ -24,6 +24,8 @@
     <h2 class="rgx-t" hidden>Interface</h2>
     <div class="rgx-group">
       <button type="button" class="rgx-row" data-go="layout"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-layout"/></svg></i><b>Disposition</b><svg class="ox-ic rgx-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+      <!-- Widgets du dash Le Mans Ultimate de la Samsung (js/settings-widgets.js) -->
+      <button type="button" class="rgx-row" data-go="widgets"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-grid"/></svg></i><b>Widgets du dash</b><svg class="ox-ic rgx-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
       <!-- C4 : touches de la button box du combiné iPad (js/settings-buttonbox.js) -->
       <button type="button" class="rgx-row" data-go="bbox"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-pad"/></svg></i><b>Touches de la button box (iPad)</b><svg class="ox-ic rgx-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
       <button type="button" class="rgx-row" data-go="notch"><i class="rgx-ic"><svg class="ox-ic" aria-hidden="true"><use href="#i-notch"/></svg></i><b>Bandeau du haut</b><svg class="ox-ic rgx-chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
@@ -151,6 +153,15 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Widgets du dash -->
+  <div class="rgx-page" data-page="widgets">
+    <button type="button" class="rgx-back"><svg class="ox-ic" aria-hidden="true"><use href="#i-back"/></svg>Retour</button>
+    <p class="rgx-pe__note">Actif : dans le défilement · Au départ : affiché à l'ouverture · Coup d'œil : affiché tant que vous maintenez.</p>
+    <div class="rgx-w-head"><span></span><b>Gauche</b><b>Droite</b></div>
+    <div class="rgx-w-head rgx-w-head--cols"><span>Widget</span><div><span>Actif</span><span>Au départ</span><span>Coup d'œil</span></div><div><span>Actif</span><span>Au départ</span><span>Coup d'œil</span></div></div>
+    <div class="rgx-w-list" id="rgx-w-list"></div>
   </div>
 
   <!-- Bandeau du haut -->

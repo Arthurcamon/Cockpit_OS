@@ -106,6 +106,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .mid[data-kind="fuel"] .big .ic { display: none; }
 .mid .vbar { height: 12px; border-radius: 6px; background: var(--card2); overflow: hidden; } .mid .vbar i { display: block; height: 100%; background: var(--text); }
 .mid[data-kind="batt"] .vbar i { background: var(--green); }
+.mid[data-kind="batt"] .sec { display: none; }        /* Hypercar : la case est à la batterie seule (2026-12-12) */
 .mid .dr { display: flex; gap: 8px; } .mid .dr div { flex: 1; min-width: 0; border-radius: 12px; background: var(--card2); padding: 5px 6px; display: flex; align-items: baseline; justify-content: center; gap: 5px; white-space: nowrap; }
 .mid .dr em { font: 400 17px var(--ui); font-style: normal; color: var(--text-3); } .mid .dr b { font: 400 24px/1 var(--ui); }
 .mid:not([data-kind="batt"]) .dr { display: none; }

@@ -163,8 +163,8 @@
       // Essai en jeu (2026-12-11) : la carte moteur (mMotorMap) suit vos réglages ; engineMap restait figé
       var dep = num(el.motorMap) ? el.motorMap : el.engineMap;
       txt('mid-deploy', num(dep) ? String(Math.round(dep)) : '—');
-      txt('mid-regen', num(el.regenSetting) ? String(Math.round(el.regenSetting * 10) / 10).replace('.', ',') : '—');
-      txt('mid-2', ve === null ? '—' : String(Math.round(ve))); txt('mid-2u', '% VE');
+      // Regen retirée (essais du 2026-12-12) : aucune valeur du jeu ne suit le réglage, on n'affiche pas un chiffre figé
+      // Pas de % de VE ici (demande du 2026-12-12) : la ligne du bas est masquée pour les Hypercar
     } else if (kind === 've') {
       txt('mid-cap', 'Énergie'); txt('mid-v', ve === null ? '—' : String(Math.round(ve))); txt('mid-u', '%');
       $('#mid-bar').style.width = pct(ve) + '%';
@@ -245,10 +245,20 @@
     C.toast('Touche non envoyée : ' + (d.reason || 'refusée par le PC'));
   });
 
-  // ═══ Actions de la page (dash simplifié) : Séance, Siège / Retour, Repère — au premier contact ═══
-  var PAGES = { practice: 'Essais', qualifying: 'Qualif', race: 'Course' }, markTimer = null;
+  // ═══ Actions de la page (dash simplifié) : Widgets, Siège / Retour, Repère ═══
+  var HOLD_MS = 500, markTimer = null, held = null;
   function act(name, fn) { $('#bbx [data-act="' + name + '"]').addEventListener('pointerdown', function (e) { e.preventDefault(); fn(this); }); }
-  act('session', function () { C.send({ type: 'dash.page.next' }); });
+  // Widgets : appui bref = widget suivant à gauche de la Samsung ; appui long = à droite (envoyé dès les 500 ms)
+  act('widgets', function () {
+    if (held) clearTimeout(held);
+    held = setTimeout(function () { held = null; C.send({ type: 'widgets.next', side: 'right' }); }, HOLD_MS);
+  });
+  window.addEventListener('pointerup', function () {
+    if (!held) return;
+    clearTimeout(held); held = null;
+    C.send({ type: 'widgets.next', side: 'left' });
+  });
+  window.addEventListener('pointercancel', function () { if (held) { clearTimeout(held); held = null; } });
   act('seat', function () { $('#bbx').classList.add('seat-mode'); });
   act('back', function () { $('#bbx').classList.remove('seat-mode'); });
   act('marker', function (b) {
@@ -257,7 +267,6 @@
     clearTimeout(markTimer);
     markTimer = setTimeout(function () { b.classList.remove('flash'); }, 1000);
   });
-  C.on('dash.page', function (d) { if (PAGES[d.page]) $('#ses-l').textContent = PAGES[d.page]; });
   C.on('diag.marker.ack', function (d) { if (!d.recording) C.toast('Repère : aucun relevé en cours'); });
 
   // ═══ Écran d'attente : jeu détecté, durée de l'attente, dernier circuit connu ═══

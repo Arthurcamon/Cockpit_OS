@@ -91,7 +91,13 @@ n.drive(50)
 n.pit = True
 n.drive(20)
 n.pit = False
-check((n.drive(2)["situation"] or {}).get("kind") != "stint", "pas de tour propre : pas de bilan")
+_b = n.drive(2)["situation"] or {}
+check(_b.get("kind") == "stint" and _b.get("laps") == 1 and _b.get("average") is None and _b.get("best") is None,
+      f"relais sans tour propre : bilan quand même, sans chronos (essais du 2026-12-12) ({_b})")
+_b = n.drive(30).get("situation") or {}
+n.lap += 1                                              # la ligne passée juste après la sortie des stands
+n.e.ingest(n.frame())
+check((n.e.state()["situation"] or {}).get("kind") == "stint", "le passage de la ligne n'efface pas le bilan avant 45 s")
 
 # ── Freins ──
 h = Sim(fuel=90.0)
@@ -154,6 +160,8 @@ from core.engineer import Engineer as _Eng
 _e = _Eng()
 _e.laps = [{"sectors": [32.87, 26.61, 37.49]}, {"sectors": [32.70, 26.90, None]}, {"sectors": [33.10, 26.36, 37.72]}, {"sectors": [0, None, 37.05]}]
 check(_e._best_sectors() == [32.70, 26.36, 37.05], f"meilleurs secteurs de la séance : le plus petit de chaque secteur ({_e._best_sectors()})")
+_e.laps += [{"sectors": [20.0, 20.0, 20.0], "invalid": True}]
+check(_e._best_sectors() == [32.70, 26.36, 37.05], "tour annulé : ses secteurs ne comptent pas (essais du 2026-12-12)")
 _e.laps = []
 check(_e._best_sectors() is None, "aucun tour : pas de meilleurs secteurs")
 _s = Sim("Practice", 100.0, 60.0, 2.5, "Hyper", "Spa", "Ferrari")
@@ -167,6 +175,22 @@ _sit, _m, _v = _st.get("situation") or {}, _st.get("message") or {}, _st["values
 check(_sit.get("kind") == "pit", f"essais : situation « Rentrez ce tour » ({_sit})")
 check(_v["refuelLiters"] is not None and 80 <= _v["refuelLiters"] <= 97.2, f"essais : quantité pour finir la séance, plafonnée au réservoir ({_v['refuelLiters']})")
 check(_sit.get("need") == f"+{round(_v['refuelLiters'])} L", f"essais : « Il faut au moins » ({_sit.get('need')})")
+# Essais du 2026-12-12 : avec l'énergie virtuelle, parler comme le menu des stands (niveau à atteindre, jamais plus de 100 %)
+_h = Sim("Practice", 100.0, 60.0, 3.0)
+_h.ve, _old = 27.0, _h.frame
+def _with_ve():
+    f = _old()
+    f["fuel"]["ersPercent"] = round(max(0.0, _h.ve), 3)
+    return f
+_h.frame = _with_ve
+for _ in range(540):
+    _h.ve -= 4.0 * 1.0 / 100.0                              # 4 % de VE par tour
+    _hs = _h.drive(1)
+_hv, _hsit = _hs["values"], _hs.get("situation") or {}
+check(_hv["limiter"] == "énergie" and _hv["refuelVeTarget"] == 100, f"essais, énergie : niveau à atteindre 100 % ({_hv['limiter']}, {_hv['refuelVeTarget']})")
+check(_hsit.get("need") == "100 %", f"« Il faut au moins 100 % » ({_hsit.get('need')})")
+_hm = _h.e._rule_fuel_critical(_h.frame(), _h.frame()["session"]) if _hv["autonomyLaps"] < 1.2 else None
+check(_hm is None or "remplissez à 100 %" in _hm["title"], f"message rouge ({_hm and _hm['title']})")
 _p.drive(15)
 _m = _p.e.state().get("message") or {}
 check(_m.get("key") == "carburant" and "remettez +" in (_m.get("title") or ""), f"message rouge avec la quantité ({_m.get('title')})")

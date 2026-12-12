@@ -56,10 +56,12 @@ def start_server():
     # COCKPIT_SETUP_MEMORY : idem pour les réglages électroniques mémorisés (phase 5).
     # COCKPIT_FUEL_MEMORY : la consommation mémorisée par l'ingénieur des tests va dans tests/.output, jamais dans data/engineer.
     # COCKPIT_QUEUE_DRY_RUN : la file d'attente musicale n'envoie AUCUNE commande à Deezer pendant les tests (elle note les lancements).
+    # COCKPIT_WIDGETS : sélection des widgets de la Samsung, jamais dans data/widgets.json.
     env = dict(os.environ, PYTHONIOENCODING="utf-8", COCKPIT_KEYS_DRY_RUN="1", COCKPIT_QUEUE_DRY_RUN="1", COCKPIT_RACE_SETTINGS=str(OUT / "race_settings.json"),
                COCKPIT_TRACKS_DIR=str(OUT / "tracks"),
                COCKPIT_RECORD_DIR=str(OUT / "recordings"),
                COCKPIT_FUEL_MEMORY=str(OUT / "fuel_memory.json"),
+               COCKPIT_WIDGETS=str(OUT / "widgets.json"),
                COCKPIT_SETUP_MEMORY=str(OUT / "setup_memory.json"),
                COCKPIT_SESSION_SUMMARY=str(OUT / "session_summary.json"),
                COCKPIT_VOICE_DRY_RUN="1", COCKPIT_VOICE_SETTINGS=str(OUT / "voice_settings.json"),
@@ -67,6 +69,7 @@ def start_server():
                COCKPIT_FANATEC_FAVORITES=str(OUT / "fanatec_favorites.json"))
     (OUT / "fanatec_favorites.json").unlink(missing_ok=True)
     (OUT / "buttonbox_config.json").unlink(missing_ok=True)      # touches par défaut à chaque démarrage
+    (OUT / "widgets.json").unlink(missing_ok=True)
     code = (
         "import uvicorn; from core.app import create_app; "
         f"uvicorn.run(create_app(), host='127.0.0.1', port={PORT}, log_level='warning')"

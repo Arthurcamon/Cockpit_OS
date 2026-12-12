@@ -299,6 +299,7 @@
     curPage = page || '';
     if (tabRoot) tabRoot.setAttribute('data-page', curPage);
     if (curPage === 'bbox' && window.ButtonBoxSettings) window.ButtonBoxSettings.open();     // C4
+    if (curPage === 'widgets' && window.WidgetsSettings) window.WidgetsSettings.open();
   }
 
   function setToggle(btn, on) {

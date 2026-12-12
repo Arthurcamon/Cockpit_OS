@@ -492,11 +492,6 @@ async def ingest_telemetry(payload: TelemetryIngestModel):
     from core.track_map import track_map            # enregistrement du tracé du circuit (R3b)
     track_map.ingest(data_dict)
     _feed_engineer(data_dict)                         # phase 4 : l'ingénieur de course ; son état part avec la trame (phase 5)
-    from core.dash_page import dash_page             # dash simplifié : la page suit la séance du jeu
-    change = dash_page.on_session((data_dict.get("engineer") or {}).get("session"))
-    if change:
-        from core.websocket import ws_manager
-        await ws_manager.broadcast(change)
     await telemetry_manager.update_and_broadcast(data_dict)
     return {"status": "ok"}
 

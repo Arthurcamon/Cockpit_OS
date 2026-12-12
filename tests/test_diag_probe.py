@@ -51,7 +51,7 @@ for r in rows:
 check(set(by) == {"samsung", "ipad"}, f"les deux tablettes envoient leur rapport ({sorted(by)})")
 check("panne-essai" in errs and "avertissement-essai" in errs and "panne-avant" in errs, f"erreurs et avertissements transmis, même antérieurs ({errs[:200]})")
 sam_last = [r for r in by.get("samsung", []) if r.get("fields")]
-check(bool(sam_last) and sam_last[-1]["tab"] == "endurance" and "en-s-posn" in sam_last[-1]["fields"], "Samsung : onglet affiché et valeurs à l'écran")
+check(bool(sam_last) and sam_last[-1]["tab"] == "endurance" and "en-s-tl" in sam_last[-1]["fields"], "Samsung : onglet affiché et valeurs à l'écran")
 check(any("en-stype" in c for r in by.get("samsung", []) for c in r.get("cut") or []), "Samsung : texte coupé repéré")
 ipad_last = [r for r in by.get("ipad", []) if r.get("text")]
 check(bool(ipad_last) and ipad_last[-1]["size"] == "768x954" and ipad_last[-1]["tab"].startswith("tab-"), f"iPad : taille et onglet ({ipad_last[-1]['tab'] if ipad_last else None})")

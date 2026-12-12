@@ -76,17 +76,17 @@ with sync_playwright() as p:
         page.screenshot(path=str(OUT / f"combine-simplifie-{cat or 'inconnue'}.png"))
 
     show(frame("HY"))
-    check(t("mid-cap") == "Batterie" and t("mid-v") == "62" and t("mid-deploy") == "3" and t("mid-regen") == "5" and t("mid-2") == "41" and visible("mid-dr"),
-          f"Hypercar : batterie, deploy, regen, VE ({t('mid-v')} {t('mid-deploy')} {t('mid-regen')} {t('mid-2')})")
+    check(t("mid-cap") == "Batterie" and t("mid-v") == "62" and t("mid-deploy") == "3" and ev("!document.getElementById('mid-regen')") and not visible("mid-2") and visible("mid-dr"),
+          f"Hypercar : batterie et deploy seuls, sans % de VE ni regen ({t('mid-v')} {t('mid-deploy')} {t('mid-2')})")
     check(ev("document.getElementById('mid-bar').style.width") == "62%", "Hypercar : barre de la batterie")
     check(not small_labels(), f"libellés d'au moins 17 px ({small_labels()})")
     # Essai en jeu du 2026-12-11 : la carte moteur (mMotorMap) suit vos réglages, engineMap restait figé à 80 → deploy = carte moteur
     show(frame("HY", elec={"motorMap": None}))
     check(t("mid-deploy") == "7", f"deploy : engineMap faute de carte moteur ({t('mid-deploy')})")
     show(frame("HY", battery=None, elec={"engineMap": None, "motorMap": None, "regenSetting": None}))
-    check(t("mid-v") == "—" and t("mid-deploy") == "—" and t("mid-regen") == "—" and t("mid-2") == "41", "Hypercar sans batterie transmise : « — »")
+    check(t("mid-v") == "—" and t("mid-deploy") == "—" and not visible("mid-2"), "Hypercar sans batterie transmise : « — »")
     show(frame("GT3"))
-    check(t("mid-cap") == "Énergie" and t("mid-v") == "41" and t("mid-2") == "6,4" and not visible("mid-dr"), f"GT3 : énergie virtuelle et tours ({t('mid-v')} {t('mid-2')})")
+    check(t("mid-cap") == "Énergie" and t("mid-v") == "41" and visible("mid-2") and t("mid-2") == "6,4" and not visible("mid-dr"), f"GT3 : énergie virtuelle et tours ({t('mid-v')} {t('mid-2')})")
     show(frame("LMP2"))
     check(t("mid-cap") == "Carburant" and t("mid-v") == "16,9" and t("mid-u") == "L" and t("mid-2") == "6,4" and not visible("mid-dr")
           and ev("document.getElementById('mid-bar').style.width") == "19%", f"LMP2 : litres et tours ({t('mid-v')} {t('mid-2')})")

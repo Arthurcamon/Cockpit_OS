@@ -1,13 +1,13 @@
-<!-- Dash « Le Mans Ultimate » simplifié de la Samsung (dash simplifié, phase 2, 2026-12-11).
-     Conception : docs/ipad/SPEC-dash-simplifie-LMU.md § 4 · maquettes : docs/ipad/maquette/simplifie-2026-12/samsung-*.png.
-     Styles : web/css/endurance.css · logique : web/js/endurance.js. Version précédente : archive/avant_simplifie_phase2_2026-12-11/.
-     Trois pages (Course, Qualif, Essais) choisies par le serveur (message dash.page) ; aucune valeur de démonstration :
-     tout part à « -- » et n'est rempli que par la télémétrie. -->
+<!-- Dash « Le Mans Ultimate » de la Samsung : une page, deux emplacements à widgets (2026-12-12).
+     Conception : docs/ipad/SPEC-widgets-samsung.md · maquettes : docs/ipad/maquette/widgets-2026-12/.
+     Styles : web/css/endurance.css · logique : web/js/endurance.js. Version précédente : archive/avant_widgets_phase1_2026-12-12/.
+     Les widgets sont des panneaux tout faits, déplacés d'un emplacement à l'autre ; ceux qui ne sont pas affichés attendent
+     dans #en-pool. Aucune valeur de démonstration : tout part à « -- » et n'est rempli que par la télémétrie. -->
 <div class="en-root is-offline" id="en-root" data-page="race">
   <div class="en-frame" id="en-frame" aria-hidden="true"></div>
 
   <header class="en-hd">
-    <button type="button" class="en-pagebtn" id="en-stype" title="Changer de page (Course, Qualif, Essais)">--</button>
+    <b class="en-title" id="en-stype">--</b>
     <div class="en-hs en-data"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
       <span class="en-hv" id="en-s-tl">--:--</span><span class="en-lab">restant</span></div>
     <div class="en-hs en-data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h11l-2.5 3.5L17 12H6"/></svg>
@@ -23,37 +23,9 @@
   </div>
 
   <div class="en-grid en-data">
-    <section class="en-card en-left" id="en-left" data-sit="">
-      <!-- Course -->
-      <div class="en-race">
-        <div class="en-hero"><span class="en-v" id="en-auto">--</span><small id="en-auto-s">tours d'autonomie</small></div>
-        <svg class="en-strat" id="en-strat" viewBox="0 0 836 120" aria-hidden="true">
-          <rect class="en-strat__bg" x="0" y="34" width="836" height="70" rx="20"/>
-          <rect class="en-strat__on" id="en-strat-on" x="0" y="34" width="0" height="70" rx="20"/>
-          <rect class="en-strat__add" id="en-strat-add" x="836" y="34" width="0" height="70"/>
-          <rect class="en-strat__mark" id="en-strat-mark" x="0" y="0" width="6" height="120"/>
-          <text class="en-strat__lap" id="en-strat-lap" x="0" y="28" text-anchor="end"></text>
-          <text class="en-strat__txt" id="en-strat-txt" x="418" y="84" text-anchor="middle"></text>
-        </svg>
-      </div>
-      <!-- Qualif / Essais -->
-      <div class="en-sess">
-        <div class="en-hero"><span class="en-v is-violet" id="en-best">--:--.---</span><small>meilleur</small></div>
-        <div class="en-ideal"><span id="en-ideal-v">idéal --</span><span id="en-ideal-p"></span></div>
-        <!-- Phase 4 : delta en direct contre votre meilleur tour (calculé par l'ingénieur) -->
-        <div class="en-capt"><span class="en-lab">En direct contre votre meilleur</span></div>
-        <div class="en-delta" id="en-delta"><div class="en-delta__bar"><i id="en-delta-i"></i><b></b></div><span class="en-v" id="en-delta-v">--</span></div>
-        <div class="en-capt"><span class="en-lab" id="en-sec-cap">Dernier tour, secteur par secteur, contre votre meilleur secteur de la séance</span></div>
-        <div class="en-sectors">
-          <div class="en-sec" id="en-sec1"><small>S1</small><span id="en-sec1-v">--</span></div>
-          <div class="en-sec" id="en-sec2"><small>S2</small><span id="en-sec2-v">--</span></div>
-          <div class="en-sec" id="en-sec3"><small>S3</small><span id="en-sec3-v">--</span></div>
-        </div>
-      </div>
-      <!-- Courbe (toutes les pages) -->
-      <div class="en-capt en-pace-capt"><span class="en-lab" id="en-pace-t">Votre rythme sur ce relais</span><span class="en-lab" id="en-pace-r"></span></div>
-      <svg class="en-chart" id="en-pace-svg" viewBox="0 0 836 300" preserveAspectRatio="none" aria-hidden="true"></svg>
-      <div class="en-tank en-sess"><i id="en-tank-i"></i><b id="en-tank">carburant : --</b></div>
+    <section class="en-card en-slot en-left" id="en-left" data-slot="left" data-sit="">
+      <div class="en-dots" id="en-dots-left"></div>
+      <div class="en-host" id="en-host-left"></div>
 
       <!-- Situations : remplacent le bloc tant qu'elles durent (contour de couleur sur ce bloc seulement) -->
       <div class="en-sit en-sit--pit">
@@ -109,12 +81,54 @@
       </div>
     </section>
 
-    <section class="en-card en-right">
+    <section class="en-card en-slot en-right" id="en-right" data-slot="right">
+      <div class="en-dots" id="en-dots-right"></div>
+      <div class="en-host" id="en-host-right"></div>
+    </section>
+  </div>
+
+  <!-- Widgets non affichés -->
+  <div id="en-pool" hidden>
+    <div class="en-w" data-w="classement">
+      <div class="en-wname en-lab">Classement</div>
       <div class="en-hero" id="en-s-pos"><span class="en-v" id="en-s-posn">--</span><small id="en-s-total"></small></div>
       <div class="en-rh"><span>P</span><i></i><span>Pilote</span><span id="en-std-h1">Écart</span><span id="en-std-h2">Dernier tour</span></div>
       <div class="en-rows" id="en-std-rows"></div>
       <p class="en-note en-lab" id="en-std-note">rouge : vous êtes plus lent · vert : plus rapide</p>
-    </section>
+    </div>
+
+    <div class="en-w" data-w="chrono">
+      <div class="en-wname en-lab">Chrono</div>
+      <div class="en-hero"><span class="en-v is-violet" id="en-best">--:--.---</span><small>meilleur</small></div>
+      <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Dernier tour</span><span class="en-v" id="en-last">--</span></div>
+        <div class="en-wcell"><span class="en-lab">Tour idéal</span><span class="en-v" id="en-ideal">--</span></div></div>
+      <!-- Delta en direct contre votre meilleur tour (calculé par l'ingénieur) -->
+      <div class="en-capt"><span class="en-lab">En direct contre votre meilleur</span></div>
+      <div class="en-delta" id="en-delta"><div class="en-delta__bar"><i id="en-delta-i"></i><b></b></div><span class="en-v" id="en-delta-v">--</span></div>
+      <div class="en-capt"><span class="en-lab" id="en-sec-cap">Dernier tour, secteur par secteur, contre votre meilleur secteur de la séance</span></div>
+      <div class="en-sectors">
+        <div class="en-sec" id="en-sec1"><small>S1</small><span id="en-sec1-v">--</span></div>
+        <div class="en-sec" id="en-sec2"><small>S2</small><span id="en-sec2-v">--</span></div>
+        <div class="en-sec" id="en-sec3"><small>S3</small><span id="en-sec3-v">--</span></div>
+      </div>
+      <div class="en-capt"><span class="en-lab" id="en-pace-t">Vos tours</span><span class="en-lab" id="en-pace-r"></span></div>
+      <svg class="en-chart" id="en-pace-svg" viewBox="0 0 836 200" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </div>
+
+    <div class="en-w" data-w="energie">
+      <div class="en-wname en-lab">Énergie</div>
+      <div class="en-hero en-hero--nrg"><span class="en-v" id="en-nrg-laps">--</span><small id="en-nrg-unit">tours</small></div>
+      <div class="en-capt"><span class="en-lab" id="en-nrg-cap">Carburant</span><span class="en-lab">à bord</span></div>
+      <div class="en-gauge"><i id="en-nrg-bar"></i></div>
+      <div class="en-wrow">
+        <div class="en-wcell" id="en-nrg-vec"><span class="en-lab">Énergie virtuelle</span><span><span class="en-v" id="en-nrg-ve">--</span><small>%</small></span></div>
+        <div class="en-wcell"><span class="en-lab">Carburant</span><span><span class="en-v" id="en-nrg-l">--</span><small>L</small></span></div>
+        <div class="en-wcell" id="en-nrg-uvec"><span class="en-lab">Conso par tour</span><span><span class="en-v" id="en-nrg-uve">--</span><small>% VE</small></span></div>
+        <div class="en-wcell"><span class="en-lab">Conso par tour</span><span><span class="en-v" id="en-nrg-ul">--</span><small>L</small></span></div>
+      </div>
+      <div class="en-wcell en-fin" id="en-nrg-finc"><span class="en-lab">Pour finir la séance</span><span><span class="en-v" id="en-nrg-fin">--</span><small id="en-nrg-when"></small></span></div>
+      <div class="en-wcell" id="en-nrg-ecoc" hidden><span class="en-lab">Pour éviter un arrêt</span><span><span class="en-v" id="en-nrg-eco">--</span><small id="en-nrg-eco-u"></small></span></div>
+    </div>
   </div>
 
   <!-- Écran d'ATTENTE animé (S2) : remplace la page tant que le serveur est en ATTENTE (race.state).

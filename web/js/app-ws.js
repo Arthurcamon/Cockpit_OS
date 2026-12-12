@@ -162,6 +162,12 @@ function handleMessage(data) {
       onRaceState(data);
       break;
 
+    // Widgets du dash : Endurance les a déjà reçus (ci-dessus) ; la page Réglages se redessine
+    case 'widgets.state':
+      State.widgets = data;
+      if (window.WidgetsSettings) window.WidgetsSettings.onState(data);
+      break;
+
     // C4 : réglage des touches de la button box (Réglages)
     case 'buttonbox.settings':
       if (window.ButtonBoxSettings) window.ButtonBoxSettings.onSettings(data);

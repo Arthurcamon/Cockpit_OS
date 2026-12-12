@@ -127,7 +127,7 @@
               <div class="mid" id="mid" data-kind="fuel"><span class="lab" id="mid-cap">Carburant</span>
                 <div class="big"><svg class="ic" id="mid-ic" viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg><span class="num" id="mid-v">—</span><small id="mid-u">L</small></div>
                 <div class="vbar"><i id="mid-bar" style="width:0%"></i></div>
-                <div class="dr" id="mid-dr"><div><em>Deploy</em><b id="mid-deploy">—</b></div><div><em>Regen</em><b id="mid-regen">—</b></div></div>
+                <div class="dr" id="mid-dr"><div><em>Deploy</em><b id="mid-deploy">—</b></div></div>
                 <div class="sec"><span class="num" id="mid-2">—</span><small id="mid-2u">tours</small></div>
               </div>
             </div>
@@ -157,12 +157,12 @@
             </div></section>
           </div>
           <!-- Button box 3 × 4 à places fixes (dash simplifié, spec § 5.3). data-b = touche du jeu (buttonbox_config.json),
-               envoyée dès que le doigt touche ; data-act = action de la page (Séance, Siège, Retour, Repère). « .n » : mode normal,
-               « .s » : mode siège, « .both » : les deux (Séance et Échap ne bougent pas). -->
+               envoyée dès que le doigt touche ; data-act = action de la page (Widgets, Siège, Retour, Repère). « .n » : mode normal,
+               « .s » : mode siège, « .both » : les deux (Widgets et Échap ne bougent pas). -->
           <div class="bbx" id="bbx">
             <button class="btn n" data-b="pit_limiter" style="grid-row:1;grid-column:1"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>Limiteur<small id="lim-l"></small></button>
             <button class="btn n" data-b="headlights" style="grid-row:1;grid-column:2"><svg class="ic" viewBox="0 0 24 24"><path d="M14 6a6 6 0 0 1 0 12H11V6z"/><path d="M3 9h5M3 12h5M3 15h5"/></svg>Phares</button>
-            <button class="btn both mode" data-act="session" style="grid-row:1;grid-column:3"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v14M15 5v14"/></svg>Séance<small id="ses-l">Course</small></button>
+            <button class="btn both mode" data-act="widgets" style="grid-row:1;grid-column:3"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v14M15 5v14"/></svg>Widgets</button>
             <button class="btn n" data-b="pit_request" style="grid-row:2;grid-column:1"><svg class="ic" viewBox="0 0 24 24"><path d="M5 20V4h10l-2 4 2 4H5"/></svg>Arrêt stand</button>
             <button class="btn n" data-b="ffb_reset" style="grid-row:2;grid-column:2"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/></svg>Reset FFB</button>
             <button class="btn n mode" data-act="seat" style="grid-row:2;grid-column:3"><svg class="ic" viewBox="0 0 24 24"><path d="M7 3v10a2 2 0 0 0 2 2h7l2 6"/><path d="M9 15l-2 6"/></svg>Siège</button>

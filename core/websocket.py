@@ -742,8 +742,8 @@ async def _handle_device_hello(websocket: WebSocket, data: dict) -> None:
     presence = ws_manager.presence_message()
     presence.pop("type")
     await ws_manager.send_to_client(websocket, {"type": "device.welcome", "role": role, "keys_shown": ws_manager.keys_shown, **presence})
-    from core.dash_page import dash_page
-    await ws_manager.send_to_client(websocket, dash_page.state())
+    from core.widgets import widgets
+    await ws_manager.send_to_client(websocket, widgets.state())
     if role == "slave":
         from services.scancode_input import button_box
         await ws_manager.send_to_client(websocket, button_box.public_config())
@@ -868,10 +868,16 @@ async def _handle_buttonbox_press(websocket: WebSocket, data: dict) -> None:
     await ws_manager.send_to_client(websocket, {"type": "buttonbox.ack", "button": button, "action": action, "ok": ok, "reason": reason})
 
 
-async def _handle_dash_page_next(websocket: WebSocket, data: dict) -> None:
-    """Bouton « Séance » (iPad ou Samsung) : page suivante sur les deux tablettes (dash simplifié, 2026-12-11)."""
-    from core.dash_page import dash_page
-    await ws_manager.broadcast(dash_page.next())
+async def _handle_widgets_next(websocket: WebSocket, data: dict) -> None:
+    """Widget suivant d'un côté de la Samsung (toucher l'emplacement, ou bouton « Widgets » de l'iPad)."""
+    from core.widgets import widgets
+    await ws_manager.broadcast(widgets.next(data.get("side")))
+
+
+async def _handle_widgets_set(websocket: WebSocket, data: dict) -> None:
+    """Sélection des widgets (Réglages) : actif, au départ, coup d'œil."""
+    from core.widgets import widgets
+    await ws_manager.broadcast(widgets.choose(data.get("side"), data.get("widget"), data.get("field"), data.get("value")))
 
 
 async def _handle_diag_marker(websocket: WebSocket, data: dict) -> None:
@@ -903,7 +909,8 @@ _HANDLERS: dict[str, Callable[[WebSocket, dict], Awaitable[None]]] = {
     "deezer.album.tracks": _handle_deezer_album_tracks,
     "device.hello": _handle_device_hello,
     "buttonbox.press": _handle_buttonbox_press,
-    "dash.page.next": _handle_dash_page_next,
+    "widgets.next": _handle_widgets_next,
+    "widgets.set": _handle_widgets_set,
     "diag.marker": _handle_diag_marker,
     "buttonbox.keys": _handle_buttonbox_keys,
     "buttonbox.settings.request": _handle_buttonbox_settings,

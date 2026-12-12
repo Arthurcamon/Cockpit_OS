@@ -97,6 +97,30 @@
 - [ ] Continuer jusqu'au plafond de la séance (noter ce plafond), recevoir la drive-through.
 - [ ] La purger sans excès de vitesse.
 
+## Widgets de la Samsung, phase 1 (2026-12-12)
+**Avant :** `git pull` ; redémarrer Cockpit OS ; recharger les deux tablettes. (Règles SimHub inchangées.)
+- [ ] Samsung : une seule page ; à gauche Chrono, à droite Classement.
+- [ ] Toucher un emplacement : widget suivant, jamais deux fois le même.
+- [ ] iPad « Widgets » : appui bref change à gauche, appui long à droite.
+- [ ] Réglages › Widgets du dash : choisir un « coup d'œil », puis maintenir l'emplacement → il s'affiche tant que le doigt reste.
+- [ ] Énergie : tours et minutes, VE et litres, « remplir à … % » comparables au menu des stands.
+- [ ] Rentrez ce tour, dégâts, pluie : remplacent le widget de gauche puis il revient.
+- [ ] iPad, Hypercar : plus de % de VE sous la batterie.
+
+## Tour annulé (2026-12-12)
+**Avant :** `git pull` ; redémarrer Cockpit OS.
+- [ ] Essais : sortir de la piste sans prendre de point → pas de « Tour annulé », le tour compte.
+- [ ] Essais : prendre un point (même un quart) → « Tour annulé », puis le tour suivant compte de nouveau.
+- [ ] Noter si un point arrive après la ligne (dernier virage) : quel tour le jeu annule-t-il ?
+
+## Deuxième série de corrections (2026-12-12)
+**Avant :** `git pull` ; redémarrer Cockpit OS ; recharger les deux tablettes. (Règles SimHub inchangées.)
+- [ ] Course : à la sortie des stands, le bilan du relais s'affiche 45 s.
+- [ ] Course, Hypercar ou GT3 : « Il faut au moins … % » comparable au « … % » du menu des stands, jamais plus de 100.
+- [ ] Tour de formation : écarts en « — ».
+- [ ] Au garage : pas de « Tour annulé ».
+- [ ] iPad : la case batterie affiche « Deploy » seul.
+
 ## Corrections après les premiers essais (2026-12-11)
 **Avant :** `git pull` ; SimHub fermé, recopier `DLL_Simhub/livraison/cockpitos_bridge_rules.json` dans `%LOCALAPPDATA%\CockpitOsBridge\` ; redémarrer Cockpit OS ; recharger les deux tablettes.
 - [ ] iPad, Hypercar : changer l'antiroulis avant et arrière au volant → la case suit (et le cadran s'affiche).

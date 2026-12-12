@@ -6111,6 +6111,7 @@ body.is-offline #header-power-btn { opacity: .35; pointer-events: none; }
 .rgx[data-page="wall"] .rgx-page[data-page="wall"],
 .rgx[data-page="layout"] .rgx-page[data-page="layout"],
 .rgx[data-page="notch"] .rgx-page[data-page="notch"],
+.rgx[data-page="widgets"] .rgx-page[data-page="widgets"],
 .rgx[data-page="bbox"] .rgx-page[data-page="bbox"] { display: flex; }
 .rgx[data-page="palette"] .rgx-page[data-page="palette"] { width: 1580px; }
 
@@ -8160,3 +8161,22 @@ body.is-offline :is(#tab-shortcuts, #tab-setup, #tab-deezer, #tab-remote, #tab-f
 .rgx-bb-act { display: flex; align-items: center; gap: 16px; }
 .rgx-bb-act .btn { min-height: 76px; padding: 0 34px; }
 .rgx-bb-grow { flex: 1; }
+
+/* ── Réglages › Widgets du dash (2026-12-12) ── */
+.rgx-page[data-page="widgets"]:not(#_) { width: 1600px; max-width: 100%; gap: 10px; }
+.rgx-w-head, .rgx-w-row { display: grid; grid-template-columns: minmax(0, 1fr) 480px 480px; column-gap: 16px; align-items: center; }
+.rgx-w-head b { text-align: center; font-size: 28px; font-weight: 600; }
+.rgx-w-head--cols > div, .rgx-w-side { display: grid; grid-template-columns: repeat(3, 1fr); justify-items: center; align-items: center; }
+.rgx-w-head--cols { font-size: 20px; color: var(--text-muted, #8a8a86); }
+.rgx-w-head--cols > span { padding-left: 20px; }
+.rgx-w-list { display: flex; flex-direction: column; gap: 10px; }
+.rgx-w-name, .rgx-w-side { height: 112px; border-radius: 20px; background: var(--card); }
+.rgx-w-name { display: flex; align-items: center; gap: 24px; padding: 0 20px; font-size: 30px; }
+.rgx-w-name img { width: 88px; height: 88px; border-radius: 12px; }
+.rgx-w-name b { font-weight: 500; white-space: nowrap; }
+.rgx-w-box, .rgx-w-rad { width: 60px; height: 60px; padding: 0; border: 12px solid #2a2a2a; background: #2a2a2a; border-radius: 14px; }
+.rgx-w-rad { border-radius: 50%; }
+.rgx-w-box[aria-pressed="true"] { background: #f4f4f2; border-color: #f4f4f2; color: #0a0a0a; font-size: 34px; font-weight: 700; line-height: 1; }
+.rgx-w-box[aria-pressed="true"]::after { content: "✓"; display: block; margin-top: -2px; }
+.rgx-w-rad[aria-pressed="true"] { background: #0a0a0a; border-color: #f4f4f2; }
+.rgx-w-rad:disabled { background: transparent; border-width: 3px; }

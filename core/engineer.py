@@ -147,7 +147,7 @@ class Engineer:
     @staticmethod
     def _empty_values() -> dict:
         return {k: None for k in ("fuelPerLap", "vePerLap", "paceSeconds", "paceEstimated", "regularitySeconds", "trendSecondsPerLap", "lapsRemaining", "autonomyLaps",
-                                  "limiter", "pitLap", "stops", "refuelLiters", "refuelVePercent", "wearPerLap", "tyresAtFinish", "tyresAdvice",
+                                  "limiter", "pitLap", "stops", "refuelLiters", "refuelVePercent", "refuelVeTarget", "wearPerLap", "tyresAtFinish", "tyresAdvice",
                                   "trackLimitPoints", "trackLimitAllowed", "lapInvalid",
                                   "fuelSource", "saveTarget", "saveUnit", "saveRate", "lastLapVsTarget", "idealLap", "idealVsPole")}
 
@@ -225,7 +225,10 @@ class Engineer:
         el = frame.get("electronics") if isinstance(frame.get("electronics"), dict) else {}
         cur["setup"] = {k: _num(el.get(k)) for k, _ in SETUP_KEYS if _num(el.get(k)) is not None}
         cur["pit"] = cur["pit"] or in_pit
-        cur["invalid"] = cur["invalid"] or bool(session.get("lapInvalidated")) or _num((frame.get("penalties") or {}).get("countLapFlag")) == 1
+        # un tour n'est annulé que s'il a pris un point (essais du 2026-12-12) : countLapFlag s'allume aussi à 0 point
+        steps = _num((frame.get("penalties") or {}).get("trackLimitSteps"))
+        cut = steps is not None and self._points is not None and steps / STEPS_PER_POINT > self._points     # _points : trame précédente
+        cur["invalid"] = cur["invalid"] or bool(session.get("lapInvalidated")) or cut
         cur["yellow"] = cur["yellow"] or str(session.get("flag") or "").lower() == "yellow"
         for i in (0, 1):
             value = _num(session.get(f"sector{i + 1}Seconds"))
@@ -252,7 +255,7 @@ class Engineer:
 
         wear = [used(p["wear"][c], p["endWear"][c]) for c in p["wear"]]
         lap = {"n": p["n"], "time": last, "sectors": sectors, "stint": p["stint"], "fuel": used(p["fuel"], p["endFuel"]), "ve": used(p["ve"], p["endVe"]),
-               "wear": max((w for w in wear if w is not None), default=None)}
+               "wear": max((w for w in wear if w is not None), default=None), "invalid": p["invalid"]}
         lap["clean"] = bool(last) and not (p["pit"] or p["out"] or p["invalid"] or p["yellow"] or p["partial"] or (self.kind == "race" and p["n"] == 1))
         lap["duration"] = p["duration"]
         lap["brakes"] = p.get("brakes")
@@ -311,7 +314,8 @@ class Engineer:
         else:
             p0, p1, t0, t1 = ref["pct"][i - 1], ref["pct"][i], ref["t"][i - 1], ref["t"][i]
             at = t0 if p1 <= p0 else t0 + (t1 - t0) * (pct - p0) / (p1 - p0)
-        self._live = {"delta": round(elapsed - at, 3), "valid": not (cur["invalid"] or cur["out"] or cur["pit"] or cur["broken"])}
+        if not frame.get("isInPit"):                       # au stand, le delta n'a pas de sens (essais du 2026-12-12)
+            self._live = {"delta": round(elapsed - at, 3), "valid": not (cur["invalid"] or cur["out"] or cur["pit"] or cur["broken"])}
 
     # ── Phase 5 : secteurs appris, freins, bilan de relais ──
     def _follow_sectors(self, frame: dict, session: dict) -> None:
@@ -377,36 +381,38 @@ class Engineer:
     def _stint_report(self, stint: int) -> Optional[dict]:
         laps = [x for x in self.laps if x["stint"] == stint]
         clean = [x for x in laps if x["clean"] and x["time"]]
-        if not clean:
-            return None
+        driven = any(x is not None and x["stint"] == stint and x.get("clock", x.get("duration") or 0) > 30 for x in (self._pending, self._current))
+        if not laps and not driven:
+            return None                      # aucun tour roulé : pas de relais à résumer
         count = len(laps) + sum(1 for x in (self._pending, self._current) if x is not None and x["stint"] == stint)
         ve = [x["ve"] for x in clean if x["ve"] is not None]
         fuel = [x["fuel"] for x in clean if x["fuel"] is not None]
         avg = _mean([x["time"] for x in clean])
         prev = [x["time"] for x in self.laps if x["stint"] == stint - 1 and x["clean"] and x["time"]]
-        return {"kind": "stint", "stint": stint, "laps": count, "average": round(avg, 3), "best": min(x["time"] for x in clean),
+        return {"kind": "stint", "stint": stint, "laps": count, "average": round(avg, 3) if clean else None,
+                "best": min((x["time"] for x in clean), default=None),
                 "perLap": round(_mean(ve), 2) if ve else (round(_mean(fuel), 2) if fuel else None), "unit": "%" if ve else "L",
-                "vsPrevious": round(avg - _mean(prev), 3) if prev else None}
+                "vsPrevious": round(avg - _mean(prev), 3) if prev and clean else None}
 
     def _stint_now(self) -> Optional[dict]:
         s = self._stint_summary
         if s is None:
             return None
-        if self._now > self._stint_until or (self._current is not None and self._stint_lap is not None and self._current["n"] > self._stint_lap):
+        if self._now > self._stint_until:            # essais du 2026-12-12 : la ligne passée après la sortie ne l'efface plus
             self._stint_summary = None
             return None
         return s
 
     def _follow_limits(self, frame: dict, now: float) -> None:
         p = frame.get("penalties") or {}
-        steps, flag = _num(p.get("trackLimitSteps")), _num(p.get("countLapFlag"))
+        steps = _num(p.get("trackLimitSteps"))
         points = None if steps is None else steps / STEPS_PER_POINT
         if points is not None and self._points is not None and points > self._points:
             self._points_at = now
         self._points = points
         self._values["trackLimitPoints"] = points
         self._values["trackLimitAllowed"] = _num(p.get("pointsAllowed"))
-        self._values["lapInvalid"] = None if flag is None else flag == 1
+        self._values["lapInvalid"] = self._current["invalid"] if self._current else None
 
     # ── Mémoire de consommation (phase 3, n° 1) ──
     def _flush_memory(self) -> None:
@@ -464,7 +470,7 @@ class Engineer:
         v = self._empty_values()
         fuel = frame.get("fuel") or {}
         v["wearPerLap"] = self._average("wear")
-        best = [_num(session.get(f"sector{i}BestSeconds")) for i in (1, 2, 3)]
+        best = self._best_sectors() or [None, None, None]     # essais du 2026-12-12 : même référence que les barres, plus le plugin
         if all(b and b > 0 for b in best):                    # tour idéal (phase 4, n° 14) et écart à la pole de ma catégorie
             v["idealLap"] = round(sum(best), 3)
             pole = self._class_best(frame)
@@ -532,6 +538,8 @@ class Engineer:
                     v["refuelLiters"] = round(min(need * v["fuelPerLap"], capacity or 1e9), 1)
                 if v["vePerLap"]:
                     v["refuelVePercent"] = round(min(need * v["vePerLap"], 100.0))
+                    # niveau à atteindre à l'arrêt (le menu des stands parle en niveau, pas en quantité ajoutée)
+                    v["refuelVeTarget"] = min(100, math.ceil((need + max(autonomy - driven, 0)) * v["vePerLap"]))
         elif self.kind != "race" and remaining is not None and autonomy is not None and autonomy < 1 + RESERVE_LAPS and autonomy < remaining:
             # Essais en jeu du 2026-12-11 : en essais et en qualif aussi, carburant bas → combien remettre pour FINIR LA SÉANCE
             # (plafonné à ce que le réservoir peut recevoir ; le plein pour une séance plus longue qu'un réservoir)
@@ -542,6 +550,7 @@ class Engineer:
                 v["refuelLiters"] = round(min(need * v["fuelPerLap"], room if room is not None else 1e9), 1)
             if v["vePerLap"]:
                 v["refuelVePercent"] = round(min(need * v["vePerLap"], 100.0 - (ve or 0.0)))
+                v["refuelVeTarget"] = min(100, math.ceil((remaining + RESERVE_LAPS) * v["vePerLap"]))
         self._compute_saving(v, liters, ve)
 
         worst = min((w for w in (_num(((frame.get("tires") or {}).get(c) or {}).get("wear")) for c in ("fl", "fr", "rl", "rr")) if w is not None), default=None)
@@ -599,14 +608,16 @@ class Engineer:
             return None
         what = "Carburant" if v["limiter"] == "carburant" else "Énergie"
         # Essais en jeu du 2026-12-11 : la quantité à remettre dans le message (et donc dans l'annonce vocale)
-        if what == "Énergie" and v["refuelVePercent"] is not None:
-            amount = f"+{round(v['refuelVePercent'])} %"
+        target = self._ve_target(frame)
+        if what == "Énergie" and target is not None:
+            amount, order = f"à {target} %", f"remplissez à {target} %"
         elif v["refuelLiters"] is not None:
             amount = f"+{round(v['refuelLiters'])} L"
+            order = f"remettez {amount}"
         else:
-            amount = None
-        title = f"Rentrez maintenant : {what.lower()} pour {_fr(a, 1)} tour" + (f", remettez {amount}" if amount else "")
-        reason = f"{what} limitant." + (f" {amount} pour finir la séance." if amount and self.kind != "race" else "")
+            amount = order = None
+        title = f"Rentrez maintenant : {what.lower()} pour {_fr(a, 1)} tour" + (f", {order}" if order else "")
+        reason = f"{what} limitant." + (f" {amount[0].upper() + amount[1:]} pour finir la séance." if amount and self.kind != "race" else "")
         return self._msg(10, "carburant", "red", title, reason)
 
     def _rule_damage(self, frame: dict, session: dict):
@@ -650,7 +661,7 @@ class Engineer:
                 return self._msg(32 if fresh else 58, "limites", "amber", text, left)
             if fresh:
                 return self._msg(48, "limites", "white", text, f"Il reste {_short(allowed - points)} points.")
-        if v["lapInvalid"] and self.kind != "race":
+        if v["lapInvalid"] and self.kind != "race" and not frame.get("isInPit"):
             return self._msg(46, "tour_annule", "amber", "Tour annulé", "Limites de piste : préparez le tour suivant.")
         return None
 
@@ -712,8 +723,8 @@ class Engineer:
         if v["stops"] == 0:
             return self._msg(60, "plan", "green", "Vous finissez sans arrêt", f"Autonomie {_fr(v['autonomyLaps'], 1)} tours.{tyres}")
         amount = []
-        if v["limiter"] == "énergie" and v["refuelVePercent"] is not None:
-            amount.append(f"{v['refuelVePercent']} % d'énergie")
+        if v["limiter"] == "énergie" and self._ve_target(frame) is not None:
+            amount.append(f"énergie à {self._ve_target(frame)} %")
         if v["refuelLiters"] is not None:
             amount.append(f"{_fr(v['refuelLiters'], 0)} L")
         lap = _num(session.get("lap")) or 0
@@ -880,16 +891,18 @@ class Engineer:
             return None
         text, need, over = self._menu_energy(frame)
         if over and need:
-            return self._msg(44, "menu", "amber", f"Menu des stands : remettez au moins {need}", f"Le menu prévoit {text}." if text else "")
+            return self._msg(44, "menu", "amber", f"Menu des stands : {'réglez' if need.endswith('%') else 'remettez'} au moins {need}", f"Le menu prévoit {text}." if text else "")
         if self._menu_tyres(frame)[1]:
             return self._msg(44, "menu", "amber", "Menu des stands : pneus non changés", "Pneus à changer d'après l'usure.")
         return None
 
     def _best_sectors(self) -> Optional[list]:
-        """Vos meilleurs secteurs de la séance (le plus petit de chaque secteur, tours annulés compris : le chrono du secteur est réel).
+        """Vos meilleurs secteurs de la séance (le plus petit de chaque secteur, tours ANNULÉS exclus : un secteur coupé ne compte pas).
         Essais en jeu du 2026-12-11 : les « meilleurs secteurs » du plugin changeaient en plein tour (S3 37,72 → 37,83)."""
         best = [None, None, None]
         for lap in self.laps:
+            if lap.get("invalid"):
+                continue
             for i, s in enumerate((lap.get("sectors") or [])[:3]):
                 s = _num(s)
                 if s and s > 0 and (best[i] is None or s < best[i]):
@@ -963,6 +976,16 @@ class Engineer:
         return {"kind": "pit", "autonomyLaps": round(a, 1), "menu": text, "need": need, "needOver": bool(over), "tyres": tyres, "tyresOver": tyres_over,
                 "pitSeconds": round(total, 1) if total and total > 0 else None}
 
+    def _ve_target(self, frame: dict) -> Optional[int]:
+        """Énergie virtuelle à demander au menu des stands (niveau à atteindre, 100 % au plus)."""
+        v = self._values
+        if v.get("refuelVeTarget") is not None:
+            return int(v["refuelVeTarget"])
+        if v["refuelVePercent"] is None:
+            return None
+        now = _num((frame.get("fuel") or {}).get("ersPercent")) or 0.0
+        return int(round(min(100.0, now + v["refuelVePercent"])))
+
     def _menu_energy(self, frame: dict):
         """(ce que le menu des stands va remettre, ce qu'il faut au moins, le menu ne suffit pas)."""
         v = self._values
@@ -973,10 +996,10 @@ class Engineer:
             level = level if level is not None and 0 <= level <= 100 else None           # valeur incohérente ignorée (spec § 7)
             if level is not None:
                 text = self._menu_text(menu.get("virtualEnergyText")) or f"{round(level)} %"
-            if v["refuelVePercent"] is not None:
-                need = f"+{round(v['refuelVePercent'])} %"
-                now = _num(fuel.get("ersPercent")) or 0.0
-                over = level is not None and level < min(100.0, now + v["refuelVePercent"])
+            target = self._ve_target(frame)
+            if target is not None:
+                need = f"{target} %"
+                over = level is not None and level < target
         else:
             liters, cap = _num(menu.get("fuel")), _num(fuel.get("maxCapacity"))
             liters = liters if liters is not None and liters >= 0 and (not cap or liters <= cap) else None

@@ -29,7 +29,7 @@
 | C3 | Samsung : le clavier ne rétrécit plus l'app | ✅ faite, à essayer | 2026-11-26 |
 | C4 | Touches de la button box réglables depuis la Samsung | ✅ faite, à essayer | 2026-11-26 |
 
-**Prochaine action (2026-12-11) :** premiers essais en jeu faits (trois séances d'essais Hypercar) ; quatre corrections faites, à réessayer sur le PC de jeu (`git pull`, recopier les règles SimHub, redémarrer Cockpit OS, recharger les tablettes). À la prochaine séance : changer la regen au volant puis dire laquelle des sources `electronics.regenNative` / `electronics.regenLovely` a suivi (rapport de `tools/diagnostic.py`). Phase 7 (seuils) : attendre l'accord. Liste : [ESSAIS-A-FAIRE.md](ESSAIS-A-FAIRE.md).
+**Prochaine action (2026-12-12) :** essai en jeu de la phase 1 des widgets et du tour annulé, puis phase 2 (carte du circuit) après accord. Attendus de l'utilisateur : la liste des puissances en kW de la carte moteur (Alpine, Ferrari) ; le dossier `data\diag` de la course (bilan de relais absent) ; « 7 tours · P18 · 3 arrêts » était-il juste ; la voix a-t-elle été entendue. Phase 7 (seuils) : attendre l'accord. Liste : [ESSAIS-A-FAIRE.md](ESSAIS-A-FAIRE.md).
 
 ## Phase 0 — 2026-11-20
 - Analyse du code seulement : **aucun fichier de l'app modifié**.
@@ -784,6 +784,39 @@ Plan : [PLAN-dash-simplifie-phase2.md](PLAN-dash-simplifie-phase2.md) (validé, 
 - **Choix faits en route :** position et place dans le classement = **dans la catégorie** (spec « classement de la catégorie ») ; sans classement, repli sur la position générale du jeu. Pas de « Conseil » dans la situation Pluie (l'ingénieur n'en donne pas encore) : à la place « Piste mouillée » et « Vos pneus ». Écart « +1,2 » en orange seulement pour la voiture juste derrière vous à moins d'1 s. « Au stand : réparer » : « N/A » ou vide = « -- » ; textes « no / not / non / ne pas / aucun » = non (libellés exacts du menu **à vérifier sur un relevé**). Classe CSS du séparateur `en-rsep` (l'ancienne `en-sep` existait déjà).
 - **Tests :** nouveau `test_engineer_situation` ; `test_lmu_dash` réécrit (trois pages, catégories, situations, bandeaux, libellés ≥ 20 px, rien de coupé, animation) ; `test_new_data` (règles `pitMenu`), `test_endurance_s2` (plus de « Touches »), `test_endurance_r3b` (partie serveur seulement) adaptés. Captures : `tests/.output/lmu-*.png`.
 - **Annuler :** recopier `archive/avant_simplifie_phase2_2026-12-11/` (dont `tests/`) et la sauvegarde des règles ; supprimer `tests/test_engineer_situation.py` et sa ligne dans `tests/run_all.py`.
+## Widgets de la Samsung, phase 1 — 2026-12-12 (codée, à essayer)
+Accord : « Oui, code ». Plan : [PLAN-widgets-samsung.md](PLAN-widgets-samsung.md). Sauvegarde : `archive/avant_widgets_phase1_2026-12-12/`.
+- **Une page** : plus de pages Course / Qualif / Essais ; la séance du jeu donne le nom en tête et les colonnes du classement. Deux emplacements : Classement, Chrono, Énergie.
+- **PC** : `core/widgets.py` (remplace `core/dash_page.py`), message `widgets.state` ; `widgets.next`, `widgets.set`. Sélection dans `data/widgets.json` (`COCKPIT_WIDGETS` pour les tests).
+- **Samsung** : panneaux déplacés d'un emplacement à l'autre ; toucher = suivant, maintenir 500 ms = coup d'œil ; situations toujours à gauche (le toucher y est alors ignoré). La frise du relais a disparu : la quantité à remettre est dans Énergie.
+- **Réglages** : page « Widgets du dash » (`web/js/settings-widgets.js`, vignettes `assets/widgets/`).
+- **iPad** : bouton « Widgets » (appui bref : gauche ; long : droite) ; case batterie sans % de VE en Hypercar.
+- **Choix à corriger si besoin :** changer « au départ » ne change pas l'affichage en cours (il prend effet au redémarrage de Cockpit OS).
+- **Fichiers :** `core/widgets.py`, `core/websocket.py`, `core/telemetry.py`, `web/tabs/endurance.html`, `web/js/endurance.js`, `web/css/endurance.css`, `web/tabs/settings.html`, `web/js/settings.js`, `web/js/settings-widgets.js`, `web/js/app-ws.js`, `web/index.html`, `web/css/nothing.css`, `web/css/combine.css`, `web/combine.html`, `web/js/combine-tab-course.js` ; tests `test_widgets.py`, `test_widgets_settings.py`, `test_lmu_dash.py`, `test_combine_bbx.py`, `test_combine_state.py`, `_common.py`, `run_all.py`. Supprimés : `core/dash_page.py`, `tests/test_dash_page.py`.
+- **Annuler :** recopier `archive/avant_widgets_phase1_2026-12-12/`, supprimer les nouveaux fichiers.
+- **Vérifications :** suite complète 37/38, puis `test_diag_probe` corrigé (il supposait le classement affiché) et rejoué avec succès à la suite de ceux qui changent les widgets ; captures comparées aux maquettes ; rien d'écrit dans `data/`.
+- **Pas fait :** relecture par un relecteur à part (relu par moi seul). Phases suivantes : Carte ; Devant / derrière, Météo, Voiture ; volant.
+
+## Widgets de la Samsung : conception validée et tour annulé — 2026-12-12
+- **Conception validée** (« Oui, code ») : [SPEC-widgets-samsung.md](SPEC-widgets-samsung.md), maquettes `maquette/widgets-2026-12/`. Une seule page, deux emplacements au choix, sélection dans les Réglages (actif / au départ / coup d'œil), volant à essayer sur le PC de jeu. Plan : [PLAN-widgets-samsung.md](PLAN-widgets-samsung.md).
+- **Tour annulé à tort (corrigé, codé, à essayer) :** `countLapFlag` s'allume à toute sortie de piste, même à 0 point (relevés du 2026-12-11). Un tour n'est plus annulé que si `trackLimitSteps` monte pendant le tour, ou si le jeu envoie `lapInvalidated`. Effets : message « Tour annulé », tours propres (consommation, courbe, bilan), meilleurs secteurs, delta.
+- **Limite à surveiller :** un point attribué après le passage de la ligne annulerait le tour suivant.
+- **Vérifications :** suite complète 37/37 (jeu fermé, SimHub ouvert), rien d'écrit dans `data/engineer`.
+- **Fichiers :** `core/engineer.py`, `tests/test_engineer_delta.py`, `tests/test_engineer.py`. **Annuler :** recopier `archive/avant_tour_annule_2026-12-12/`.
+
+## Dash simplifié, deuxième série de corrections — 2026-12-12
+Essais de l'utilisateur sur le PC de jeu (photos des écrans, scénarios A, B). Accord : « Oui, corrige ». Sauvegarde : `archive/avant_correctifs2_2026-12-12/`.
+- **Validés en jeu :** antiroulis, carte moteur qui suit, barres des secteurs, « Rentrez ce tour » (essais et course), message rouge, limiteur oublié, tour de formation, écran d'attente avec la dernière séance. LMU n'a pas de feux de départ (la situation « DÉPART » ne s'y verra pas).
+- **Bilan de relais absent :** cause non confirmée (pas de relevé de cette course). Deux défauts possibles corrigés : il exigeait un tour propre (absent sur les relais courts : vérifié sur les relevés du 2026-12-04), et le passage de la ligne après la sortie l'effaçait. Il s'affiche maintenant dès qu'un tour a été roulé (chronos « -- » sans tour propre), pendant 45 s.
+- **Énergie à remettre :** le menu des stands parle en niveau (« 72 % »), l'ingénieur parlait en quantité (« +100 % », impossible). Nouveau `refuelVeTarget` : « Il faut au moins 100 % », « remplissez à 100 % », « remplir à 46 % ». Les voitures sans VE restent en litres ajoutés.
+- **Regen :** case retirée de l'iPad (aucune valeur SimHub ne suit le réglage ; les sources restent enregistrées).
+- **Écarts « +-0,0 » :** un seul signe ; « — » pendant le tour de formation.
+- **Tour idéal égal au meilleur alors que S1 affichait +0,14 :** l'idéal venait des secteurs du plugin. Idéal et barres : vos secteurs de tours non annulés.
+- **Au stand :** plus de « Tour annulé » ni de delta.
+- **Pas fait :** carte moteur en kW. La valeur en kW du plugin (`engineMap`) reste figée ; il faut la table position → kW de chaque voiture.
+- **Tests :** `test_engineer_race`, `test_engineer_situation`, `test_engineer_delta`, `test_engineer`, `test_lmu_dash`, `test_combine_state`.
+- **Annuler :** recopier `archive/avant_correctifs2_2026-12-12/`.
+
 ## Dash simplifié, corrections après les premiers essais en jeu — 2026-12-11
 Relevés : trois séances d'essais Hypercar (Alpine à Watkins Glen ×2, Ferrari à Spa), faites sur le PC de jeu, lues ici depuis `E:\Diag` (non copiées dans le dépôt). Accord : « Oui, corrige ». Sauvegardes : `archive/avant_correctifs_essais_2026-12-11/` et `../DLL_Simhub/archive/rules_avant_correctifs_essais_2026-12-11.json`.
 - **Antiroulis sur l'iPad ne bougeaient pas** : le libellé du jeu (`VM_FRONT_ANTISWAY` : « P16 », « D-P2 ») reste celui du garage, le chiffre (`mFrontAntiSway`) suit le réglage (16 → 14). Le chiffre d'abord ; le libellé seulement à 0 (barre détachée) ou sans chiffre (`web/js/combine-tab-course.js`).
