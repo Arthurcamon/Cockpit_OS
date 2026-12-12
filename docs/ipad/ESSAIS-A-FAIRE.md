@@ -97,6 +97,14 @@
 - [ ] Continuer jusqu'au plafond de la séance (noter ce plafond), recevoir la drive-through.
 - [ ] La purger sans excès de vitesse.
 
+## Volant : essai de détection (sur le PC de jeu)
+Volant allumé, dans le dossier de l'application : `python tools/volant.py` ; appuyer sur les boutons voulus, puis Ctrl+C.
+- [ ] Le volant (ou la base) est dans la liste.
+- [ ] Chaque bouton voulu affiche « appuyé » puis « relâché », toujours avec le même numéro.
+- [ ] Recommencer avec Le Mans Ultimate au premier plan : les boutons s'affichent encore.
+- [ ] Choisir deux boutons qui ne servent à rien dans le jeu, et noter leurs numéros.
+- [ ] M'envoyer le compte rendu (`data/volant/essai_….txt`).
+
 ## Relecture des widgets (2026-12-12)
 - [ ] Après avoir doublé (ou été doublé), Devant / derrière ne dit pas « il reprend » à l'envers.
 - [ ] Voiture du même tour avec le leader entre vous : un écart en secondes, pas « +1 tour ».

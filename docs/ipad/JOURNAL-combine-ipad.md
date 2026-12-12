@@ -914,3 +914,15 @@ Plan : [PLAN-dash-simplifie-phase3.md](PLAN-dash-simplifie-phase3.md) (validé, 
 **Fichiers :** `core/engineer.py`, `core/standings.py`, `core/telemetry.py`, `core/widgets.py`, `web/js/endurance.js`, `web/js/combine-tab-course.js`, spec des widgets (ligne d'état), essais `test_standings`, `test_engineer_duel`, `test_engineer_race`, `test_widgets`, `test_lmu_dash`, `test_combine_bbx`.
 **Annuler :** recopier `archive/avant_relecture_widgets_2026-12-12/`.
 **Vérifications :** suite complète 39/39 ; rien n'a été essayé en jeu ni sur les tablettes.
+
+## Widgets de la Samsung, phase 4 : préparation du volant (2026-12-12)
+
+Demandée par l'utilisateur pendant que le PC de jeu est indisponible. **Seulement la détection** : rien n'est branché au serveur ni aux Réglages.
+
+- `core/wheel.py` : lecture passive des volants et manettes par « Raw Input » de Windows, décodage par les fonctions HID de Windows. Aucune dépendance nouvelle.
+- `tools/volant.py` : liste les volants vus, affiche chaque bouton appuyé, écrit un compte rendu dans `data/volant/` (hors Git).
+- **Choix :** Raw Input plutôt que la lecture « manette » simple de Windows (limitée à 32 boutons, insuffisant pour un volant) ; écoute en arrière-plan, jeu au premier plan.
+- **Vérifié ici :** `tests/test_wheel.py` (appuis et relâchements ; décodage relu sur le descripteur de 5 périphériques HID de ce PC ; ouverture et fermeture de l'écoute ; outil). **Aucun volant sur ce PC : la détection réelle reste à essayer.**
+- **Non lu :** les croix directionnelles (« hat »). Si une direction n'affiche rien pendant l'essai, le noter.
+- **Suite, après l'essai et accord :** choix des deux boutons dans Réglages (« Appuyez sur le bouton voulu »), appui = widget suivant, maintien = coup d'œil.
+- **Annuler :** supprimer `core/wheel.py`, `tools/volant.py`, `tests/test_wheel.py` et sa ligne dans `tests/run_all.py`.
