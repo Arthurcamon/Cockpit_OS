@@ -423,6 +423,207 @@ window.Endurance = (function () {
   }
   function renderClassement(d) { renderStd(d, kindOf(d)); }
 
+  // ── Widget Devant / derrière : la voiture de la catégorie juste devant et juste derrière (calculé par l'ingénieur) ──
+  function renderDuel(d) {
+    var du = eng(d).duel || null;
+    [['a', 'ahead', 'Devant'], ['b', 'behind', 'Derrière']].forEach(function (side) {
+      var k = 'en-du-' + side[0] + '-', o = du ? du[side[1]] : null, v = '--', u = '', sub = '', cls = '';
+      if (du && !o && du.pos) sub = side[1] === 'ahead' ? 'vous êtes en tête de la catégorie' : 'personne derrière vous';
+      else if (o && du.mode === 'best') {
+        if (isNum(o.diff)) { v = signed(o.diff, 1); u = 's'; cls = o.diff > 0.0005 ? 'is-red' : (o.diff < -0.0005 ? 'is-green' : ''); }
+        if (isNum(o.best)) sub = 'son meilleur tour : ' + lapTime(o.best);
+      } else if (o) {
+        if (o.laps > 0) { v = '+' + o.laps; u = o.laps > 1 ? 'tours' : 'tour'; }
+        else if (isNum(o.gap)) { v = comma(Math.max(o.gap, 0), 1); u = 's'; }
+        if (o.inPits) sub = 'au stand';
+        else if (isNum(o.closing)) {
+          var x = comma(Math.abs(o.closing), 1) + ' s par tour', closes = o.closing > 0;
+          if (Math.abs(o.closing) < 0.05) sub = 'écart stable';
+          else if (side[1] === 'ahead') { sub = (closes ? 'vous reprenez ' + x : 'il s\'éloigne de ' + x); cls = closes ? 'is-green' : 'is-red'; }
+          else { sub = (closes ? 'il reprend ' + x : 'vous le distancez de ' + x); cls = closes ? 'is-red' : 'is-green'; }
+        }
+      }
+      setText(k + 't', o ? side[2] + ' · P' + o.pos + ' ' + o.name : side[2]);
+      setText(k + 'v', v);
+      setText(k + 'u', u);
+      setText(k + 's', sub);
+      setCls($(k + 's'), 'en-du-s' + (cls ? ' ' + cls : ''));
+    });
+  }
+
+  // ── Widget Météo : pluie à venir, cinq prévisions, piste et air ──
+  function renderWeather(d) {
+    var w = d.weather || {}, s = d.session || {}, rain = eng(d).rain || null, bars = $('en-mt-bars').children, i;
+    var hero = '--', sub = '';
+    if (isNum(w.rainIntensity) && w.rainIntensity > 0) { hero = 'Pluie'; sub = 'en cours'; }
+    else if (rain && isNum(rain.seconds)) { hero = 'Pluie'; sub = 'dans ≈ ' + Math.max(1, Math.round(rain.seconds / 60)) + ' min'; }
+    else if (isNum(w.trackWetness) || isNum(w.n0Rain)) { hero = 'Sec'; sub = 'pas de pluie annoncée'; }
+    setText('en-mt-hero', hero);
+    setText('en-mt-sub', sub);
+    var minutes = w.sessionMinutes, gone = isNum(minutes) && minutes > 0 && isNum(s.timeLeftSeconds) ? minutes * 60 - s.timeLeftSeconds : null;
+    for (i = 0; i < 5; i++) {
+      var p = w['n' + i + 'Rain'], b = bars[i], label = '', pct = isNum(p) ? Math.round(p) + ' %' : '--';
+      if (gone !== null) {
+        var dt = minutes * 60 * i / 4 - gone;
+        label = i === 4 ? 'fin' : (dt < -30 ? 'passé' : (dt < 30 ? 'maintenant' : '+' + Math.max(1, Math.round(dt / 60)) + ' min'));
+      }
+      if (b.children[0].textContent !== pct) b.children[0].textContent = pct;
+      var h = (isNum(p) ? Math.max(4, Math.min(100, p)) * 2.2 : 0).toFixed(0) + 'px';
+      if (b.children[1]._h !== h) { b.children[1]._h = h; b.children[1].style.height = h; }
+      if (b.children[2].textContent !== label) b.children[2].textContent = label;
+    }
+    setText('en-mt-track', isNum(s.trackTemp) ? String(Math.round(s.trackTemp)) : '--');
+    setText('en-mt-air', isNum(s.airTemp) ? String(Math.round(s.airTemp)) : '--');
+    setText('en-mt-wet', isNum(w.trackWetness) ? String(Math.round(w.trackWetness)) : '--');
+    setText('en-mt-hour', s.timeOfDay ? String(s.timeOfDay) : '--');
+  }
+
+  // ── Widget Voiture : dégâts sur le schéma et points de pénalité ──
+  var CORNERS = [['FL', 'AVG'], ['FR', 'AVD'], ['RL', 'ARG'], ['RR', 'ARD']];
+  var DAMAGE_MIN = 0.02;                                  // même seuil que l'ingénieur
+  function renderCar(d) {
+    var dmg = d.damage || null, red = [], amber = [], body = false, i;
+    for (i = 0; i < CORNERS.length; i++) {
+      var code = CORNERS[i][0], fr = CORNERS[i][1], state = '';
+      if (dmg) {
+        var susp = dmg['susp' + code];
+        if (dmg['wheelOff' + code]) { red.push('Roue ' + fr + ' perdue'); state = 'is-bad'; }
+        else if (dmg['flat' + code]) { red.push('Pneu ' + fr + ' crevé'); state = 'is-bad'; }
+        if (isNum(susp) && susp >= DAMAGE_MIN) { amber.push('Suspension ' + fr + ' ' + Math.round(susp * 100) + ' %'); state = state || 'is-hit'; }
+      }
+      setCls($('en-car-' + code), 'en-car-part' + (state ? ' ' + state : ''));
+    }
+    if (dmg && isNum(dmg.aero) && dmg.aero >= DAMAGE_MIN) { amber.unshift('Carrosserie (aéro) ' + Math.round(dmg.aero * 100) + ' %'); body = true; }
+    if (dmg && dmg.partDetached) { amber.push('Pièce arrachée'); body = true; }
+    setCls($('en-car-body'), 'en-car-part' + (body ? ' is-hit' : ''));       // le jeu ne dit pas où : toute la carrosserie
+    var lines = red.map(function (t) { return [t, 'is-red']; }).concat(amber.map(function (t) { return [t, 'is-amber']; }));
+    if (!lines.length) lines = [[dmg ? 'Aucun dégât' : '--', '']];
+    if (lines.length > 6) lines = lines.slice(0, 5).concat([['+' + (lines.length - 5) + ' autres dégâts', 'is-amber']]);
+    var rows = $('en-car-list').children;
+    for (i = 0; i < rows.length; i++) {
+      setHidden(rows[i], !lines[i]);
+      if (!lines[i]) continue;
+      if (rows[i].textContent !== lines[i][0]) rows[i].textContent = lines[i][0];
+      setCls(rows[i], lines[i][1]);
+    }
+    var v = vals(d), pts = v.trackLimitPoints, max = v.trackLimitAllowed;
+    setText('en-car-pts', isNum(pts) ? trimmed(pts, 2).replace('.', ',') : '--');
+    setText('en-car-max', isNum(max) && max > 0 ? 'sur ' + trimmed(max, 2).replace('.', ',') : '');
+  }
+
+  // ═══ CARTE DU CIRCUIT ═══════════════════════════════════════════════════
+  // Le tracé est enregistré par le PC (core/track_map.py, /api/track-map) : points [x, z], l'indice = position sur la piste.
+  // Les voitures viennent de trackMap.opp* (positions 0-1) ; leur place et leur catégorie, du classement (même nom).
+  var MAP_COLOR = { HY: '#ed2630', P2: '#b061ff', P3: '#ffb020', GT3: '#3d8bff', GTE: '#2fd27a' };
+  var MAP_RETRY_MS = 5000;
+  var map = { name: '', points: null, asked: 0, busy: false, drawn: '', xy: null }, mapCars = {};
+
+  function askTrack(name) {
+    if (map.busy || Date.now() - map.asked < MAP_RETRY_MS || !window.fetch) return;
+    map.busy = true;
+    map.asked = Date.now();
+    fetch('/api/track-map?token=' + encodeURIComponent(window.AUTH_TOKEN || '') + '&track=' + encodeURIComponent(name))
+      .then(function (r) { return r.json(); })
+      .then(function (answer) {
+        map.busy = false;
+        if (name !== map.name || !answer || answer.status !== 'ready' || !answer.points || answer.points.length < 10) return;
+        map.points = answer.points;
+        render(lastData);
+      })
+      .catch(function () { map.busy = false; });
+  }
+  /* Tracé et ligne de départ, à la taille de la case ; refait seulement si le circuit ou la taille changent. */
+  function drawTrack(svg) {
+    var W = svg.clientWidth || 832, H = svg.clientHeight || 760, key = map.name + '|' + W + 'x' + H;
+    if (key === map.drawn) return;
+    map.drawn = key;
+    var pts = map.points, host = $('en-map-track'), M = 34, i, d = [];
+    var xs = pts.map(function (p) { return p[0]; }), zs = pts.map(function (p) { return p[1]; });
+    var minX = Math.min.apply(null, xs), minZ = Math.min.apply(null, zs);
+    var spanX = Math.max.apply(null, xs) - minX || 1, spanZ = Math.max.apply(null, zs) - minZ || 1;
+    var k = Math.min((W - 2 * M) / spanX, (H - 2 * M) / spanZ), ox = (W - k * spanX) / 2, oz = (H - k * spanZ) / 2;
+    // x vers la droite, z vers le bas : l'inverse donne un circuit en miroir
+    map.xy = function (p) { return [ox + (p[0] - minX) * k, oz + (p[1] - minZ) * k]; };
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    while (host.firstChild) host.removeChild(host.firstChild);
+    for (i = 0; i < pts.length; i++) { var q = map.xy(pts[i]); d.push((i ? 'L' : 'M') + q[0].toFixed(0) + ',' + q[1].toFixed(0)); }
+    var path = d.join(' ') + ' Z';
+    svgEl(host, 'path', { d: path, fill: 'none', stroke: '#2c2c2c', 'stroke-width': 24, 'stroke-linejoin': 'round' });
+    svgEl(host, 'path', { d: path, fill: 'none', stroke: '#8a8a86', 'stroke-width': 3, 'stroke-linejoin': 'round' });
+    var a = map.xy(pts[0]), b = map.xy(pts[Math.floor(pts.length / 100) + 1]), dx = b[0] - a[0], dy = b[1] - a[1], n = Math.sqrt(dx * dx + dy * dy) || 1;
+    svgEl(host, 'line', { x1: a[0] - dy / n * 26, y1: a[1] + dx / n * 26, x2: a[0] + dy / n * 26, y2: a[1] - dx / n * 26, stroke: '#f4f4f2', 'stroke-width': 7 });
+  }
+  function jsonList(v) {
+    if (typeof v !== 'string') return [];
+    try { var list = JSON.parse(v); return Array.isArray(list) ? list : []; } catch (err) { return []; }
+  }
+  /* Les voitures à montrer : [{key, pct, label, color, me, order}], vous en dernier (au-dessus). */
+  function mapList(d) {
+    var tm = d.trackMap || {}, pcts = jsonList(tm.oppPct), classes = jsonList(tm.oppClass), names = jsonList(tm.oppName);
+    var all = (d.standings || []).slice().sort(byPosition), byName = {}, rank = {}, mine = null, out = [], found = false, i, e, cat;
+    for (i = 0; i < all.length; i++) {
+      e = all[i];
+      if (!e) continue;
+      cat = catOf(e.vehicleClass);
+      rank[cat] = (rank[cat] || 0) + 1;                       // place dans la catégorie
+      byName[e.name] = { entry: e, cat: cat, rank: rank[cat] };
+      if (e.isPlayer) mine = byName[e.name];
+    }
+    for (i = 0; i < pcts.length; i++) {
+      var car = byName[names[i]] || null, me = !!(car && car.entry.isPlayer);
+      if (!isNum(pcts[i]) || pcts[i] < 0 || pcts[i] > 1 || (car && car.entry.inPits && !me)) continue;
+      cat = car ? car.cat : catOf(classes[i]);
+      found = found || me;
+      out.push({ key: names[i] || 'n' + i, pct: pcts[i], label: car ? String(car.rank) : '', me: me, color: MAP_COLOR[cat] || '#8a8a86',
+                 order: me ? 2 : (mine && cat === mine.cat ? 1 : 0) });
+    }
+    if (!found && isNum(tm.playerPct)) {                      // noms qui ne correspondent pas : votre propre position
+      out = out.filter(function (c) { return Math.abs(c.pct - tm.playerPct) > 0.001; });
+      out.push({ key: '(vous)', pct: tm.playerPct, label: mine ? String(mine.rank) : '', me: true, color: '', order: 2 });
+    }
+    return out.sort(function (a, b) { return a.order - b.order; });
+  }
+  function carNode(host, key) {
+    if (mapCars[key]) return mapCars[key];
+    var g = document.createElementNS(SVGNS, 'g');
+    var c = svgEl(g, 'circle', { r: 19, stroke: '#121212', 'stroke-width': 3 });
+    var t = svgEl(g, 'text', { y: 7, 'text-anchor': 'middle', 'font-size': 21, 'font-weight': 600 });
+    host.appendChild(g);
+    return (mapCars[key] = { g: g, c: c, t: t });
+  }
+  function paintCars(list) {
+    var host = $('en-map-cars'), seen = {}, i, key;
+    for (i = 0; i < list.length; i++) {
+      var car = list[i], n = carNode(host, car.key), f = car.pct * map.points.length, at = Math.floor(f) % map.points.length;
+      var a = map.points[at], b = map.points[(at + 1) % map.points.length], t = f - Math.floor(f);
+      var q = map.xy([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      seen[car.key] = true;
+      setAttr(n.g, 'display', 'inline');
+      setAttr(n.g, 'transform', 'translate(' + q[0].toFixed(0) + ',' + q[1].toFixed(0) + ')');
+      setCls(n.g, car.me ? 'is-me' : '');
+      setAttr(n.c, 'r', car.me ? 26 : 19);
+      setAttr(n.c, 'fill', car.me ? '#f4f4f2' : car.color);
+      setAttr(n.t, 'y', car.me ? 9 : 7);
+      setAttr(n.t, 'font-size', car.me ? 26 : 21);
+      setAttr(n.t, 'fill', car.me || car.color === '#ffb020' || car.color === '#2fd27a' ? '#0a0a0a' : '#ffffff');
+      if (n.t.textContent !== car.label) n.t.textContent = car.label;
+      if (host.children[i] !== n.g) host.insertBefore(n.g, host.children[i] || null);
+    }
+    for (key in mapCars) if (!seen[key]) setAttr(mapCars[key].g, 'display', 'none');
+  }
+  function renderMap(d) {
+    var panel = panels.carte, svg = $('en-map-svg');
+    if (!svg || !panel || panel.parentNode === $('en-pool')) return;           // rien à dessiner tant qu'elle n'est pas affichée
+    var name = String((d.session && d.session.trackName) || '');
+    if (name !== map.name) { map.name = name; map.points = null; map.asked = 0; map.drawn = ''; $('en-map-track').textContent = ''; }
+    if (name && !map.points) askTrack(name);
+    setHidden($('en-map-wait'), !!map.points);
+    setText('en-map-wait', name ? 'Tracé en cours d\'enregistrement, faites un tour' : '--');
+    if (!map.points) { paintCars([]); return; }
+    drawTrack(svg);
+    paintCars(mapList(d));
+  }
+
   // ═══ MIXEUR GLOBAL ═══════════════════════════════════════════════════════
   // (S2) Le lecteur et les colonnes de volume de la page Média d'Endurance sont retirés (l'iPad a son onglet Média,
   // l'onglet Deezer de la Samsung son lecteur). Ce qui reste ci-dessous est ce dont la NOTCH a besoin : état audio,
@@ -569,7 +770,7 @@ window.Endurance = (function () {
   }
 
   // Fonctions de rendu appelées à chaque trame de télémétrie (pendant LIVE seulement).
-  var RENDERERS = [renderHeader, renderEngineer, renderSituation, renderClassement, renderChrono, renderPace, renderEnergy];
+  var RENDERERS = [renderHeader, renderEngineer, renderSituation, renderClassement, renderChrono, renderPace, renderEnergy, renderMap, renderDuel, renderWeather, renderCar];
   var lastData = {}, warned = {};
   function render(d) {
     if (!initialized) return;

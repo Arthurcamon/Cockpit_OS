@@ -115,6 +115,47 @@
       <svg class="en-chart" id="en-pace-svg" viewBox="0 0 836 200" preserveAspectRatio="none" aria-hidden="true"></svg>
     </div>
 
+    <div class="en-w" data-w="carte">
+      <div class="en-wname en-lab">Carte</div>
+      <div class="en-map">
+        <svg id="en-map-svg" preserveAspectRatio="xMidYMid meet" aria-label="Circuit et voitures"><g id="en-map-track"></g><g id="en-map-cars"></g></svg>
+        <p class="en-map-wait" id="en-map-wait">--</p>
+      </div>
+    </div>
+    <div class="en-w" data-w="duel">
+      <div class="en-wname en-lab">Devant / derrière</div>
+      <div class="en-du">
+        <span class="en-lab" id="en-du-a-t">Devant</span>
+        <div class="en-du__gap"><span class="en-v" id="en-du-a-v">--</span><small id="en-du-a-u"></small></div>
+        <span class="en-du-s" id="en-du-a-s"></span>
+      </div>
+      <div class="en-du">
+        <span class="en-lab" id="en-du-b-t">Derrière</span>
+        <div class="en-du__gap"><span class="en-v" id="en-du-b-v">--</span><small id="en-du-b-u"></small></div>
+        <span class="en-du-s" id="en-du-b-s"></span>
+      </div>
+    </div>
+    <div class="en-w" data-w="meteo">
+      <div class="en-wname en-lab">Météo</div>
+      <div class="en-hero en-hero--meteo"><span class="en-v" id="en-mt-hero">--</span><small id="en-mt-sub"></small></div>
+      <div class="en-mt-bars" id="en-mt-bars"><div><span>--</span><i></i><small></small></div><div><span>--</span><i></i><small></small></div><div><span>--</span><i></i><small></small></div><div><span>--</span><i></i><small></small></div><div><span>--</span><i></i><small></small></div></div>
+      <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Piste</span><span><span class="en-v" id="en-mt-track">--</span><small>°C</small></span></div><div class="en-wcell"><span class="en-lab">Air</span><span><span class="en-v" id="en-mt-air">--</span><small>°C</small></span></div></div>
+      <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Piste mouillée</span><span><span class="en-v" id="en-mt-wet">--</span><small>%</small></span></div><div class="en-wcell"><span class="en-lab">Heure en jeu</span><span><span class="en-v" id="en-mt-hour">--</span></span></div></div>
+    </div>
+    <div class="en-w" data-w="voiture">
+      <div class="en-wname en-lab">Voiture</div>
+      <svg class="en-car" viewBox="0 0 500 540" preserveAspectRatio="xMidYMid meet" aria-label="Dégâts de la voiture">
+        <g class="en-car-part" id="en-car-body">
+          <path d="M150 74 L198 18 Q248 0 298 18 L346 74 Z"/>
+          <path d="M150 74 L346 74 L360 88 L366 228 L332 258 L332 316 L366 356 L360 494 L344 504 L152 504 L136 494 L130 356 L164 316 L164 258 L130 228 L136 88 Z"/>
+          <rect x="152" y="504" width="192" height="30" rx="10"/>
+        </g>
+        <path class="en-car-glass" d="M178 182 Q248 150 318 182 L338 338 Q248 368 158 338 Z"/>
+        <rect class="en-car-part" id="en-car-FL" x="30" y="90" width="80" height="118" rx="18"/><rect class="en-car-part" id="en-car-FR" x="390" y="90" width="80" height="118" rx="18"/><rect class="en-car-part" id="en-car-RL" x="30" y="362" width="80" height="118" rx="18"/><rect class="en-car-part" id="en-car-RR" x="390" y="362" width="80" height="118" rx="18"/>
+      </svg>
+      <div class="en-car-list" id="en-car-list"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="en-wcell en-car-pen"><span class="en-lab">Points de pénalité (limites de piste)</span><span><span class="en-v" id="en-car-pts">--</span><small id="en-car-max"></small></span></div>
+    </div>
     <div class="en-w" data-w="energie">
       <div class="en-wname en-lab">Énergie</div>
       <div class="en-hero en-hero--nrg"><span class="en-v" id="en-nrg-laps">--</span><small id="en-nrg-unit">tours</small></div>

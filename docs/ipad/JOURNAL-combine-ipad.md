@@ -29,7 +29,7 @@
 | C3 | Samsung : le clavier ne rétrécit plus l'app | ✅ faite, à essayer | 2026-11-26 |
 | C4 | Touches de la button box réglables depuis la Samsung | ✅ faite, à essayer | 2026-11-26 |
 
-**Prochaine action (2026-12-12) :** essai en jeu de la phase 1 des widgets et du tour annulé, puis phase 2 (carte du circuit) après accord. Attendus de l'utilisateur : la liste des puissances en kW de la carte moteur (Alpine, Ferrari) ; le dossier `data\diag` de la course (bilan de relais absent) ; « 7 tours · P18 · 3 arrêts » était-il juste ; la voix a-t-elle été entendue. Phase 7 (seuils) : attendre l'accord. Liste : [ESSAIS-A-FAIRE.md](ESSAIS-A-FAIRE.md).
+**Prochaine action (2026-12-12) :** essai en jeu des widgets (phases 1 à 3) et du tour annulé, puis phase 4 (boutons du volant, essai de détection sur le PC de jeu) après accord. Attendus de l'utilisateur : la liste des puissances en kW de la carte moteur (Alpine, Ferrari) ; le dossier `data\diag` de la course (bilan de relais absent) ; « 7 tours · P18 · 3 arrêts » était-il juste ; la voix a-t-elle été entendue. Phase 7 (seuils) : attendre l'accord. Liste : [ESSAIS-A-FAIRE.md](ESSAIS-A-FAIRE.md).
 
 ## Phase 0 — 2026-11-20
 - Analyse du code seulement : **aucun fichier de l'app modifié**.
@@ -784,6 +784,28 @@ Plan : [PLAN-dash-simplifie-phase2.md](PLAN-dash-simplifie-phase2.md) (validé, 
 - **Choix faits en route :** position et place dans le classement = **dans la catégorie** (spec « classement de la catégorie ») ; sans classement, repli sur la position générale du jeu. Pas de « Conseil » dans la situation Pluie (l'ingénieur n'en donne pas encore) : à la place « Piste mouillée » et « Vos pneus ». Écart « +1,2 » en orange seulement pour la voiture juste derrière vous à moins d'1 s. « Au stand : réparer » : « N/A » ou vide = « -- » ; textes « no / not / non / ne pas / aucun » = non (libellés exacts du menu **à vérifier sur un relevé**). Classe CSS du séparateur `en-rsep` (l'ancienne `en-sep` existait déjà).
 - **Tests :** nouveau `test_engineer_situation` ; `test_lmu_dash` réécrit (trois pages, catégories, situations, bandeaux, libellés ≥ 20 px, rien de coupé, animation) ; `test_new_data` (règles `pitMenu`), `test_endurance_s2` (plus de « Touches »), `test_endurance_r3b` (partie serveur seulement) adaptés. Captures : `tests/.output/lmu-*.png`.
 - **Annuler :** recopier `archive/avant_simplifie_phase2_2026-12-11/` (dont `tests/`) et la sauvegarde des règles ; supprimer `tests/test_engineer_situation.py` et sa ligne dans `tests/run_all.py`.
+## Widgets de la Samsung, phase 3 : Devant / derrière, Météo, Voiture — 2026-12-12 (codée, à essayer)
+Accord : « Oui, code ». Sauvegarde : `archive/avant_widgets_phase3_2026-12-12/`.
+- **Devant / derrière** (calculé par `core/engineer.py`, champ `duel`) : voisins de la catégorie. Course : écart (`gapLeader`) et tendance par tour sur 3 tours bouclés au plus ; un arrêt efface l'historique ; écart franchement négatif = « -- ». Essais et qualif : leurs meilleurs tours face au vôtre.
+- **Météo** : « Pluie dans ≈ N min » (champ `rain`, même seuil de 30 % que le message), « en cours », sinon « Sec » ; cinq prévisions, piste, air, mouillage, heure en jeu.
+- **Voiture** : roues en rouge (crevée, perdue) ou orange (suspension) ; le jeu donne la carrosserie en un seul chiffre (`aero`), sans dire où : toute la carrosserie devient orange. Seuil 2 %. Points de pénalité « x sur 5 ».
+- **Réglages** : lignes resserrées pour que les sept widgets tiennent sans défiler.
+- **Jamais vus en jeu :** pluie, dégâts (les relevés sont au sec et sans choc) ; écarts en course (aucun relevé de course sur ce PC).
+- **Fichiers :** `core/widgets.py`, `core/engineer.py`, `web/tabs/endurance.html`, `web/js/endurance.js`, `web/css/endurance.css`, `web/css/nothing.css`, `web/js/settings-widgets.js`, `assets/widgets/{duel,meteo,voiture}.png` ; tests `test_engineer_duel.py` (nouveau), `test_widgets.py`, `test_widgets_settings.py`, `test_lmu_dash.py`, `run_all.py`.
+- **Annuler :** recopier la sauvegarde, supprimer les vignettes et le nouveau test.
+- **Vérifications :** suite complète 39/39 ; rien de nouveau dans `data/`.
+- **Vu en passant :** un enregistrement de la sélection a échoué une fois pendant les tests (`WinError 5`, dossier synchronisé par OneDrive) : sans gravité, à surveiller sur le PC de jeu.
+
+## Widgets de la Samsung, phase 2 : la carte — 2026-12-12 (codée, à essayer)
+Accord : « Oui, version A » (toutes les voitures numérotées ; maquette `maquette/widgets-2026-12/6-carte-spa.png`). Sauvegarde : `archive/avant_widgets_phase2_2026-12-12/`.
+- **Carte** : tracé de `core/track_map.py` (`/api/track-map`, redemandé toutes les 5 s tant qu'il n'est pas prêt), ligne de départ, voitures de `trackMap.opp*` rapprochées du classement par le nom. Numéro = place dans la catégorie ; vous en blanc, au-dessus. Aux stands : masquées (sauf vous). Noms qui ne correspondent pas : votre position vient de `playerPct`.
+- **Orientation** : x vers la droite, z vers le bas. L'inverse donne un circuit en miroir (vérifié : Bahreïn, Paul Ricard, Silverstone, Spa).
+- **Choix à corriger si besoin :** couleurs Hypercar rouge, GT3 bleu (le classement montre les GT3 en blanc, pris ici par vous), LMP2 violet, LMP3 orange, GTE vert.
+- **Vérifié** avec une trame réelle de la séance d’essais à Spa (24 voitures en piste). Fluidité à juger sur la tablette.
+- **Fichiers :** `core/widgets.py`, `web/tabs/endurance.html`, `web/js/endurance.js`, `web/css/endurance.css`, `web/js/settings-widgets.js`, `assets/widgets/carte.png` ; tests `test_widgets.py`, `test_widgets_settings.py`, `test_lmu_dash.py`.
+- **Vérifications :** suite complète 38/38 ; rien de nouveau dans `data/`.
+- **Annuler :** recopier la sauvegarde, supprimer la vignette.
+
 ## Widgets de la Samsung, phase 1 — 2026-12-12 (codée, à essayer)
 Accord : « Oui, code ». Plan : [PLAN-widgets-samsung.md](PLAN-widgets-samsung.md). Sauvegarde : `archive/avant_widgets_phase1_2026-12-12/`.
 - **Une page** : plus de pages Course / Qualif / Essais ; la séance du jeu donne le nom en tête et les colonnes du classement. Deux emplacements : Classement, Chrono, Énergie.

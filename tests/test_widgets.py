@@ -22,7 +22,7 @@ def side(w, name):
     return w.state()["sides"][name]
 
 
-check(AVAILABLE == ("classement", "chrono", "energie"), "phase 1 : trois widgets")
+check(AVAILABLE == ("classement", "chrono", "energie", "carte", "duel", "meteo", "voiture"), "phase 3 : sept widgets")
 w = fresh()
 st = w.state()
 check(st["type"] == "widgets.state" and st["available"] == list(AVAILABLE), "forme de l'état")
@@ -31,22 +31,26 @@ check(side(w, "right") == {"active": list(AVAILABLE), "start": "classement", "qu
 
 # ── Défilement : le widget de l'autre côté est sauté ──
 check(w.next("left")["sides"]["left"]["shown"] == "energie", "gauche : chrono → énergie")
-check(w.next("left")["sides"]["left"]["shown"] == "chrono", "gauche : énergie → chrono (classement, à droite, est sauté)")
+check(w.next("left")["sides"]["left"]["shown"] == "carte", "gauche : énergie → carte")
+check([w.next("left")["sides"]["left"]["shown"] for _ in range(4)] == ["duel", "meteo", "voiture", "chrono"], "gauche : devant/derrière, météo, voiture, puis chrono (classement, à droite, est sauté)")
 check(w.next("right")["sides"]["right"]["shown"] == "energie", "droite : classement → énergie (chrono, à gauche, est sauté)")
 
 # ── Actif ──
 w = fresh()
 w.choose("left", "chrono", "active", False)
-check(side(w, "left")["shown"] == "energie" and side(w, "left")["start"] == "energie" and side(w, "left")["active"] == ["classement", "energie"],
+check(side(w, "left")["shown"] == "energie" and side(w, "left")["start"] == "energie" and side(w, "left")["active"] == ["classement", "energie", "carte", "duel", "meteo", "voiture"],
       f"décocher le widget affiché et « au départ » : passe à l'actif suivant ({side(w, 'left')})")
 w.choose("left", "classement", "active", False)
+w.choose("left", "carte", "active", False)
+for other in ("duel", "meteo", "voiture"):
+    w.choose("left", other, "active", False)
 w.choose("left", "energie", "active", False)
 check(side(w, "left")["active"] == ["energie"], "le dernier actif d'un côté ne se décoche pas")
 check(w.next("left")["sides"]["left"]["shown"] == "energie", "un seul actif : le toucher ne change rien")
 
 w = fresh()
 for name in ("left", "right"):
-    for other in ("classement", "energie"):
+    for other in ("classement", "energie", "carte", "duel", "meteo", "voiture"):
         w.choose(name, other, "active", False)
 check(side(w, "left")["shown"] == "chrono" and side(w, "right")["shown"] not in (None, "chrono"),
       f"même widget seul actif des deux côtés : jamais deux fois, jamais vide ({side(w, 'left')['shown']}, {side(w, 'right')['shown']})")
@@ -75,7 +79,7 @@ check(side(w, "left")["quick"] is None, "coup d'œil retiré")
 # ── Demandes inconnues, fichier ──
 w = fresh()
 before = w.state()
-for args in (("middle", "chrono", "active", False), ("left", "meteo", "active", False), ("left", "chrono", "nimporte", True), ("left", "chrono", "active", "non")):
+for args in (("middle", "chrono", "active", False), ("left", "radar", "active", False), ("left", "chrono", "nimporte", True), ("left", "chrono", "active", "non")):
     w.choose(*args)
 w.next("middle")
 check(w.state() == before, "côté, widget, champ ou valeur inconnus : rien ne change")
@@ -86,7 +90,7 @@ w.choose("right", "chrono", "active", False)
 w.choose("right", "energie", "quick", True)
 w.next("left")
 again = Widgets(PATH)
-check(side(again, "left")["start"] == "energie" and side(again, "left")["shown"] == "energie" and side(again, "right")["active"] == ["classement", "energie"]
+check(side(again, "left")["start"] == "energie" and side(again, "left")["shown"] == "energie" and side(again, "right")["active"] == ["classement", "energie", "carte", "duel", "meteo", "voiture"]
       and side(again, "right")["quick"] == "energie", f"relecture : même sélection, affiché = au départ ({again.state()['sides']})")
 PATH.write_text("{abîmé", encoding="utf-8")
 check(Widgets(PATH).state() == before, "fichier abîmé : valeurs par défaut")

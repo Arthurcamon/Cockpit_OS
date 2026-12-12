@@ -1,9 +1,10 @@
-"""Dash « Le Mans Ultimate » de la Samsung : une page, deux emplacements à widgets (Classement, Chrono, Énergie),
+"""Dash « Le Mans Ultimate » de la Samsung : une page, deux emplacements à widgets (les sept widgets),
 situations du bloc gauche (Rentrez, Dégâts, Pluie, départ, relais) et bandeaux (drapeaux, limiteur, pénalité).
 Specs : docs/ipad/SPEC-widgets-samsung.md, SPEC-dash-simplifie-LMU.md § 4. Trames factices (Endurance.paint) : aucun jeu requis.
 Captures dans tests/.output/lmu-*.png.
 """
 import json
+import math
 
 from playwright.sync_api import sync_playwright
 
@@ -39,6 +40,18 @@ def frame(kind="Race", message=("arret", "white", "Rentrez dans 6 tours, à la f
     return f
 
 
+# Carte : un circuit rond, départ à droite, parcouru vers le bas puis vers la gauche (z croissant = vers le bas de l'écran)
+TRACK = [[round(500 * math.cos(2 * math.pi * i / 400), 2), round(500 * math.sin(2 * math.pi * i / 400), 2)] for i in range(400)]
+
+
+def track_map(mine=0.25, names=None, **extra):
+    pcts = [mine if i == ME else (i * 0.04 + 0.01) % 1 for i in range(24)]
+    f = frame(**extra)
+    f["trackMap"] = {"playerPct": mine, "playerX": 0, "playerZ": 500, "oppPct": json.dumps(pcts),
+                     "oppClass": json.dumps([e["vehicleClass"] for e in STANDINGS]), "oppName": json.dumps(names or NAMES)}
+    f["session"]["trackName"] = "Circuit d'essai"
+    return f
+
 
 errors = []
 with sync_playwright() as p:
@@ -47,6 +60,13 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     page.on("console", lambda m: m.type == "warning" and "[Endurance]" in m.text and errors.append(m.text))
     page.route("**/shortcuts/**", lambda r: r.fulfill(status=200, body="{}"))
+    asked, ready = [], [False]                                    # tracé : « en cours d'enregistrement » puis prêt
+
+    def track_api(route):
+        asked.append(route.request.url)
+        body = {"status": "ready", "points": TRACK} if ready[0] else {"status": "recording", "progress": 0.4, "points": []}
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+    page.route("**/api/track-map*", track_api)
     page.goto(f"{BASE}/?token={TOKEN}")
     page.wait_for_selector('.tab-nav__btn[data-tab=automobile]', timeout=15000)
     page.click('.tab-nav__btn[data-tab=automobile]')
@@ -59,8 +79,8 @@ with sync_playwright() as p:
         ev("(f) => Endurance.paint(f)", f); page.wait_for_timeout(150)
 
     def widgets(left="chrono", right="classement", active=None, quick=(None, None)):
-        side = lambda shown, q: {"active": active or ["classement", "chrono", "energie"], "start": shown, "quick": q, "shown": shown}
-        msg = {"type": "widgets.state", "available": ["classement", "chrono", "energie"], "sides": {"left": side(left, quick[0]), "right": side(right, quick[1])}}
+        side = lambda shown, q: {"active": active or ["classement", "chrono", "energie", "carte", "duel", "meteo", "voiture"], "start": shown, "quick": q, "shown": shown}
+        msg = {"type": "widgets.state", "available": ["classement", "chrono", "energie", "carte", "duel", "meteo", "voiture"], "sides": {"left": side(left, quick[0]), "right": side(right, quick[1])}}
         ev("(m) => handleMessage(m)", msg); page.wait_for_timeout(150)
 
     def shown():
@@ -111,7 +131,7 @@ with sync_playwright() as p:
     check([text("en-stype"), text("en-s-tl"), text("en-s-lapn") + text("en-s-laps"), text("en-s-lapl")] == ["Course", "0:38:12", "12/33", "tour"],
           f"course : en-tête ({text('en-stype')}, {text('en-s-tl')}, {text('en-s-lapn')}{text('en-s-laps')})")
     check(ev("document.getElementById('en-stype').tagName") != "BUTTON", "le nom de la séance n'est plus un bouton")
-    check(shown() == ["chrono", "classement"] and dots("left") == [0, 1, 0] and dots("right") == [1, 0, 0], f"deux emplacements et leurs points ({shown()} {dots('left')} {dots('right')})")
+    check(shown() == ["chrono", "classement"] and dots("left") == [0, 1, 0, 0, 0, 0, 0] and dots("right") == [1, 0, 0, 0, 0, 0, 0], f"deux emplacements et leurs points ({shown()} {dots('left')} {dots('right')})")
     check(text("en-eng-title") == "Rentrez dans 6 tours, à la fin du tour 18" and not visible("en-alert"), "message de l'ingénieur : titre seul, sans bandeau")
     check(text("en-s-posn") == "P9" and text("en-s-total") == "/18 · +33,6 s du leader", f"position dans la catégorie ({text('en-s-posn')} {text('en-s-total')})")
     r = rows()
@@ -164,7 +184,7 @@ with sync_playwright() as p:
     # ── Énergie ──
     widgets("energie", "classement")
     render(frame())
-    check(shown() == ["energie", "classement"] and dots("left") == [0, 0, 1], f"le panneau suit widgets.state ({shown()})")
+    check(shown() == ["energie", "classement"] and dots("left") == [0, 0, 1, 0, 0, 0, 0], f"le panneau suit widgets.state ({shown()})")
     got = [text(x) for x in ("en-nrg-laps", "en-nrg-unit", "en-nrg-cap", "en-nrg-ve", "en-nrg-l", "en-nrg-uve", "en-nrg-ul", "en-nrg-fin", "en-nrg-when")]
     check(got == ["6,4", "tours · 12 min", "Énergie virtuelle", "41", "16,9", "2,9", "2,64", "remplir à 46 %", "arrêt à la fin du tour 18"], f"énergie avec VE ({got})")
     check(ev("document.getElementById('en-nrg-bar').style.width") == "41%" and "is-amber" in cls("en-nrg-finc"), "jauge à 41 %, arrêt prévu en ambre")
@@ -207,15 +227,140 @@ with sync_playwright() as p:
 
     # ── Les six couples gauche / droite : rien de coupé ──
     bad = []
-    for left in ("classement", "chrono", "energie"):
-        for right in ("classement", "chrono", "energie"):
+    for left in ("classement", "chrono", "energie", "carte", "duel", "meteo", "voiture"):
+        for right in ("classement", "chrono", "energie", "carte", "duel", "meteo", "voiture"):
             if left != right:
                 widgets(left, right); render(eco)
                 if shown() != [left, right] or overflow():
                     bad.append((left, right, shown(), overflow()))
     check(not bad, f"tous les couples tiennent à l'écran ({bad[:2]})")
     widgets()
-    check(not ev("!!document.getElementById('en-keys') || !!document.getElementById('en-map')"), "plus de bouton « Touches » ni de carte")
+    check(not ev("!!document.getElementById('en-keys')"), "plus de bouton « Touches »")
+
+    # ── Carte du circuit ──
+    def cars():
+        return ev("""[...document.querySelectorAll('#en-map-cars > g')].filter(g => g.getAttribute('display') !== 'none').map(g => { const c = g.querySelector('circle'), r = c.getBoundingClientRect();
+            return {n: g.querySelector('text').textContent, fill: c.getAttribute('fill'), me: g.getAttribute('class') === 'is-me', x: r.left + r.width / 2, y: r.top + r.height / 2}; })""")
+
+    widgets("carte", "classement")
+    render(track_map()); page.wait_for_timeout(200)
+    check(shown()[0] == "carte" and visible("en-map-wait") and text("en-map-wait") == "Tracé en cours d'enregistrement, faites un tour" and not cars(),
+          f"circuit pas encore enregistré ({text('en-map-wait')})")
+    render(track_map()); page.wait_for_timeout(150)
+    mine = lambda: [u for u in asked if "track=Circuit" in u]
+    check(len(mine()) == 1 and "token=" in mine()[0], f"une seule demande tant que la précédente est récente ({len(mine())})")
+    ready[0] = True
+    page.wait_for_timeout(5200)
+    render(track_map()); page.wait_for_timeout(300); render(track_map())
+    check(len(mine()) == 2 and not visible("en-map-wait") and len(cars()) == 23, f"tracé prêt : 23 voitures, celle aux stands masquée ({len(mine())} {len(cars())})")
+    got = cars()
+    me = [c for c in got if c["me"]]
+    check(len(me) == 1 and me[0]["n"] == "9" and me[0]["fill"] == "#f4f4f2" and got[-1]["me"], f"vous : blanc, 9e de la catégorie, au-dessus des autres ({me})")
+    check(sorted(int(c["n"]) for c in got if c["fill"] == "#3d8bff") == [1, 2, 3, 4, 5, 6] and len([c for c in got if c["fill"] == "#ed2630"]) == 16,
+          "toutes numérotées par catégorie : Hypercar en rouge, GT3 en bleu")
+    frame_box = ev("(() => { const r = document.getElementById('en-map-svg').getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom]; })()")
+    mid = ((frame_box[0] + frame_box[1]) / 2, (frame_box[2] + frame_box[3]) / 2)
+    check(abs(me[0]["x"] - mid[0]) < 3 and me[0]["y"] > mid[1] + 200, f"à un quart de tour : en bas (pas de circuit en miroir) ({me[0]['x']:.0f}, {me[0]['y']:.0f})")
+    check(all(frame_box[0] <= c["x"] <= frame_box[1] and frame_box[2] <= c["y"] <= frame_box[3] for c in got), "toutes les voitures dans la carte")
+    render(track_map(mine=0.75))
+    moved = [c for c in cars() if c["me"]][0]
+    check(moved["y"] < mid[1] - 200, f"la voiture avance sur le tracé ({moved['y']:.0f})")
+    check(not overflow() and not small_labels(), f"carte : rien de coupé ({overflow()} {small_labels()})")
+    shot("carte-classement")
+    pitted = track_map()
+    pitted["standings"][ME]["inPits"] = True
+    render(pitted)
+    check([c["n"] for c in cars() if c["me"]] == ["9"], "vous restez affiché aux stands")
+    render(track_map(names=["?"] * 24))
+    me = [c for c in cars() if c["me"]]
+    check(len(me) == 1 and me[0]["y"] > mid[1] + 200, f"noms inconnus : vous êtes placé par votre propre position ({me})")
+    render({})
+    check(not cars(), "sans données : aucune voiture")
+    widgets()
+
+    # ── Devant / derrière ──
+    def duel(**kw):
+        f = frame()
+        f["engineer"]["duel"] = dict({"mode": "gap", "pos": 9,
+                                      "ahead": {"pos": 8, "name": "E. Lindqvist", "inPits": False, "gap": 1.42, "laps": 0, "closing": 0.3},
+                                      "behind": {"pos": 10, "name": "J. Moreau", "inPits": False, "gap": 0.8, "laps": 0, "closing": 0.2}}, **kw)
+        return f
+
+    def two():
+        return [[text("en-du-" + s + "-" + k) for k in ("t", "v", "u", "s")] + [cls("en-du-" + s + "-s")] for s in ("a", "b")]
+
+    widgets("duel", "classement")
+    render(duel())
+    check(shown()[0] == "duel" and two() == [["Devant · P8 E. Lindqvist", "1,4", "s", "vous reprenez 0,3 s par tour", "en-du-s is-green"],
+                                            ["Derrière · P10 J. Moreau", "0,8", "s", "il reprend 0,2 s par tour", "en-du-s is-red"]], f"écarts et tendance ({two()})")
+    check(not overflow() and not small_labels(), f"devant / derrière : rien de coupé ({overflow()} {small_labels()})")
+    shot("duel-meteo-avant")
+    render(duel(ahead={"pos": 8, "name": "E. Lindqvist", "inPits": False, "gap": 2.0, "laps": 0, "closing": -0.2},
+                behind={"pos": 10, "name": "J. Moreau", "inPits": False, "gap": 3.0, "laps": 0, "closing": -0.4}))
+    check([x[3] for x in two()] == ["il s'éloigne de 0,2 s par tour", "vous le distancez de 0,4 s par tour"] and "is-red" in two()[0][4] and "is-green" in two()[1][4],
+          f"sens inverse ({[x[3] for x in two()]})")
+    render(duel(ahead={"pos": 8, "name": "E. Lindqvist", "inPits": True, "gap": 12.0, "laps": 0, "closing": None},
+                behind={"pos": 10, "name": "J. Moreau", "inPits": False, "gap": None, "laps": 1, "closing": None}))
+    check([x[1:4] for x in two()] == [["12,0", "s", "au stand"], ["+1", "tour", ""]], f"au stand, un tour d'écart ({two()})")
+    render(duel(ahead={"pos": 8, "name": "E. Lindqvist", "inPits": False, "gap": 1.0, "laps": 0, "closing": 0.01}, behind=None))
+    check(two()[0][3] == "écart stable" and two()[1][:4] == ["Derrière", "--", "", "personne derrière vous"], f"stable ; dernier de la catégorie ({two()})")
+    render(duel(pos=1, ahead=None))
+    check(two()[0][:4] == ["Devant", "--", "", "vous êtes en tête de la catégorie"], f"en tête ({two()[0]})")
+    render(duel(mode="best", ahead={"pos": 8, "name": "E. Lindqvist", "inPits": False, "best": 110.9, "diff": 0.784},
+                behind={"pos": 10, "name": "J. Moreau", "inPits": False, "best": 112.0, "diff": -0.316}))
+    check([x[1:4] for x in two()] == [["+0,8", "s", "son meilleur tour : 1:50.900"], ["−0,3", "s", "son meilleur tour : 1:52.000"]]
+          and "is-red" in two()[0][4] and "is-green" in two()[1][4], f"essais et qualif : meilleurs tours ({two()})")
+    check(not overflow(), f"meilleurs tours : rien de coupé ({overflow()})")
+    render({})
+    check([x[1:4] for x in two()] == [["--", "", ""], ["--", "", ""]], f"sans données ({two()})")
+
+    # ── Météo ──
+    def sky():
+        bars = ev("[...document.querySelectorAll('#en-mt-bars > div')].map(d => d.children[0].textContent + '/' + d.children[2].textContent)")
+        return [text("en-mt-hero"), text("en-mt-sub")], bars, [text("en-mt-" + k) for k in ("track", "air", "wet", "hour")]
+
+    widgets("meteo", "duel")
+    w1 = frame()
+    w1["weather"].update(n0Rain=5, n1Rain=10, n2Rain=35, n3Rain=70, n4Rain=60, sessionMinutes=60, rainIntensity=0, trackWetness=0)
+    w1["session"].update(timeLeftSeconds=3600, timeOfDay="16:48", airTemp=24.4, trackTemp=31.2)
+    w1["engineer"]["rain"] = {"seconds": 1800, "chance": 35}
+    w1["engineer"]["duel"] = duel()["engineer"]["duel"]
+    render(w1)
+    check(sky() == (["Pluie", "dans ≈ 30 min"], ["5 %/maintenant", "10 %/+15 min", "35 %/+30 min", "70 %/+45 min", "60 %/fin"], ["31", "24", "0", "16:48"]), f"pluie annoncée ({sky()})")
+    check(not overflow() and not small_labels(), f"météo : rien de coupé ({overflow()} {small_labels()})")
+    shot("meteo-duel")
+    w1["engineer"]["rain"] = None
+    render(w1)
+    check(sky()[0] == ["Sec", "pas de pluie annoncée"], f"sec ({sky()[0]})")
+    w1["weather"].update(rainIntensity=20, trackWetness=35)
+    render(w1)
+    check(sky()[0] == ["Pluie", "en cours"] and sky()[2][2] == "35", f"il pleut ({sky()[0]})")
+    render({})
+    check(sky() == (["--", ""], ["--/"] * 5, ["--"] * 4), f"sans données ({sky()})")
+
+    # ── Voiture : dégâts et points de pénalité ──
+    def parts():
+        return {p: ev("(i) => document.getElementById(i).getAttribute('class')", "en-car-" + p).replace("en-car-part", "").strip() for p in ("body", "FL", "FR", "RL", "RR")}
+
+    def notes():
+        return ev("[...document.querySelectorAll('#en-car-list > span')].filter(e => e.getClientRects().length).map(e => e.textContent + '|' + e.className)")
+
+    widgets("voiture", "energie")
+    v1 = frame(damage={"aero": 0.35, "flatRL": True, "suspFR": 0.44, "partDetached": False})
+    v1["engineer"]["values"].update(trackLimitPoints=1.5, trackLimitAllowed=5.0)
+    render(v1)
+    check(parts() == {"body": "is-hit", "FL": "", "FR": "is-hit", "RL": "is-bad", "RR": ""}, f"schéma : carrosserie et roues ({parts()})")
+    check(notes() == ["Pneu ARG crevé|is-red", "Carrosserie (aéro) 35 %|is-amber", "Suspension AVD 44 %|is-amber"], f"liste des dégâts ({notes()})")
+    check([text("en-car-pts"), text("en-car-max")] == ["1,5", "sur 5"], f"points de pénalité ({text('en-car-pts')} {text('en-car-max')})")
+    check(not overflow() and not small_labels(), f"voiture : rien de coupé ({overflow()} {small_labels()})")
+    shot("voiture-energie")
+    render(frame(damage={"aero": 0.5, "wheelOffFL": True, "flatFL": True, "flatFR": True, "flatRL": True, "flatRR": True, "suspFL": 0.5, "suspRR": 0.2, "partDetached": True}))
+    check(parts()["FL"] == "is-bad" and len(notes()) <= 6 and notes()[0].startswith("Roue AVG perdue") and not overflow(), f"tout cassé : roue perdue d'abord, rien de coupé ({notes()})")
+    render(frame(damage={"aero": 0}))
+    check(set(parts().values()) == {""} and notes() == ["Aucun dégât|"] and text("en-car-pts") == "0", f"voiture intacte ({notes()} {text('en-car-pts')})")
+    render({})
+    check(notes() == ["--|"] and [text("en-car-pts"), text("en-car-max")] == ["--", ""], "sans données")
+    widgets()
 
     # ── Autres catégories ──
     lmp2 = frame(fuel={"liters": 16.9, "ersPercent": 0, "maxCapacity": 90})

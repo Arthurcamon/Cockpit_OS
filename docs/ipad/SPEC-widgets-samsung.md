@@ -29,7 +29,8 @@ La disposition « ingénieur en haut, deux emplacements dessous » est validée 
 **Widgets en plus, retenus :**
 - **Devant / derrière :** les deux voitures de votre catégorie autour de vous, écart en grand, gain ou perte par tour.
 - **Météo :** pluie dans combien de temps, les cinq prévisions, piste, air, mouillage, heure en jeu.
-- **Voiture :** un schéma de la voiture avec les dégâts (orange = touché, rouge = crevaison ou roue perdue) et le nombre de points de pénalité pris. Rien d'autre.
+- **Voiture :** un schéma de la voiture avec les dégâts (orange = touché, rouge = crevaison ou roue perdue) et le nombre de points de pénalité pris. Rien d'autre. (Codé : la carrosserie n'a pas de zone, elle se colore en entier.)
+- En essais et qualif, **Devant / derrière** compare les meilleurs tours (choix pris à la phase 3).
 
 ## 4. Sélection des widgets (ajoutée le 2026-12-12, d'après la photo de l'utilisateur)
 Dans les **Réglages** de la Samsung, une page « Widgets » : une ligne par widget avec sa vignette, et pour chaque côté trois réglages. Maquette : `maquette/widgets-2026-12/5-selection.png`.

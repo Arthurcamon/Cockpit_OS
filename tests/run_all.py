@@ -30,7 +30,7 @@ SUITES = [
     "test_engineer_fuel.py",
     "test_engineer_delta.py",
     "test_engineer_race.py",
-    "test_engineer_start.py",
+    "test_engineer_start.py", "test_engineer_duel.py",
     "test_voice.py",
     "test_setup_memory.py",
     "test_diag_probe.py",

@@ -7,7 +7,8 @@
 'use strict';
 
 window.WidgetsSettings = (function () {
-  var NAMES = { classement: 'Classement', chrono: 'Chrono', energie: 'Énergie' };
+  var NAMES = { classement: 'Classement', chrono: 'Chrono', energie: 'Énergie', carte: 'Carte',
+                duel: 'Devant / derrière', meteo: 'Météo', voiture: 'Voiture' };
   var SIDES = ['left', 'right'], SIDE_NAMES = { left: 'gauche', right: 'droite' };
   var FIELDS = [['active', 'Actif'], ['start', 'Au départ'], ['quick', 'Coup d\'œil']];
   var built = '';                 // liste des widgets déjà dessinée

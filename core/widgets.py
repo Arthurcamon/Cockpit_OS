@@ -16,7 +16,7 @@ from core.logger import get_logger
 
 logger = get_logger(__name__)
 
-AVAILABLE = ("classement", "chrono", "energie")       # les phases suivantes ajoutent carte, devant, meteo, voiture
+AVAILABLE = ("classement", "chrono", "energie", "carte", "duel", "meteo", "voiture")       # les phases suivantes ajoutent carte, devant, meteo, voiture
 SIDES = ("left", "right")
 DEFAULT_START = {"left": "chrono", "right": "classement"}
 FIELDS = ("active", "start", "quick")

@@ -97,6 +97,20 @@
 - [ ] Continuer jusqu'au plafond de la séance (noter ce plafond), recevoir la drive-through.
 - [ ] La purger sans excès de vitesse.
 
+## Widgets de la Samsung, phase 3 (2026-12-12)
+- [ ] Devant / derrière, en course : les deux noms et les écarts collent au classement ; « vous reprenez » / « il reprend » est cohérent au bout de deux tours.
+- [ ] Devant / derrière, en essais : leurs meilleurs tours face au vôtre.
+- [ ] Météo : température, heure, prévisions comparables au jeu ; sous la pluie, « Pluie en cours ».
+- [ ] Voiture : après un choc, la bonne roue (gauche / droite, avant / arrière) se colore ; les points de pénalité sont ceux du jeu.
+- [ ] Réglages : les sept widgets se cochent, sans défiler.
+
+## Widgets de la Samsung, phase 2 : la carte (2026-12-12)
+- [ ] Toucher un emplacement jusqu'à « Carte » (ou la choisir dans les Réglages).
+- [ ] Circuit jamais roulé : « faites un tour », puis le tracé apparaît au bout d'un tour.
+- [ ] Le circuit est dans le bon sens ; votre point blanc avance comme vous.
+- [ ] Les numéros correspondent au classement ; les voitures aux stands disparaissent.
+- [ ] La carte reste fluide et lisible avec un plateau complet.
+
 ## Widgets de la Samsung, phase 1 (2026-12-12)
 **Avant :** `git pull` ; redémarrer Cockpit OS ; recharger les deux tablettes. (Règles SimHub inchangées.)
 - [ ] Samsung : une seule page ; à gauche Chrono, à droite Classement.

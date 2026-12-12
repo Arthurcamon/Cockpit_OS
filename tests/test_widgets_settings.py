@@ -19,7 +19,7 @@ with sync_playwright() as p:
 
     # état connu au départ (le serveur de test est partagé entre les suites)
     for side, start in (("left", "chrono"), ("right", "classement")):
-        for w in ("classement", "chrono", "energie"):
+        for w in ("classement", "chrono", "energie", "carte", "duel", "meteo", "voiture"):
             page.evaluate("([s, w]) => { send({type: 'widgets.set', side: s, widget: w, field: 'active', value: true}); send({type: 'widgets.set', side: s, widget: w, field: 'quick', value: false}); }", [side, w])
         page.evaluate("([s, w]) => send({type: 'widgets.set', side: s, widget: w, field: 'start', value: true})", [side, start])
     page.wait_for_timeout(500)
@@ -35,8 +35,8 @@ with sync_playwright() as p:
         page.wait_for_timeout(350)
 
     rows = page.evaluate("[...document.querySelectorAll('#rgx-w-list [data-w] b')].map(b => b.textContent)")
-    check(rows == ["Classement", "Chrono", "Énergie"], f"une ligne par widget disponible ({rows})")
-    check(all(on(w, s, "active") for w in ("classement", "chrono", "energie") for s in ("left", "right")), "tout est actif")
+    check(rows == ["Classement", "Chrono", "Énergie", "Carte", "Devant / derrière", "Météo", "Voiture"], f"une ligne par widget disponible ({rows})")
+    check(all(on(w, s, "active") for w in ("classement", "chrono", "energie", "carte", "duel", "meteo", "voiture") for s in ("left", "right")), "tout est actif")
     check(on("chrono", "left", "start") and on("classement", "right", "start") and not on("energie", "left", "start"), "« au départ » : chrono à gauche, classement à droite")
     check(page.is_disabled(btn("classement", "left", "start")) and page.is_disabled(btn("chrono", "right", "start")), "celui pris par l'autre côté est grisé")
 
@@ -54,6 +54,8 @@ with sync_playwright() as p:
     check(small == 0, "cibles d'au moins 48 px")
     over = page.evaluate("[...document.querySelectorAll('.rgx-page[data-page=widgets] *')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 1).length")
     check(over == 0, "rien ne sort de l'écran")
+    low = page.evaluate("Math.max(...[...document.querySelectorAll('#rgx-w-list [data-w]')].map(e => e.getBoundingClientRect().bottom))")
+    check(low <= 1200, f"les sept lignes tiennent sans défiler ({low:.0f})")
     page.screenshot(path=str(OUT / "samsung_widgets.png"))
     page.click(".rgx-page[data-page=widgets] .rgx-back")
     page.wait_for_timeout(200)

@@ -62,6 +62,7 @@ SETUP_LISTED = 3
 # Dash simplifié, phase 6 (2026-12-11, docs/ipad/PLAN-dash-simplifie-phase6.md) : procédure de départ (mGamePhase du jeu)
 PHASE_FORMATION, PHASE_LIGHTS = 3, 4
 TYRE_COLD = 70.0            # °C : pneus froids pendant le tour de formation [choix par défaut]
+DUEL_LAPS = 3               # widget Devant / derrière : tendance moyennée sur ce nombre de tours au plus
 
 
 def _num(v: Any) -> Optional[float]:
@@ -136,6 +137,9 @@ class Engineer:
         self._setup_loaded = False
         self._setup_best: Optional[float] = None
         self._me: dict = {}                        # phase 6 : ma place au classement (bilan de séance)
+        self._duel: Optional[dict] = None          # widgets : voisins de la catégorie
+        self._gaps: dict = {}                      # nom -> {"stops": n, "at": [(mon tour, écart), …]} : un point par tour bouclé
+        self._rain: Optional[dict] = None          # widgets : pluie à venir
         self._left: Optional[float] = None
         self._points: Optional[float] = None
         self._points_at: Optional[float] = None
@@ -177,8 +181,11 @@ class Engineer:
         self._follow_trace(frame, session, now)
         self._follow_sectors(frame, session)
         self._follow_me(frame)
+        self._follow_duel(frame, session)
         self._follow_brakes(frame, now)
         self._compute(frame, session)
+        coming = self._rain_coming(frame, session)
+        self._rain = {"seconds": round(coming[0]), "chance": round(coming[1])} if coming else None
         self._follow_limits(frame, now)
         self._choose(self._candidates(frame, session), now)
         self._follow_situation(frame, session, now)
@@ -355,6 +362,65 @@ class Engineer:
         mates = [e for e in rows if me.get("vehicleClass") and e.get("vehicleClass") == me["vehicleClass"] and e.get("position")]
         self._me = {"position": int(me["position"]), "className": me.get("vehicleClass"),
                     "classPosition": 1 + sum(1 for e in mates if e["position"] < me["position"]) if mates else None}
+
+    def _follow_duel(self, frame: dict, session: dict) -> None:
+        """Widget « Devant / derrière » : la voiture de ma catégorie juste devant et juste derrière moi.
+        Course : écart en piste et tendance par tour (`closing` positif = l'écart se réduit), mesurée à chaque tour bouclé ;
+        qualif et essais : leurs meilleurs tours face au mien (`diff` positif = je suis plus lent)."""
+        race = self.kind == "race"
+        duel: dict = {"mode": "gap" if race else "best", "pos": None, "ahead": None, "behind": None}
+        self._duel = duel
+        rows = [e for e in (frame.get("standings") or []) if isinstance(e, dict)]
+        me = next((e for e in rows if e.get("isPlayer")), None)
+        if me is None:
+            return
+        cat = car_category(me.get("vehicleClass"))
+        mates = sorted((e for e in rows if car_category(e.get("vehicleClass")) == cat), key=lambda e: _num(e.get("position")) or 1e9)
+        at = next(i for i, e in enumerate(mates) if e is me)
+        duel["pos"] = at + 1
+        lap = _num(session.get("lap"))
+        forming = _num(session.get("gamePhase")) in (PHASE_FORMATION, PHASE_LIGHTS)
+        for side, i in (("ahead", at - 1), ("behind", at + 1)):
+            if not 0 <= i < len(mates):
+                continue
+            other = mates[i]
+            name = str(other.get("name") or other.get("teamName") or "--")
+            item: dict = {"pos": i + 1, "name": name, "inPits": bool(other.get("inPits"))}
+            duel[side] = item
+            if not race:
+                best, mine = _num(other.get("bestLapTime")), _num(me.get("bestLapTime"))
+                item["best"] = best if best and best > 0 else None
+                item["diff"] = round(mine - best, 3) if item["best"] and mine and mine > 0 else None
+                continue
+            front, back = (other, me) if side == "ahead" else (me, other)
+            laps = int((_num(back.get("lapsBehindLeader")) or 0) - (_num(front.get("lapsBehindLeader")) or 0))
+            a, b = _num(front.get("gapLeader")), _num(back.get("gapLeader"))
+            if a is None and front.get("position") == 1:
+                a = 0.0
+            gap = None if forming or laps > 0 or a is None or b is None else round(b - a, 3)
+            if gap is not None and gap < 0:      # dépassement en cours : 0 ; franchement négatif : classement et écarts incohérents
+                gap = 0.0 if gap > -1.0 else None
+            item.update(gap=gap, laps=max(laps, 0), closing=self._closing(name, other, me, lap, gap))
+
+    def _closing(self, name: str, other: dict, me: dict, lap: Optional[float], gap: Optional[float]) -> Optional[float]:
+        """Réduction de l'écart par tour, sur les derniers tours bouclés. Un arrêt (le sien ou le mien) efface l'historique."""
+        stops = (other.get("pitstops"), me.get("pitstops"))
+        seen = self._gaps.get(name)
+        if other.get("inPits") or me.get("inPits") or gap is None or lap is None:
+            if other.get("inPits") or me.get("inPits"):
+                self._gaps.pop(name, None)
+            return None
+        if seen is None or seen["stops"] != stops:
+            seen = self._gaps[name] = {"stops": stops, "at": []}
+        points = seen["at"]
+        if points and (lap < points[-1][0] or lap > points[-1][0] + 1):     # trou (voisin changé entre-temps) : on repart
+            points.clear()
+        if not points or lap > points[-1][0]:
+            points.append((lap, gap))
+            del points[:-(DUEL_LAPS + 1)]
+        if len(points) < 2:
+            return None
+        return round((points[0][1] - points[-1][1]) / (points[-1][0] - points[0][0]), 2)
 
     def _summary_now(self) -> Optional[dict]:
         if not self.laps or not self.kind:
@@ -1090,7 +1156,8 @@ class Engineer:
                 "stintLaps": stint, "lastSectors": list(self.laps[-1]["sectors"]) if self.laps else None,
                 "bestSectors": self._best_sectors(),
                 "message": None if m is None else {k: m[k] for k in ("key", "level", "title", "reason")},
-                "situation": self._situation, "banner": self._banner, "live": self._live}
+                "situation": self._situation, "banner": self._banner, "live": self._live,
+                "duel": self._duel, "rain": self._rain}
 
 
 from core.fuel_memory import fuel_memory  # noqa: E402  (mémoires sur le PC ; les autres ingénieurs n'en ont pas)

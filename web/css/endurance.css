@@ -144,6 +144,37 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .en-w { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
 .en-wname { line-height: 26px; }
+/* Carte du circuit */
+.en-map { flex: 1; min-height: 0; position: relative; }
+.en-map svg { position: absolute; inset: 0; width: 100%; height: 100%; font-family: inherit; }
+.en-map-wait { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 60px; font-size: 26px; color: #8f8f8b; }
+.en-map-wait[hidden] { display: none; }
+/* Devant / derrière */
+.en-du { flex: 1; min-height: 0; border-radius: 22px; background: var(--d-s2); padding: 0 26px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.en-du > .en-lab { overflow: hidden; text-overflow: ellipsis; }
+.en-du__gap { display: flex; align-items: baseline; gap: 14px; white-space: nowrap; }
+.en-du__gap .en-v { font-size: 190px; font-weight: 300; line-height: 1; } .en-du__gap small { font-size: 52px; color: var(--d-m); font-weight: 300; }
+.en-du-s { font-size: 38px; color: var(--d-m); min-height: 46px; white-space: nowrap; }
+/* Météo */
+.en-hero--meteo .en-v { font-size: 130px; font-weight: 300; }
+.en-mt-bars { flex: 1; min-height: 0; display: flex; gap: 18px; align-items: flex-end; overflow: hidden; }
+.en-mt-bars > div { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.en-mt-bars i { order: 0; width: 100%; border-radius: 12px; background: var(--d-blue, #3d8bff); }
+.en-mt-bars span { order: 1; font-size: 36px; margin-top: 8px; white-space: nowrap; }
+.en-mt-bars small { order: 2; font-size: 22px; color: var(--d-m); min-height: 28px; white-space: nowrap; }
+.en-w[data-w="meteo"] .en-wcell { padding: 12px 24px; gap: 4px; }
+.en-w[data-w="meteo"] .en-wcell .en-v { font-size: 52px; font-weight: 400; }
+/* Voiture */
+.en-car { flex: 1; min-height: 0; width: 100%; }
+.en-car-part { fill: #1c1c1c; stroke: #55554f; stroke-width: 4; stroke-linejoin: round; }
+.en-car-part.is-hit { fill: var(--d-amber); stroke: var(--d-amber); }
+.en-car-part.is-bad { fill: var(--d-red); stroke: var(--d-red); }
+.en-car-glass { fill: #262626; stroke: #55554f; stroke-width: 4; }
+.en-car-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 18px; font-size: 28px; }
+.en-car-list span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.en-car-list span[hidden] { display: none; }
+.en-car-pen { padding: 14px 24px; gap: 2px; }
+.en-w[data-w="voiture"] .en-car-pen .en-v { font-size: 110px; font-weight: 300; }
 .en-dots { position: absolute; right: 36px; top: 36px; display: flex; gap: 14px; }
 .en-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--d-m2); }
 .en-dots i.is-on { background: var(--d-m); border-color: var(--d-m); }
