@@ -93,7 +93,7 @@ def build(opponents: Optional[dict], session_type: Any) -> Optional[List[dict]]:
         for k, e in enumerate(rows):
             e["position"] = k + 1
     for e in rows:
-        del e["_precise"]
+        e["lapsDriven"] = e.pop("_precise")     # tours parcourus : seul moyen de comparer deux voitures que le leader sépare
     return rows
 
 

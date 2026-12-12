@@ -98,6 +98,33 @@ PATH.write_text(json.dumps({"left": {"off": list(AVAILABLE), "start": "radar", "
 check(Widgets(PATH).state() == before, "tout décoché, widget inconnu : valeurs par défaut")
 
 
+for bad in ({"left": {"off": 5}}, {"left": {"off": "chrono"}, "right": []}, {"left": {"start": ["x"], "quick": {}}}, [1, 2]):
+    PATH.write_text(json.dumps(bad), encoding="utf-8")
+    try:
+        got = Widgets(PATH).state()
+    except Exception as err:
+        got = repr(err)
+    check(got == before, f"fichier mal typé {bad} : valeurs par défaut ({got if got != before else 'ok'})")
+
+# un refus passager (dossier synchronisé) : nouvel essai
+import core.widgets as module
+w = fresh()
+real, fails = module.os.replace, [2]
+
+
+def flaky(a, b):
+    if fails[0]:
+        fails[0] -= 1
+        raise PermissionError(5, "Accès refusé")
+    real(a, b)
+
+
+module.os.replace = flaky
+w.choose("left", "energie", "start", True)
+module.os.replace = real
+check(PATH.exists() and Widgets(PATH).state()["sides"]["left"]["start"] == "energie", "enregistrement réessayé après un refus passager")
+
+
 # ── Serveur ──
 async def drain(ws, seconds=0.6):
     out, end = [], time.time() + seconds

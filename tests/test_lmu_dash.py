@@ -314,6 +314,15 @@ with sync_playwright() as p:
     render({})
     check([x[1:4] for x in two()] == [["--", "", ""], ["--", "", ""]], f"sans données ({two()})")
 
+    render(frame(message=None) if False else dict(frame(), engineer=dict(frame()["engineer"], session="practice", values=dict(VALUES, stops=None, pitLap=None, refuelVeTarget=100))))
+    widgets("energie", "classement")
+    check(text("en-nrg-fin") == "remplir à 100 %" and text("en-nrg-when") == "" and "is-amber" in cls("en-nrg-finc"), f"essais, niveau bas : quantité à remettre ({text('en-nrg-fin')})")
+    low = dict(frame(fuel={"liters": 5.0, "ersPercent": 0, "maxCapacity": 90}))
+    low["engineer"] = dict(low["engineer"], session="qualifying", values=dict(VALUES, stops=None, pitLap=None, refuelVeTarget=None, refuelLiters=12.0))
+    render(low)
+    check(text("en-nrg-fin") == "remettre +12 L", f"qualif sans énergie virtuelle ({text('en-nrg-fin')})")
+    widgets("meteo", "duel")
+
     # ── Météo ──
     def sky():
         bars = ev("[...document.querySelectorAll('#en-mt-bars > div')].map(d => d.children[0].textContent + '/' + d.children[2].textContent)")
@@ -332,6 +341,9 @@ with sync_playwright() as p:
     w1["engineer"]["rain"] = None
     render(w1)
     check(sky()[0] == ["Sec", "pas de pluie annoncée"], f"sec ({sky()[0]})")
+    w1["weather"].update(rainIntensity=0, trackWetness=60)
+    render(w1)
+    check(sky()[0] == ["Humide", "pas de pluie annoncée"], f"plus de pluie mais piste mouillée : pas « Sec » ({sky()[0]})")
     w1["weather"].update(rainIntensity=20, trackWetness=35)
     render(w1)
     check(sky()[0] == ["Pluie", "en cours"] and sky()[2][2] == "35", f"il pleut ({sky()[0]})")
@@ -375,6 +387,15 @@ with sync_playwright() as p:
     r = rows()
     check(text("en-s-posn") == "P2" and text("en-s-total") == "/6 · +1,2 s du leader" and len(r) == 6 and "···" not in r and r[1].endswith("|MOI"),
           f"GT3, 2e de la catégorie : lignes contiguës, sans « ··· » ({text('en-s-total')} {r})")
+
+    # ── Classement : le leader entre deux voitures ne fait pas un « +1 tour » ──
+    lapped = frame()
+    for i, e in enumerate(lapped["standings"]):
+        e["lapsDriven"] = 11.0 - i * 0.01 if i else 12.0
+        e["lapsBehindLeader"] = None if i < ME else 1
+    render(lapped)
+    ecarts = [x.split("|")[2] for x in rows() if x != "···"]
+    check(not any("tour" in x for x in ecarts[1:]), f"écarts entre voisins du même tour ({ecarts})")
 
     # ── Situations du bloc gauche ──
     def with_eng(**kw):

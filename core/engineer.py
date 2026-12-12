@@ -220,7 +220,7 @@ class Engineer:
                 self._pending = done
             first = cur is None
             left = _num(session.get("timeLeftSeconds"))
-            self._current = cur = {"brakes": [None, None], "setup": {}, "trace": [], "started": False, "broken": False, "clock": 0.0, "n": int(lap), "fuel": liters, "ve": ve, "wear": wear, "pit": in_pit, "invalid": False, "yellow": False,
+            self._current = cur = {"brakes": [None, None], "setup": {}, "trace": [], "started": False, "broken": False, "clock": 0.0, "road": 0.0, "n": int(lap), "fuel": liters, "ve": ve, "wear": wear, "pit": in_pit, "invalid": False, "yellow": False,
                                    "out": in_pit, "partial": first, "stint": self.stint, "sectors": [None, None, None],
                                    "previousLast": _num(session.get("lastLapTimeSeconds")), "lastFuel": liters, "left": left}
         cur["lastFuel"] = liters
@@ -265,6 +265,7 @@ class Engineer:
                "wear": max((w for w in wear if w is not None), default=None), "invalid": p["invalid"]}
         lap["clean"] = bool(last) and not (p["pit"] or p["out"] or p["invalid"] or p["yellow"] or p["partial"] or (self.kind == "race" and p["n"] == 1))
         lap["duration"] = p["duration"]
+        lap["road"] = p["road"]
         lap["brakes"] = p.get("brakes")
         if lap["clean"] and (self._setup_best is None or last < self._setup_best):     # phase 5 : réglages du meilleur tour
             self._setup_best = last
@@ -294,6 +295,8 @@ class Engineer:
         if cur is None:
             return
         cur["clock"] += step
+        if not frame.get("isInPit"):
+            cur["road"] += step                    # temps roulé hors des stands
         timer = _num(session.get("currentLapTimeSeconds"))
         elapsed = timer if timer is not None and timer >= 0 else cur["clock"]
         pct = _num((frame.get("trackMap") or {}).get("playerPct"))
@@ -393,31 +396,39 @@ class Engineer:
                 item["diff"] = round(mine - best, 3) if item["best"] and mine and mine > 0 else None
                 continue
             front, back = (other, me) if side == "ahead" else (me, other)
-            laps = int((_num(back.get("lapsBehindLeader")) or 0) - (_num(front.get("lapsBehindLeader")) or 0))
+            driven = _num(front.get("lapsDriven")), _num(back.get("lapsDriven"))
+            if None not in driven:                  # les retards sur le leader, tronqués un à un, donnent un faux tour d'écart
+                laps = int(driven[0] - driven[1])
+            else:
+                laps = int((_num(back.get("lapsBehindLeader")) or 0) - (_num(front.get("lapsBehindLeader")) or 0))
             a, b = _num(front.get("gapLeader")), _num(back.get("gapLeader"))
             if a is None and front.get("position") == 1:
                 a = 0.0
             gap = None if forming or laps > 0 or a is None or b is None else round(b - a, 3)
             if gap is not None and gap < 0:      # dépassement en cours : 0 ; franchement négatif : classement et écarts incohérents
                 gap = 0.0 if gap > -1.0 else None
-            item.update(gap=gap, laps=max(laps, 0), closing=self._closing(name, other, me, lap, gap))
+            item.update(gap=gap, laps=max(laps, 0), closing=self._closing(side, name, other, me, lap, gap))
 
-    def _closing(self, name: str, other: dict, me: dict, lap: Optional[float], gap: Optional[float]) -> Optional[float]:
-        """Réduction de l'écart par tour, sur les derniers tours bouclés. Un arrêt (le sien ou le mien) efface l'historique."""
-        stops = (other.get("pitstops"), me.get("pitstops"))
-        seen = self._gaps.get(name)
-        if other.get("inPits") or me.get("inPits") or gap is None or lap is None:
-            if other.get("inPits") or me.get("inPits"):
-                self._gaps.pop(name, None)
+    def _closing(self, side: str, name: str, other: dict, me: dict, lap: Optional[float], gap: Optional[float]) -> Optional[float]:
+        """Réduction de l'écart par tour, sur les derniers tours entiers (un point à chaque passage de ma ligne). Un arrêt (le
+        sien ou le mien) ou un dépassement entre nous efface l'historique."""
+        if other.get("inPits") or me.get("inPits"):
+            self._gaps.pop(name, None)
             return None
-        if seen is None or seen["stops"] != stops:
-            seen = self._gaps[name] = {"stops": stops, "at": []}
+        if gap is None or lap is None:
+            return None
+        key = (side, other.get("pitstops"), me.get("pitstops"))
+        seen = self._gaps.get(name)
+        if seen is None or seen["key"] != key:
+            seen = self._gaps[name] = {"key": key, "lap": lap, "at": []}
         points = seen["at"]
-        if points and (lap < points[-1][0] or lap > points[-1][0] + 1):     # trou (voisin changé entre-temps) : on repart
-            points.clear()
-        if not points or lap > points[-1][0]:
-            points.append((lap, gap))
-            del points[:-(DUEL_LAPS + 1)]
+        if lap != seen["lap"]:
+            if lap != seen["lap"] + 1:             # trou (voisin changé entre-temps) : on repart
+                points.clear()
+            else:
+                points.append((lap, gap))
+                del points[:-(DUEL_LAPS + 1)]
+            seen["lap"] = lap
         if len(points) < 2:
             return None
         return round((points[0][1] - points[-1][1]) / (points[-1][0] - points[0][0]), 2)
@@ -447,9 +458,8 @@ class Engineer:
     def _stint_report(self, stint: int) -> Optional[dict]:
         laps = [x for x in self.laps if x["stint"] == stint]
         clean = [x for x in laps if x["clean"] and x["time"]]
-        driven = any(x is not None and x["stint"] == stint and x.get("clock", x.get("duration") or 0) > 30 for x in (self._pending, self._current))
-        if not laps and not driven:
-            return None                      # aucun tour roulé : pas de relais à résumer
+        if not any(x is not None and x["stint"] == stint and x["road"] > 30 for x in (*laps, self._pending, self._current)):
+            return None                      # rien roulé hors des stands : pas de relais à résumer
         count = len(laps) + sum(1 for x in (self._pending, self._current) if x is not None and x["stint"] == stint)
         ve = [x["ve"] for x in clean if x["ve"] is not None]
         fuel = [x["fuel"] for x in clean if x["fuel"] is not None]

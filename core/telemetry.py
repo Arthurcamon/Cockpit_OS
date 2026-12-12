@@ -315,6 +315,7 @@ class StandingEntry(BaseModel):
     gapNext: Optional[float] = None            # écart à la voiture devant (s)
     lapsBehindLeader: Optional[int] = None
     lapsBehindNext: Optional[int] = None
+    lapsDriven: Optional[float] = None         # tours parcourus (précis) : écart en tours entre deux voitures
     pitstops: Optional[int] = None
     pitState: Optional[str] = None
     qualification: Optional[int] = None

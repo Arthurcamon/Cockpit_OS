@@ -1,6 +1,6 @@
 # Spec : widgets de la Samsung (dash Le Mans Ultimate)
 
-**État : proposition du 2026-12-12, widgets choisis par l'utilisateur, à valider.** Rien n'est codé. Maquettes : [maquette/widgets-2026-12/](maquette/widgets-2026-12/).
+**État : validée et codée jusqu'à la phase 3 (2026-12-12), à essayer en jeu ; phase 4 (volant) à faire.** Maquettes : [maquette/widgets-2026-12/](maquette/widgets-2026-12/).
 Remplace, pour la Samsung, les trois pages de [SPEC-dash-simplifie-LMU.md](SPEC-dash-simplifie-LMU.md) (§ 4.2) ; l'en-tête, le message de l'ingénieur, les situations et les bandeaux (§ 4.1, 4.3, 4.4) restent.
 
 ## 1. Intention

@@ -71,6 +71,16 @@ with sync_playwright() as p:
     check(got == [{"type": "widgets.next", "side": "left"}], f"appui bref : widget suivant à gauche ({got})")
     got = widgets_sent(900)
     check(got == [{"type": "widgets.next", "side": "right"}], f"appui long : à droite, une seule fois ({got})")
+    # un autre doigt relevé pendant l'appui ne compte pas
+    n = len(sent)
+    ev("""() => { const b = document.querySelector('#bbx [data-act=widgets]');
+        b.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, pointerId: 11}));
+        window.dispatchEvent(new PointerEvent('pointerup', {pointerId: 22}));
+        window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 22})); }""")
+    page.wait_for_timeout(800)
+    ev("() => window.dispatchEvent(new PointerEvent('pointerup', {pointerId: 11}))"); page.wait_for_timeout(300)
+    got = [m for m in sent[n:] if m.get("type") == "widgets.next"]
+    check(got == [{"type": "widgets.next", "side": "right"}], f"autre doigt ignoré : l'appui long va à droite ({got})")
     check(any(m.get("type") == "widgets.state" for m in received), "l'iPad reçoit l'état des widgets")
 
     # Repère

@@ -247,18 +247,19 @@
 
   // ═══ Actions de la page (dash simplifié) : Widgets, Siège / Retour, Repère ═══
   var HOLD_MS = 500, markTimer = null, held = null;
-  function act(name, fn) { $('#bbx [data-act="' + name + '"]').addEventListener('pointerdown', function (e) { e.preventDefault(); fn(this); }); }
+  function act(name, fn) { $('#bbx [data-act="' + name + '"]').addEventListener('pointerdown', function (e) { e.preventDefault(); fn(this, e); }); }
   // Widgets : appui bref = widget suivant à gauche de la Samsung ; appui long = à droite (envoyé dès les 500 ms)
-  act('widgets', function () {
-    if (held) clearTimeout(held);
-    held = setTimeout(function () { held = null; C.send({ type: 'widgets.next', side: 'right' }); }, HOLD_MS);
+  act('widgets', function (button, e) {
+    if (held) clearTimeout(held.timer);
+    held = { id: e.pointerId, timer: setTimeout(function () { held = null; C.send({ type: 'widgets.next', side: 'right' }); }, HOLD_MS) };
   });
-  window.addEventListener('pointerup', function () {
-    if (!held) return;
-    clearTimeout(held); held = null;
-    C.send({ type: 'widgets.next', side: 'left' });
-  });
-  window.addEventListener('pointercancel', function () { if (held) { clearTimeout(held); held = null; } });
+  function lift(e, send) {                        // seul le doigt posé sur « Widgets » compte
+    if (!held || e.pointerId !== held.id) return;
+    clearTimeout(held.timer); held = null;
+    if (send) C.send({ type: 'widgets.next', side: 'left' });
+  }
+  window.addEventListener('pointerup', function (e) { lift(e, true); });
+  window.addEventListener('pointercancel', function (e) { lift(e, false); });
   act('seat', function () { $('#bbx').classList.add('seat-mode'); });
   act('back', function () { $('#bbx').classList.remove('seat-mode'); });
   act('marker', function (b) {

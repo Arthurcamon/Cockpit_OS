@@ -9,6 +9,7 @@ un widget ajouté par une version suivante est ainsi actif d'office.
 """
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -16,7 +17,7 @@ from core.logger import get_logger
 
 logger = get_logger(__name__)
 
-AVAILABLE = ("classement", "chrono", "energie", "carte", "duel", "meteo", "voiture")       # les phases suivantes ajoutent carte, devant, meteo, voiture
+AVAILABLE = ("classement", "chrono", "energie", "carte", "duel", "meteo", "voiture")       # dans l'ordre du défilement
 SIDES = ("left", "right")
 DEFAULT_START = {"left": "chrono", "right": "classement"}
 FIELDS = ("active", "start", "quick")
@@ -53,7 +54,8 @@ class Widgets:
             v = saved.get(s) if isinstance(saved, dict) else None
             if not isinstance(v, dict):
                 continue
-            off = {w for w in (v.get("off") or []) if w in AVAILABLE}
+            off = v.get("off")
+            off = {w for w in off if w in AVAILABLE} if isinstance(off, list) else set()
             mine = self.sides[s]
             mine["off"] = off if len(off) < len(AVAILABLE) else set()
             if v.get("start") in AVAILABLE:
@@ -67,7 +69,14 @@ class Widgets:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.path.with_suffix(".tmp")
             tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-            os.replace(tmp, self.path)
+            for attempt in range(3):
+                try:
+                    os.replace(tmp, self.path)
+                    break
+                except PermissionError:                            # dossier synchronisé (OneDrive) : fichier occupé un instant
+                    if attempt == 2:
+                        raise
+                    time.sleep(0.05)
         except OSError as err:                                     # la sélection reste en mémoire
             logger.warning(f"widgets : sélection non enregistrée ({err})")
 

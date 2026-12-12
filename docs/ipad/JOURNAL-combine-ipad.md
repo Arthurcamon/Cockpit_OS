@@ -894,3 +894,23 @@ Plan : [PLAN-dash-simplifie-phase3.md](PLAN-dash-simplifie-phase3.md) (validé, 
 - **Tests :** nouveau `test_engineer_fuel` (plugin, mémoire, économie) ; `test_engineer_situation` (menu des stands), `test_engineer` (plus de « je mesure »), `test_new_data` (règles `fuel.*`), `test_lmu_dash` (pneus en orange) adaptés ; `tests/_common.py` pose `COCKPIT_FUEL_MEMORY`.
 - **Annuler :** recopier `archive/avant_simplifie_phase3_2026-12-11/` et la sauvegarde des règles ; supprimer `core/fuel_memory.py`, `tests/test_engineer_fuel.py` (et sa ligne dans `tests/run_all.py`) et, sur le PC, `data/engineer/`.
 
+## Relecture des widgets par un relecteur séparé (2026-12-12)
+
+À la demande de l'utilisateur (PC de jeu indisponible) : relecture de `d65a0f5..96c4ec6` par un relecteur sans l'historique de la session. Rien de critique. Chaque point corrigé a d'abord un essai qui échoue.
+
+**Corrigé :**
+- Devant / derrière : la tendance repartait d'un historique « devant » après un dépassement (« il reprend » affiché alors qu'on venait de doubler). L'historique est effacé au changement de côté et ne compte que des **tours entiers** : la tendance apparaît donc un tour plus tard qu'avant.
+- « +1 tour » faux entre deux voitures séparées par le leader (Devant / derrière et colonne Écart du Classement) : on compare les tours parcourus des deux voitures (`lapsDriven`, nouveau champ du classement).
+- Énergie, essais et qualif : niveau bas → « remplir à X % » (ou « remettre +X L ») au lieu de « -- ».
+- « Relais terminé » vide avant une course (temps passé aux stands compté comme roulé) : il faut 30 s roulées hors des stands.
+- Bouton « Widgets » de l'iPad : un autre doigt relevé ne compte plus.
+- `widgets.json` mal typé : valeurs par défaut ; enregistrement réessayé après un refus passager (dossier synchronisé).
+- Météo : « Humide » au lieu de « Sec » quand la piste est encore mouillée (à partir de 5 %, seuil à régler).
+
+**Laissé de côté :**
+- Point de pénalité attribué juste **après** la ligne : le tour coupé resterait propre (delta, tour idéal) et le suivant serait annulé. À vérifier en jeu avant de corriger.
+- Voiture : « Aucun dégât » si le jeu envoie un bloc de dégâts entièrement vide. Carte : taille relue à chaque trame (à mesurer sur la tablette).
+
+**Fichiers :** `core/engineer.py`, `core/standings.py`, `core/telemetry.py`, `core/widgets.py`, `web/js/endurance.js`, `web/js/combine-tab-course.js`, spec des widgets (ligne d'état), essais `test_standings`, `test_engineer_duel`, `test_engineer_race`, `test_widgets`, `test_lmu_dash`, `test_combine_bbx`.
+**Annuler :** recopier `archive/avant_relecture_widgets_2026-12-12/`.
+**Vérifications :** suite complète 39/39 ; rien n'a été essayé en jeu ni sur les tablettes.

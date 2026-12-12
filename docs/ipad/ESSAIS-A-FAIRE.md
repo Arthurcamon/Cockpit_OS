@@ -97,6 +97,13 @@
 - [ ] Continuer jusqu'au plafond de la séance (noter ce plafond), recevoir la drive-through.
 - [ ] La purger sans excès de vitesse.
 
+## Relecture des widgets (2026-12-12)
+- [ ] Après avoir doublé (ou été doublé), Devant / derrière ne dit pas « il reprend » à l'envers.
+- [ ] Voiture du même tour avec le leader entre vous : un écart en secondes, pas « +1 tour ».
+- [ ] Essais, niveau bas : Énergie indique la quantité à remettre.
+- [ ] Au départ d'une course : pas de « Relais terminé » vide.
+- [ ] Point de pénalité reçu juste après la ligne : quel tour est annulé (celui coupé ou le suivant) ?
+
 ## Widgets de la Samsung, phase 3 (2026-12-12)
 - [ ] Devant / derrière, en course : les deux noms et les écarts collent au classement ; « vous reprenez » / « il reprend » est cohérent au bout de deux tours.
 - [ ] Devant / derrière, en essais : leurs meilleurs tours face au vôtre.

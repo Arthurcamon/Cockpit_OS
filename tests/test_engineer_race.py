@@ -99,6 +99,13 @@ n.lap += 1                                              # la ligne passée juste
 n.e.ingest(n.frame())
 check((n.e.state()["situation"] or {}).get("kind") == "stint", "le passage de la ligne n'efface pas le bilan avant 45 s")
 
+g = Sim(fuel=90.0)
+g.pit = True
+g.drive(120)                                              # dans les stands avant de partir (grille, départ des stands)
+g.pit = False
+_b = g.drive(3)["situation"]
+check((_b or {}).get("kind") != "stint", f"rien roulé avant de sortir des stands : pas de « relais terminé » ({_b})")
+
 # ── Freins ──
 h = Sim(fuel=90.0)
 h.drive(20)

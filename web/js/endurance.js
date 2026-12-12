@@ -141,15 +141,17 @@ window.Endurance = (function () {
     setText('en-nrg-ul', isNum(v.fuelPerLap) ? comma(v.fuelPerLap, 2) : '--');
     // énergie virtuelle : niveau à atteindre, comme le menu des stands (essais du 2026-12-12) ; sinon litres à ajouter
     var fin = '--', when = '', stop = isNum(v.stops) && v.stops >= 1;
+    // essais / qualif : pas d'arrêts prévus, mais niveau bas = quantité à remettre pour finir la séance
+    var topUp = !isNum(v.stops) && (isNum(v.refuelVeTarget) || isNum(v.refuelLiters));
     if (v.stops === 0) fin = 'sans arrêt';
-    else if (stop) {
+    else if (stop || topUp) {
       if (ve && isNum(v.refuelVeTarget)) fin = 'remplir à ' + Math.round(v.refuelVeTarget) + ' %';
       else if (isNum(v.refuelLiters)) fin = 'remettre +' + Math.round(v.refuelLiters) + ' L';
-      if (isNum(v.pitLap)) when = 'arrêt à la fin du tour ' + v.pitLap;
+      if (stop && isNum(v.pitLap)) when = 'arrêt à la fin du tour ' + v.pitLap;
     }
     setText('en-nrg-fin', fin);
     setText('en-nrg-when', when);
-    setCls($('en-nrg-finc'), 'en-wcell en-fin' + (stop && fin !== '--' ? ' is-amber' : ''));
+    setCls($('en-nrg-finc'), 'en-wcell en-fin' + ((stop || topUp) && fin !== '--' ? ' is-amber' : ''));
     var eco = isNum(v.saveTarget) && isNum(v.saveRate), litres = v.saveUnit === 'L';
     setHidden($('en-nrg-ecoc'), !eco);
     setText('en-nrg-eco', eco ? comma(v.saveRate, 2) : '--');
@@ -360,12 +362,14 @@ window.Endurance = (function () {
   function lapsWord(n) { return '+' + n + (n > 1 ? ' tours' : ' tour'); }
   /* Écart de `e` à `ahead` (voiture de devant dans la catégorie), en secondes ou en tours. */
   function gapTo(e, ahead, forming) {     // forming : tour de formation, les écarts ne veulent rien dire
-    var lb = (e.lapsBehindLeader || 0) - (ahead.lapsBehindLeader || 0);
+    // tours parcourus si connus : les retards sur le leader, tronqués un à un, donnent un faux « +1 tour »
+    var lb = isNum(e.lapsDriven) && isNum(ahead.lapsDriven) ? Math.max(0, Math.floor(ahead.lapsDriven - e.lapsDriven))
+      : (e.lapsBehindLeader || 0) - (ahead.lapsBehindLeader || 0);
     if (lb <= 0 && forming) return { text: '—', sec: null };
     if (lb > 0) return { text: lapsWord(lb), sec: null };
     if (ahead.position === e.position - 1 && isNum(e.gapNext)) return { text: signed(e.gapNext, 1), sec: e.gapNext };
     var base = isNum(ahead.gapLeader) ? ahead.gapLeader : (ahead.position === 1 ? 0 : null);
-    if (isNum(e.gapLeader) && base !== null) return { text: signed(e.gapLeader - base, 1), sec: e.gapLeader - base };
+    if (isNum(e.gapLeader) && base !== null && e.gapLeader - base > -1) return { text: signed(e.gapLeader - base, 1), sec: e.gapLeader - base };
     return { text: '--', sec: null };
   }
   function renderStd(d, kind) {
@@ -457,6 +461,7 @@ window.Endurance = (function () {
     var hero = '--', sub = '';
     if (isNum(w.rainIntensity) && w.rainIntensity > 0) { hero = 'Pluie'; sub = 'en cours'; }
     else if (rain && isNum(rain.seconds)) { hero = 'Pluie'; sub = 'dans ≈ ' + Math.max(1, Math.round(rain.seconds / 60)) + ' min'; }
+    else if (isNum(w.trackWetness) && w.trackWetness >= 5) { hero = 'Humide'; sub = 'pas de pluie annoncée'; }
     else if (isNum(w.trackWetness) || isNum(w.n0Rain)) { hero = 'Sec'; sub = 'pas de pluie annoncée'; }
     setText('en-mt-hero', hero);
     setText('en-mt-sub', sub);

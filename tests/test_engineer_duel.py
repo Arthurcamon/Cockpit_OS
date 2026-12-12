@@ -33,9 +33,9 @@ check(d["behind"]["name"] == "Derrière" and d["behind"]["pos"] == 4 and abs(d["
 check(d["ahead"]["closing"] is None and d["behind"]["closing"] is None, "aucun tour bouclé : pas de tendance")
 r.feed(2, field(2.0, 1.0))
 d = r.feed(2, field(1.9, 1.0))
-check(d["ahead"]["closing"] == 0.0 and abs(d["ahead"]["gap"] - 1.9) < 1e-6, "l'écart suit en direct ; la tendance ne change qu'à la fin du tour")
+check(d["ahead"]["closing"] is None and abs(d["ahead"]["gap"] - 1.9) < 1e-6, "l'écart suit en direct ; la tendance attend un tour entier mesuré")
 d = r.feed(3, field(1.7, 0.8))
-check(d["ahead"]["closing"] == 0.15 and d["behind"]["closing"] == 0.1, f"tendance par tour : positive = l'écart se réduit ({d['ahead']['closing']}, {d['behind']['closing']})")
+check(d["ahead"]["closing"] == 0.3 and d["behind"]["closing"] == 0.2, f"tendance par tour : positive = l'écart se réduit ({d['ahead']['closing']}, {d['behind']['closing']})")
 r.feed(4, field(1.4, 0.9))
 r.feed(5, field(1.1, 1.0))
 d = r.feed(6, field(1.4, 1.1))
@@ -43,12 +43,13 @@ check(d["ahead"]["closing"] == 0.1 and d["behind"]["closing"] == -0.1, f"moyenne
 d = r.feed(7, field(1.4, 1.1, pits=True))
 check(d["ahead"]["inPits"] and d["ahead"]["closing"] is None, "voiture devant aux stands : pas de tendance")
 r.feed(8, field(25.0, 1.1, stops=1))
-d = r.feed(9, field(24.0, 1.1, stops=1))
+r.feed(9, field(24.0, 1.1, stops=1))
+d = r.feed(10, field(23.0, 1.1, stops=1))
 check(d["ahead"]["closing"] == 1.0, f"après son arrêt, la tendance repart de zéro ({d['ahead']['closing']})")
 
 rows = field()
 rows[2] = car("Nouveau", 3, 29.0)
-d = r.feed(10, rows)
+d = r.feed(11, rows)
 check(d["ahead"]["name"] == "Nouveau" and d["ahead"]["closing"] is None, "nouveau voisin : pas de tendance héritée")
 
 r = Race()
@@ -82,6 +83,31 @@ d = r.feed(1, field(-0.1, 1.0))
 check(d["ahead"]["gap"] == 0.0, f"écart à peine négatif (dépassement en cours) : 0 ({d['ahead']['gap']})")
 d = r.feed(1, field(-32.0, 1.0))
 check(d["ahead"]["gap"] is None, f"écart franchement négatif : donnée incohérente, rien ({d['ahead']['gap']})")
+
+# ── Relecture : dépassement, voiture que le leader sépare de moi ──
+def pair(rival_ahead, gap=1.0):
+    other = car("A", 2 if rival_ahead else 3, 30.0 - gap if rival_ahead else 30.0 + gap)
+    me = car("Moi", 3 if rival_ahead else 2, 30.0, me=True)
+    return [car("Tête", 1, 0.0, cls="GT3"), other, me]
+
+
+r = Race()
+r.feed(4, pair(True, 1.2))
+r.feed(5, pair(True, 1.0))
+r.feed(6, pair(True, 1.0))
+d = r.feed(6, pair(False, 0.8))
+check(d["behind"]["name"] == "A" and d["behind"]["closing"] is None, f"je l'ai doublé : la tendance repart de zéro ({d['behind']})")
+r.feed(7, pair(False, 0.9))
+d = r.feed(8, pair(False, 1.2))
+check(d["behind"]["closing"] == -0.3, f"puis je le distance de 0,3 s par tour ({d['behind']['closing']})")
+
+r = Race()
+rows = field()
+for e, laps in zip(rows, (11.00, 10.5, 10.02, 9.98, 9.95, 9.5)):
+    e["lapsDriven"] = laps
+rows[2]["lapsBehindLeader"], rows[3]["lapsBehindLeader"], rows[4]["lapsBehindLeader"] = 0, 1, 1
+d = r.feed(1, rows)
+check(d["ahead"]["laps"] == 0 and d["ahead"]["gap"] == 2.0 and d["behind"]["laps"] == 0, f"le leader est entre nous : pas de « +1 tour » ({d['ahead']}, {d['behind']})")
 
 # ── Pluie à venir (widget Météo) ──
 r = Race()
