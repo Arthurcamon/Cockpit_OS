@@ -90,6 +90,22 @@ car = Car(length=1800, fuel=45, ve_use=2, wear_use=3)
 st = car.drive(60 * 4)
 check(st["values"]["tyresAdvice"] == "changer" and "changer" in msg(st)[3].lower(), f"usure projetée sous 50 % : changer ({msg(st)[3]})")
 
+# ── Plan d'arrêts pour finir la séance (demande du 2026-12-13) : course, essais et qualifications ──
+def stops_of(st):
+    plan = st["values"]["plan"]
+    return None if plan is None else [(p["lap"], p["ve"], p["last"]) for p in plan]
+
+
+for kind in ("Race", "Practice", "Qualifying"):
+    car = Car(kind=kind, length=3600, fuel=30, ve=100, ve_use=5)     # 60 tours ; 20 tours par plein (énergie)
+    st = car.drive(60 * 3 + 30)
+    check(stops_of(st) == [(9, 100, False), (28, 100, False), (47, 68, True)], f"{kind} : trois arrêts, au plus tard, le dernier au plus juste ({stops_of(st)})")
+    check(st["values"]["plan"][0]["liters"] == 57, f"{kind} : litres remis au premier arrêt ({st['values']['plan'][0]['liters']})")
+    check((st["values"]["stops"] == 3) if kind == "Race" else (st["values"]["stops"] is None), f"{kind} : le compte d'arrêts des messages reste réservé à la course ({st['values']['stops']})")
+car = Car(length=600, fuel=80, ve_use=2)
+check(stops_of(car.drive(60 * 4)) == [], "assez de carburant : plan vide")
+check(Car().drive(5)["values"]["plan"] is None, "consommation encore inconnue : pas de plan")
+
 # ── Dégâts, crevaison, pénalité ──
 car = Car(length=600, fuel=80)
 car.drive(60 * 3)
@@ -126,6 +142,15 @@ car = Car(length=1200, fuel=90, use=2, ve_use=2, compound="W")
 car.extra = {"weather": dict(forecast, n2Rain=0, n3Rain=0)}
 st = car.drive(60 * 3)
 check(msg(st)[0] == "meteo" and "slicks" in msg(st)[2].lower(), f"piste sèche en pneus pluie ({msg(st)[2]})")
+# Hors course (relevés du 2026-12-13) : la pluie n'est annoncée que dans les 10 minutes, sans parler d'arrêt carburant
+for kind in ("Practice", "Qualifying"):
+    car = Car(kind=kind, length=3600, fuel=90, use=2, ve_use=2)
+    car.extra = {"weather": dict(forecast, sessionMinutes=60)}       # pluie prévue à 30 min
+    st = car.drive(60 * 3)
+    check(msg(st)[0] != "meteo", f"{kind} : pluie dans 27 min, pas encore annoncée ({msg(st)[2]})")
+    car.extra = {"weather": dict(forecast, sessionMinutes=60, n1Rain=90)}   # pluie prévue à 15 min
+    st = car.drive(60 * 3)                                            # 6 min écoulées : plus que 9 min
+    check(msg(st)[0] == "meteo" and "Pluie dans" in msg(st)[2] and msg(st)[3] == "", f"{kind} : pluie proche, sans « arrêt carburant » ({msg(st)[2]} / {msg(st)[3]})")
 
 # ── Essais : où le temps est perdu ; qualification : carburant ──
 car = Car(kind="Practice", length=3600, fuel=90, use=2, ve_use=2)
@@ -149,6 +174,49 @@ check(msg(st)[:2] == ("qualif", "green") and "suffisant" in msg(st)[2].lower(), 
 car = Car(kind="Qualifying", length=900, fuel=16, use=3, ve_use=3)
 st = car.drive(60 * 4)
 check(msg(st)[0] == "qualif" and msg(st)[1] == "amber", f"qualification : carburant juste ({msg(st)[2]})")
+
+# ── Secteurs du tour en cours, tour idéal, tour d'arrivée (2026-12-13) ──
+eng = Engineer()
+
+
+def sec(t, lap, idx, s=(None, None, None), last=None, best=None, sb=(None, None, None), invalid=False):
+    session = {"type": "Practice", "trackName": "Secteurs", "lap": lap, "currentSectorIndex": idx, "timeLeftSeconds": 5000 - t, "totalLaps": 0,
+               "lastLapTimeSeconds": last, "bestLapTimeSeconds": best, "lapInvalidated": invalid, "flag": ""}
+    for i in range(3):
+        session[f"sector{i + 1}Seconds"], session[f"sector{i + 1}SessionBestSeconds"] = s[i], sb[i]
+    eng.ingest({"timestamp": 1000.0 + t, "session": session, "fuel": {"liters": 50, "maxCapacity": 100}, "trackMap": {"playerPct": 0.1 + 0.3 * (idx - 1)}})
+    st = eng.state()
+    return [(x["gap"], x["cls"]) for x in st["sectors"]], st
+
+
+EMPTY = [(None, None)] * 3
+sec(0, 1, 2)
+sec(50, 2, 1)
+got, _ = sec(80, 2, 2, (30.0, None, None))
+check(got == [(None, "green"), (None, None), (None, None)], f"secteur affiché dès qu'il est fini ({got})")
+sec(120, 2, 3, (30.0, 40.0, None))
+got, _ = sec(150, 3, 3, (30.0, 40.0, None), last=100.0, best=100.0)          # la ligne : le jeu montre encore le tour d'avant
+check([c for _, c in got] == ["green"] * 3, f"à la ligne : les trois secteurs restent ({got})")
+got, _ = sec(153, 3, 1, last=100.0, best=100.0)
+check([c for _, c in got] == ["green"] * 3, f"encore affichés 3 s après ({got})")
+got, _ = sec(156, 3, 1, last=100.0, best=100.0)
+check(got == EMPTY, f"5 s après la ligne : vide, sans reprendre les secteurs du tour d'avant ({got})")
+got, _ = sec(180, 3, 2, (29.8, None, None), last=100.0, best=100.0, sb=(29.5, None, None))
+check(got[0] == (-0.2, "green"), f"mon record, pas celui de la séance : vert ({got[0]})")
+got, _ = sec(220, 3, 3, (29.8, 39.9, None), last=100.0, best=100.0, sb=(29.5, 39.9, None))
+check(got[1] == (-0.1, "violet"), f"record de la séance, toutes voitures : violet ({got[1]})")
+got, st = sec(250, 4, 3, (29.8, 39.9, 30.0), last=99.2, best=99.0, sb=(29.5, 39.9, 29.6))      # S3 en retard : celui du tour d'avant
+check(st["lastSectors"] == [29.8, 39.9, 29.5] and got[2] == (-0.5, "violet"), f"S3 = tour − S1 − S2 ({st['lastSectors']} {got[2]})")
+check(st["values"]["idealLap"] == 99.0, f"tour idéal jamais plus lent que le meilleur tour ({st['values']['idealLap']})")
+sec(256, 4, 1, last=99.2, best=99.0)
+got, _ = sec(286, 4, 2, (31.0, None, None), last=99.2, best=99.0, sb=(29.5, 39.9, 29.5))
+check(got[0] == (1.2, "yellow"), f"plus lent : jaune ({got[0]})")
+got, _ = sec(300, 4, 2, (31.0, None, None), last=99.2, best=99.0, invalid=True)
+check(got[0] == (1.2, "off"), f"tour annulé : gris ({got[0]})")
+
+car = Car(length=1200, fuel=30, ve=100, ve_use=2)
+st = car.drive(270)
+check(st["values"]["finishLap"] == 20, f"tour d'arrivée ({st['values']['finishLap']})")
 
 # ── Aucun tour chronométré (tous invalidés) : rythme estimé d'après les voitures de ma catégorie ──
 class Untimed(Car):

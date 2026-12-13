@@ -7,6 +7,8 @@ Responsable de :
 """
 
 import asyncio
+import threading
+import os
 import json
 import logging
 import time
@@ -387,16 +389,28 @@ async def _lifespan(app: FastAPI):
         asyncio.create_task(race_state.run()),          # état « course » : détecte le silence de SimHub (50 ms)
         asyncio.create_task(_recorder_task()),          # boîte noire : démarre et ferme les relevés
     ]
+    from core.wheel_knobs import knobs, watch
+    wheel_stop, loop = threading.Event(), asyncio.get_running_loop()
+    if not os.environ.get("COCKPIT_WHEEL_DRY_RUN"):          # molettes du volant → widgets de la Samsung
+        threading.Thread(target=watch, args=(knobs, lambda side, step: asyncio.run_coroutine_threadsafe(_turn_widgets(side, step), loop), wheel_stop),
+                         name="volant", daemon=True).start()
     from core.recorder import RecorderLogHandler, recorder
     log_handler = RecorderLogHandler(recorder)
     logging.getLogger().addHandler(log_handler)
     logger.info("Cockpit OS démarré — polling média, audio, système, applications, Wi-Fi, jeu en cours & jaquettes actif")
     yield
+    wheel_stop.set()
     for task in tasks:
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
     logging.getLogger().removeHandler(log_handler)
     recorder.stop("arrêt du serveur", manual=False)
+
+
+async def _turn_widgets(side: str, step: int) -> None:
+    """Un cran de molette : widget suivant ou précédent, diffusé aux deux tablettes."""
+    from core.widgets import widgets
+    await ws_manager.broadcast(widgets.next(side, step))
 
 
 async def _recorder_task():

@@ -188,21 +188,51 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-delta.is-fast .en-delta__bar i { background: var(--d-green); } .en-delta.is-fast .en-v { color: var(--d-green); }
 .en-delta.is-slow .en-delta__bar i { background: var(--d-yellow); } .en-delta.is-slow .en-v { color: var(--d-yellow); }
 .en-delta.is-off .en-delta__bar i { background: var(--d-m); } .en-delta.is-off .en-v { color: var(--d-m); }
-.en-sectors { display: flex; gap: 10px; height: 110px; }
+.en-sectors { flex: none; display: flex; gap: 12px; height: 150px; }
 .en-sec { flex: 1; min-width: 0; border-radius: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  background: var(--d-s2); color: var(--d-t); font-size: 50px; font-weight: 600; white-space: nowrap; }
-.en-sec small { font-size: 20px; font-weight: 500; opacity: .7; }
+  background: var(--d-s2); color: var(--d-t); font-size: 72px; font-weight: 600; line-height: 1.05; white-space: nowrap; }
+.en-sec small { font-size: 22px; font-weight: 600; opacity: .7; }
 .en-sec.is-slow { background: var(--d-yellow); color: #0a0a0a; } .en-sec.is-fast { background: var(--d-green); color: #0a0a0a; }
+.en-sec.is-violet { background: var(--d-violet); color: #fff; } .en-sec.is-off { color: var(--d-m); }
+.en-w[data-w="chrono"] .en-hero .en-v { font-size: 120px; }
+.en-w[data-w="chrono"] .en-wcell .en-v { font-size: 52px; font-weight: 400; }
+/* Cinq derniers tours : colonne = temps perdu sur votre meilleur */
+.en-capt--pace { margin-top: 8px; }
+.en-pace { flex: 1; min-height: 0; display: flex; gap: 20px; }
+.en-pace p { margin: auto; }
+.en-pace > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.en-pace b { font-size: 36px; font-weight: 500; white-space: nowrap; }
+.en-pace span { flex: 1; min-height: 0; width: 100%; display: flex; align-items: flex-end; }
+.en-pace i { width: 100%; border-radius: 12px; background: #5a5a55; }
+.en-pace small { font-size: 22px; color: var(--d-m); }
+.en-pace .best b { color: var(--d-green); } .en-pace .best i { background: var(--d-green); }
+.en-pace .last i { background: var(--d-t); }
 /* Énergie */
 .en-hero--nrg .en-v { font-size: 136px; }
-.en-gauge { flex: none; height: 56px; border-radius: 18px; background: var(--d-s2); overflow: hidden; }
-.en-gauge i { display: block; height: 100%; width: 0; background: var(--d-t); }
-.en-w[data-w="energie"] .en-wcell { padding: 12px 24px; gap: 4px; }
-.en-w[data-w="energie"] .en-wcell .en-v { font-size: 52px; font-weight: 400; }
-.en-w[data-w="energie"] .en-wcell > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.en-w[data-w="energie"] .en-wcell { padding: 14px 24px; gap: 4px; }
+.en-w[data-w="energie"] .en-wcell .en-v { font-size: 56px; font-weight: 400; }
+.en-duo { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; white-space: nowrap; }
+.en-duo > span[hidden] { display: none; }
 .en-wcell small { font-size: 28px; color: var(--d-m); margin-left: 8px; }
-.en-fin { border: 3px solid transparent; } .en-fin.is-amber { border-color: var(--d-amber); }
-.en-fin.is-amber .en-v { color: var(--d-amber); }
+/* Prochain arrêt */
+.en-next { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 18px; border: 3px solid var(--d-amber); border-radius: 22px; background: var(--d-s2); padding: 12px 26px; white-space: nowrap; }
+.en-next[hidden] { display: none; }
+.en-next div { display: flex; flex-direction: column; min-width: 0; } .en-next div + div { align-items: flex-end; }
+.en-next b { font-size: 46px; font-weight: 500; }
+.en-next strong { font-size: 76px; font-weight: 500; color: var(--d-amber); line-height: 1.1; }
+.en-next small { font-size: 22px; color: var(--d-m); }
+/* Stratégie : les relais jusqu'à l'arrivée ; prend la hauteur restante */
+.en-strat { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.en-strat > .en-lab { margin-bottom: 14px; }
+.en-strat__line { position: relative; height: 58px; }
+.en-strat__line span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; font-size: 36px; font-weight: 500; }
+.en-strat__line--low { margin-top: 8px; } .en-strat__line--low span { font-size: 44px; }
+.en-strat__line span.is-amber { color: var(--d-amber); }
+.en-strat__bar { display: flex; gap: 8px; height: 64px; }
+.en-strat__bar i { flex: 1 1 0; min-width: 8px; border-radius: 14px; background: var(--d-s2); }
+.en-strat__bar i.now { background: var(--d-t); }
+.en-strat__bar i.more { background: none; border: 3px dashed var(--d-line); }
+.en-strat__end { min-height: 30px; padding-top: 8px; text-align: right; font-size: 24px; color: var(--d-m); white-space: nowrap; }
 /* Situations (bloc gauche) */
 .en-sit { display: none; }
 .en-left[data-sit="pit"], .en-left[data-sit="damage"] { box-shadow: inset 0 0 0 4px var(--d-red); }
@@ -210,6 +240,12 @@ body.endurance-active #automobile-exit-btn { display: none; }
 .en-left[data-sit=""] .en-sit { display: none; }
 .en-left:not([data-sit=""]) > :not(.en-sit) { display: none !important; }
 .en-left[data-sit="pit"] .en-sit--pit, .en-left[data-sit="damage"] .en-sit--damage, .en-left[data-sit="rain"] .en-sit--rain { display: flex; flex-direction: column; gap: 22px; flex: 1; min-height: 0; }
+.en-sit--pit .en-wtitle { font-size: 68px; }
+.en-sit--pit .en-wbig .en-v { font-size: 200px; } .en-sit--pit .en-wbig small { font-size: 46px; }
+.en-sit--pit .en-wrow { flex: 1; min-height: 0; grid-auto-rows: 1fr; }
+.en-sit--pit .en-wcell { justify-content: center; gap: 16px; padding: 24px 30px; }
+.en-sit--pit .en-lab { font-size: 28px; }
+.en-sit--pit .en-wcell .en-v { font-size: 62px; font-weight: 400; white-space: pre-line; line-height: 1.05; }
 .en-wtitle { display: flex; align-items: center; gap: 22px; color: var(--d-red); font-size: 64px; font-weight: 700; white-space: nowrap; }
 .en-sit--rain .en-wtitle { color: var(--d-blue); }
 /* Phase 6 : procédure de départ */

@@ -179,6 +179,13 @@ class PitMenuData(BaseModel):
     tyreRR: Optional[str] = None
 
 
+class WheelData(BaseModel):
+    """Couche du multilink du volant (SimEnginePlugin.PE_F499.MultiLink1.*, 2026-12-13), affichée sur la Samsung."""
+    layer: Optional[int] = None
+    layerName: Optional[str] = None              # « LAYER 2 »
+    layerColor: Optional[str] = None             # « #FF7800 »
+
+
 class TyreOptimalData(BaseModel):
     soft: Optional[float] = None
     medium: Optional[float] = None
@@ -368,6 +375,7 @@ class TelemetryIngestModel(BaseModel):
     pit: Optional[PitEstimateData] = None
     pitMenu: Optional[PitMenuData] = None
     tyreOptimal: Optional[TyreOptimalData] = None
+    wheel: Optional[WheelData] = None
 
 
 # ── Flux allégé du combiné iPad (chantier docs/ipad/, phase 4) ────────────────
@@ -376,7 +384,9 @@ class TelemetryIngestModel(BaseModel):
 _COMBINE_TOP = ("timestamp", "game", "playerClass", "pitLimiterOn", "isInPit", "headlightsOn", "wipersMode", "engineRunning",
                 "ignitionOn", "starterActive", "pitState", "electronics",
                 # phase 6 : zone d'état de l'iPad
-                "fuel", "damage", "pit", "engineer", "hypercarBatteryPercent")
+                "fuel", "damage", "pit", "engineer", "hypercarBatteryPercent",
+                # couche multilink du volant, affichée dans la case centrale (2026-12-13)
+                "wheel")
 _COMBINE_TIRE = ("carcassTemp", "wear", "compound")
 _COMBINE_SESSION = ("type", "timeOfDay", "trackName")     # trackName : « dernier circuit » de l'écran d'attente (S3)
 

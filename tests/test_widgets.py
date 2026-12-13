@@ -35,6 +35,10 @@ check(w.next("left")["sides"]["left"]["shown"] == "carte", "gauche : énergie �
 check([w.next("left")["sides"]["left"]["shown"] for _ in range(4)] == ["duel", "meteo", "voiture", "chrono"], "gauche : devant/derrière, météo, voiture, puis chrono (classement, à droite, est sauté)")
 check(w.next("right")["sides"]["right"]["shown"] == "energie", "droite : classement → énergie (chrono, à gauche, est sauté)")
 
+# Molette tournée dans l'autre sens : widget précédent
+w = fresh()
+check([w.next("left", -1)["sides"]["left"]["shown"] for _ in range(3)] == ["voiture", "meteo", "duel"], "gauche en arrière : voiture, météo, devant/derrière (classement, à droite, est sauté)")
+
 # ── Actif ──
 w = fresh()
 w.choose("left", "chrono", "active", False)
@@ -127,13 +131,17 @@ check(PATH.exists() and Widgets(PATH).state()["sides"]["left"]["start"] == "ener
 
 # ── Serveur ──
 async def drain(ws, seconds=0.6):
+    return [m for m in await drain_all(ws, seconds) if m.get("type") == "widgets.state"]
+
+
+async def drain_all(ws, seconds=0.6):
     out, end = [], time.time() + seconds
     while time.time() < end:
         try:
             out.append(json.loads(await asyncio.wait_for(ws.recv(), timeout=max(0.05, end - time.time()))))
         except asyncio.TimeoutError:
             break
-    return [m for m in out if m.get("type") == "widgets.state"]
+    return out
 
 
 async def main():
@@ -152,6 +160,16 @@ async def main():
         check(b and b[-1]["sides"]["left"]["quick"] == "energie", "widgets.set diffusé aux deux")
         await sam.send(json.dumps({"type": "widgets.set", "side": "left", "widget": "energie", "field": "quick", "value": False}))
         await drain(sam)
+        # Réglage des molettes du volant : envoyé à la connexion et à chaque changement
+        await sam.send(json.dumps({"type": "wheel.set", "field": "layer", "value": 5}))
+        got = [m for m in await drain_all(sam) if m.get("type") == "wheel.state"]
+        check(got and got[-1]["layer"] == 5, f"wheel.set : nouvelle couche diffusée ({got[-1:]})")
+        async with websockets.connect(url) as late:
+            await late.send(json.dumps({"type": "device.hello", "role": "master"}))
+            got = [m for m in await drain_all(late) if m.get("type") == "wheel.state"]
+            check(got and got[-1]["layer"] == 5, "réglage des molettes envoyé à la connexion")
+        await sam.send(json.dumps({"type": "wheel.set", "field": "layer", "value": 3}))
+        await drain_all(sam)
 
 
 asyncio.run(main())

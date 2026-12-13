@@ -177,10 +177,24 @@
     }
   }
 
+  // Couche multilink du volant : nom et couleur donnés par SimHub (#RRGGBB ou #AARRGGBB)
+  function paintLayer(w) {
+    var e = $('#mid-layer'), on = !!w && (num(w.layer) || !!w.layerName);
+    e.hidden = !on;
+    if (!on) return;
+    txt('mid-layer', w.layerName ? String(w.layerName) : 'COUCHE ' + w.layer);
+    var m = /^#(?:[0-9a-f]{2})?([0-9a-f]{6})$/i.exec(String(w.layerColor || '')), n = m ? parseInt(m[1], 16) : null;
+    // texte sombre sur une couleur claire, blanc sur une couleur foncée
+    var light = n !== null && 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 120;
+    e.style.background = m ? '#' + m[1] : '';
+    e.style.color = m ? (light ? '#0a0a0a' : '#fff') : '';
+  }
+
   function paint(d) {
     if (!d || typeof d !== 'object') return;
     paintTyres(d.tires);
     paintMid(d);
+    paintLayer(d.wheel);
     paintElec(d.electronics, d.playerClass);
     paintButtons(d);
   }
@@ -188,7 +202,7 @@
   function reset() {
     hideDial();
     S.elec = null;
-    paintTyres(null); paintMid({}); paintElec({}); paintButtons({});
+    paintTyres(null); paintMid({}); paintLayer(null); paintElec({}); paintButtons({});
   }
   window.CombineCourse = { paint: paint, reset: reset };      // aussi utilisé par les tests
 

@@ -26,6 +26,32 @@ check(sorted(t.update(1, 1, set())) == [(3, False), (40, False)], "relâchements
 d = wheel.Device(handle=1, vid=0x0EB7, pid=0x0006, usage=4, name="Volant d'essai", path="x")
 check(d.ident == "0EB7:0006" and "Volant d'essai" in d.label and "0EB7:0006" in d.label, f"identité d'un périphérique ({d.label})")
 
+# ── Molettes (multilink du PE F499) : mesuré par l'utilisateur en couche 3 (2026-12-13) — droite 73 monte / 74 descend,
+# gauche 75 monte / 76 descend ; quatre boutons par couche, la couche 1 venant après la 12 (essai : 113 à la position 68) ──
+from core.wheel_knobs import Knobs
+
+PREFS = Path(tempfile.gettempdir()) / "cockpit_test_wheel.json"
+PREFS.unlink(missing_ok=True)
+k = Knobs(PREFS)
+W = "0483:CB14"
+check(k.state() == {"type": "wheel.state", "layer": 3, "swap": False, "invert": False}, f"par défaut : couche 3 ({k.state()})")
+check([k.action(W, b) for b in (73, 74, 75, 76)] == [("right", 1), ("right", -1), ("left", 1), ("left", -1)], "couche 3 : droite 73 / 74, gauche 75 / 76")
+check([k.action(W, b) for b in (58, 69, 72, 77, 113)] == [None] * 5, "position de la couche et molettes des autres couches : rien")
+check(k.action("0EB7:0006", 73) is None, "même numéro sur la base Fanatec : rien")
+for layer, first in ((2, 69), (4, 77), (12, 109), (1, 113)):
+    k.choose("layer", layer)
+    check(k.action(W, first) == ("right", 1) and k.action(W, first + 3) == ("left", -1) and k.action(W, 73) is None, f"couche {layer} : {first} à {first + 3}")
+k.choose("swap", True)
+k.choose("invert", True)
+check([k.action(W, b) for b in (113, 114, 115, 116)] == [("left", -1), ("left", 1), ("right", -1), ("right", 1)], "côtés et sens inversables")
+for field, value in (("layer", 0), ("layer", 13), ("layer", True), ("layer", "3"), ("swap", 1), ("device", "x")):
+    k.choose(field, value)
+check(k.state() == {"type": "wheel.state", "layer": 1, "swap": True, "invert": True}, f"valeurs refusées : rien ne change ({k.state()})")
+check(Knobs(PREFS).state() == k.state(), "réglage relu")
+PREFS.write_text("{abîmé", encoding="utf-8")
+check(Knobs(PREFS).state()["layer"] == 3, "fichier abîmé : valeurs par défaut")
+PREFS.unlink(missing_ok=True)
+
 if sys.platform == "win32":
     # ── Décodage sur un vrai descripteur HID ──
     reader = wheel.Reader(usages=None)                  # None : tous les périphériques HID (pour l'essai de décodage)

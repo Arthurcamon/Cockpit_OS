@@ -37,6 +37,13 @@ if rules.is_file():
         if cur is None:
             lost.append(r["key"])
     check(not lost, f"aucune ligne ignorée par le serveur ({lost[:6]})")
+    # Couche multilink du volant (2026-12-13), affichée sur la Samsung
+    by_key = {r["key"]: r for r in json.loads(rules.read_text(encoding="utf-8-sig"))["rows"]}
+    wheel_rows = [by_key.get("wheel." + k) for k in ("layer", "layerName", "layerColor")]
+    check([r and r["sources"][0]["prop"] for r in wheel_rows] == ["SimEnginePlugin.PE_F499.MultiLink1.Position", "SimEnginePlugin.PE_F499.MultiLink1.LayerName",
+                                                              "SimEnginePlugin.PE_F499.MultiLink1.Color"], "couche multilink : trois règles SimHub")
+    got = TelemetryIngestModel.model_validate({"timestamp": time.time(), "wheel": {"layer": 3, "layerName": "LAYER 3", "layerColor": "#FF7800"}}).model_dump().get("wheel")
+    check(got == {"layer": 3, "layerName": "LAYER 3", "layerColor": "#FF7800"}, f"couche multilink : reçue par le serveur ({got})")
     menu = {r["key"]: r for r in rows if r["key"].startswith("pitMenu.")}
     check(set(menu) == {"pitMenu.virtualEnergyText", "pitMenu.virtualEnergy", "pitMenu.fuel", "pitMenu.fuelRatio", "pitMenu.repairDamage",
                         "pitMenu.tyreFL", "pitMenu.tyreFR", "pitMenu.tyreRL", "pitMenu.tyreRR"}

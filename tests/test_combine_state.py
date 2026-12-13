@@ -8,10 +8,11 @@ from _common import BASE, OUT, TOKEN, check, finish
 from core.telemetry import combine_view
 
 # ── Flux allégé : ce que la zone a besoin de recevoir ──
-light = combine_view({"fuel": {"liters": 16.9}, "engineer": {"session": "race"}, "playerClass": "HY",
+light = combine_view({"wheel": {"layer": 3}, "fuel": {"liters": 16.9}, "engineer": {"session": "race"}, "playerClass": "HY",
                       "hypercarBatteryPercent": 62, "tires": {"fl": {"carcassTemp": 90, "wear": 80, "compound": "M", "psi": 26}}, "standings": [1]})
 check(light["fuel"] == {"liters": 16.9} and light["engineer"] and light["hypercarBatteryPercent"] == 62 and light["playerClass"] == "HY"
       and light["tires"]["fl"]["compound"] == "M" and "standings" not in light and "psi" not in light["tires"]["fl"], "flux iPad : carburant, catégorie, ingénieur ; pas le classement")
+check(light["wheel"] == {"layer": 3}, "flux iPad : couche du volant")
 
 ELEC = {"tc": 4, "tcMax": 11, "tcSlip": 5, "tcCut": 3, "abs": 3, "brakeBias": 54.2, "brakeMigration": 2, "frontAntiSway": 4, "rearAntiSway": 1,
         "engineMap": 7, "motorMap": 3, "regenSetting": 5}
@@ -107,6 +108,30 @@ with sync_playwright() as p:
     check(ev("[...document.querySelectorAll('#tyres .ty')].map(e => e.querySelector('.t .num').textContent).join(' ')") == "88 91 74 88"
           and ev("document.querySelector('[data-k=rl]').classList.contains('cold') && document.querySelector('[data-k=fr]').classList.contains(\'hot\') === false"),
           "températures et couleur du froid")
+
+    # Couche multilink du volant, dans la case centrale (2026-12-13)
+    ev("window.CombineCourse.reset()")      # pas de fenêtre de réglage (changement de voiture simulé) par-dessus la case
+    check(not visible("mid-layer"), "sans couche reçue : pas de pastille")
+
+    def pill():
+        return ev("""(() => { const e = document.getElementById('mid-layer'), c = getComputedStyle(e), r = e.getBoundingClientRect(), m = document.getElementById('mid').getBoundingClientRect();
+            return [e.textContent, c.backgroundColor, c.color, Math.round(r.height), Math.round(m.bottom - r.bottom)]; })()""")
+
+    for cat in ("HY", "GT3", "LMP2"):
+        ev("window.CombineCourse.reset()")
+        show(dict(frame(cat), wheel={"layer": 3, "layerName": "LAYER 3", "layerColor": "#FF7800"}))
+        got = pill()
+        check(visible("mid-layer") and got[:3] == ["LAYER 3", "rgb(255, 120, 0)", "rgb(10, 10, 10)"] and got[3] >= 40 and 0 <= got[4] <= 16 and not cut()
+              and ev("(() => { const m = document.getElementById('mid'); return m.scrollHeight <= m.clientHeight + 1; })()"), f"{cat} : pastille de la couche en bas de la case ({got} {cut()} {ev('[document.getElementById(\"mid\").scrollHeight, document.getElementById(\"mid\").clientHeight]')})")
+        page.screenshot(path=str(OUT / f"combine-couche-{cat}.png"))
+    ev("window.CombineCourse.reset()")
+    show(dict(frame("HY"), wheel={"layer": 2, "layerName": "", "layerColor": "#FF2030FF"}))
+    got = pill()
+    check(got[:3] == ["COUCHE 2", "rgb(32, 48, 255)", "rgb(255, 255, 255)"], f"sans nom, couleur foncée : texte blanc ({got})")
+    show(dict(frame("HY"), wheel={"layer": 4, "layerName": None, "layerColor": "rouge"}))
+    check(t("mid-layer") == "COUCHE 4" and visible("mid-layer"), f"couleur illisible : la couche reste affichée ({t('mid-layer')!r} {visible('mid-layer')})")
+    show(dict(frame("HY"), wheel={"layer": None, "layerName": None, "layerColor": None}))
+    check(not visible("mid-layer"), "plus de couche : masquée")
 
     # Fenêtre de réglage
     show(frame("HY", elec={"tc": 5}))

@@ -254,3 +254,25 @@ Volant allumé, dans le dossier de l'application : `python tools/volant.py` ; ap
 1. **Écart du classement** : par rapport au leader général ou au leader de la catégorie ?
 2. **Pause** : la pause fonctionne ; faut-il activer « pause = attente » par défaut ? (Aujourd'hui : désactivé tant qu'on ne le coche pas.)
 3. **Garage** : les pneus y sont à 0, les tablettes restent en attente. Par défaut : on garde.
+
+## Pluie en essais et volant (2026-12-13)
+- [ ] Essais ou qualifs avec pluie annoncée : rien avant les 10 dernières minutes, puis « Pluie dans … min » sans mention d'arrêt.
+- [ ] iPad rechargé : bouton « Widgets » présent ; en Hypercar, batterie et « Deploy » seuls.
+- [ ] `python tools/volant.py`, couche 3 : molette gauche un cran dans un sens puis dans l'autre, puis molette droite de même (noter l'ordre des numéros).
+
+## Plan d'arrêts et molettes (2026-12-13)
+**Avant :** SimHub fermé, recopier `DLL_Simhub/livraison/cockpitos_bridge_rules.json` dans `%LOCALAPPDATA%\CockpitOsBridge\` ; redémarrer Cockpit OS ; recharger les deux tablettes.
+- [ ] Widget Énergie : « remplir à X % », tour de l'arrêt, « 1er de N », arrêts suivants ; comparer avec ce que vous feriez.
+- [ ] Couche 3 : la molette gauche change le widget de gauche, la droite celui de droite ; sinon « Inverser » dans Réglages › Widgets.
+- [ ] La couche 3 ne commande rien dans Le Mans Ultimate.
+- [ ] iPad : la pastille en bas de la case centrale suit la molette centrale (nom et couleur). Sinon, dire ce qui s'affiche.
+
+## Chrono, énergie, devant / derrière (2026-12-13)
+**Avant :** redémarrer Cockpit OS ; recharger les deux tablettes (sur l'iPad aussi : une page restée ouverte garde l'ancienne version).
+- [ ] Chrono : chaque case se remplit dès que le secteur est fini ; à la ligne, les trois restent 5 s puis repassent en gris.
+- [ ] Les écarts et les couleurs : violet (meilleur de la séance, toutes voitures), vert (votre record), jaune (plus lent).
+- [ ] Le tour idéal n'est jamais plus lent que votre meilleur tour ; les secteurs collent au temps du tour.
+- [ ] « 5 derniers tours » : lisible d'un coup d'œil ; « record » sur le bon tour.
+- [ ] Énergie : prochain arrêt, barre des relais jusqu'à l'arrivée ; le tour d'arrivée annoncé est-il juste (course au temps) ?
+- [ ] « Rentrez ce tour » remplit le bloc.
+- [ ] Devant / derrière : millièmes ; en essais et qualif, devant en rouge et derrière en vert.

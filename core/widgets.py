@@ -94,16 +94,19 @@ class Widgets:
         if right["shown"] not in active or right["shown"] == left["shown"]:
             right["shown"] = next((w for w in active + list(AVAILABLE) if w != left["shown"]), None)
 
-    def _after(self, side: str, widget: str, taken: Optional[str]) -> Optional[str]:
-        """Le widget actif qui suit `widget` de ce côté, en sautant `taken`."""
+    def _after(self, side: str, widget: str, taken: Optional[str], step: int = 1) -> Optional[str]:
+        """Le widget actif qui suit (ou précède, step = -1) `widget` de ce côté, en sautant `taken`."""
         i = AVAILABLE.index(widget) if widget in AVAILABLE else -1
         active = self._active(side)
-        return next((w for w in AVAILABLE[i + 1:] + AVAILABLE[:i + 1] if w in active and w != taken), None)
+        order = AVAILABLE[i + 1:] + AVAILABLE[:i + 1]
+        if step < 0:
+            order = tuple(reversed(order[:-1])) + order[-1:]
+        return next((w for w in order if w in active and w != taken), None)
 
     # ── Actions ──
-    def next(self, side: str) -> dict:
+    def next(self, side: str, step: int = 1) -> dict:
         if side in SIDES:
-            found = self._after(side, self.sides[side]["shown"], self.sides[_other(side)]["shown"])
+            found = self._after(side, self.sides[side]["shown"], self.sides[_other(side)]["shown"], step)
             if found:
                 self.sides[side]["shown"] = found
                 self._settle()

@@ -17,7 +17,7 @@ ME = 8
 STANDINGS = [{"position": i + 1, "name": NAMES[i], "isPlayer": i == ME, "vehicleClass": "Hyper" if i < 18 else "GT3", "vehicleNumber": str(i + 2),
               "bestLapTime": 110.884 + i * 0.1, "lastLapTime": 112.104 + (i - ME) * 0.2, "lapsCompleted": 11 if i < 18 else 10,
               "gapLeader": i * 4.2, "gapNext": None if i == 0 else 1.2, "lapsBehindLeader": None if i < 18 else 1, "inPits": i == 10} for i in range(24)]
-VALUES = {"fuelPerLap": 2.64, "vePerLap": 2.9, "paceSeconds": 112.5, "paceEstimated": False, "regularitySeconds": 0.34, "trendSecondsPerLap": 0.12,
+VALUES = {"plan": [{"lap": 18, "ve": 46, "liters": 27.0, "last": True}], "finishLap": 33, "fuelPerLap": 2.64, "vePerLap": 2.9, "paceSeconds": 112.5, "paceEstimated": False, "regularitySeconds": 0.34, "trendSecondsPerLap": 0.12,
           "lapsRemaining": 20.5, "autonomyLaps": 6.4, "limiter": "carburant", "pitLap": 18, "stops": 1, "refuelLiters": 38.0, "refuelVePercent": 42, "refuelVeTarget": 46,
           "wearPerLap": 0.9, "tyresAtFinish": 58.0, "tyresAdvice": "garder", "trackLimitPoints": 0.0, "trackLimitAllowed": 5.0, "lapInvalid": False}
 
@@ -26,6 +26,7 @@ def frame(kind="Race", message=("arret", "white", "Rentrez dans 6 tours, à la f
     engineer = {"session": {"Race": "race", "Practice": "practice", "Qualifying": "qualifying"}[kind], "values": dict(VALUES),
                 "stintLaps": [[5 + i, t] for i, t in enumerate([112.4, 112.1, 112.0, 112.2, 112.5, 112.7, 112.9, 113.1])],
                 "lastSectors": [28.45, 52.39, 30.895], "bestSectors": [28.412, 52.077, 30.913],
+                "sectors": [{"gap": -0.214, "cls": "violet"}, {"gap": -0.043, "cls": "green"}, {"gap": None, "cls": None}],
                 "message": None if message is None else dict(zip(("key", "level", "title", "reason"), message))}
     f = {"engineer": engineer, "standings": json.loads(json.dumps(STANDINGS)),
          "session": {"type": kind, "trackName": "Le Mans", "timeLeftSeconds": 2292, "position": 9, "lap": 12, "totalLaps": 33, "timeOfDay": "16:48",
@@ -142,13 +143,28 @@ with sync_playwright() as p:
     check(text("en-best") == "1:51.684" and "is-violet" in cls("en-best") and text("en-last") == "1:52.104", f"meilleur et dernier tour ({text('en-best')} / {text('en-last')})")
     check("pole" not in ev("document.querySelector('.en-w[data-w=chrono]').textContent") and not ev("!!document.getElementById('en-tank')"), "plus d'écart à la pole ni de jauge carburant")
     secs = [text(f"en-sec{i}-v") + ":" + cls(f"en-sec{i}") for i in (1, 2, 3)]
-    check(secs == ["+0,04:en-sec is-slow", "+0,31:en-sec is-slow", "−0,02:en-sec is-fast"], f"secteurs colorés contre vos meilleurs secteurs ({secs})")
-    check(text("en-sec-cap") == "Dernier tour, secteur par secteur, contre votre meilleur secteur de la séance", f"légende des secteurs ({text('en-sec-cap')})")
-    widths = ev("[1,2,3].map(i => Math.round(document.getElementById('en-sec' + i).getBoundingClientRect().width))")
-    check(max(widths) - min(widths) <= 1, f"trois barres de même largeur ({widths})")
-    check(text("en-pace-t") == "Vos tours" and text("en-pace-r") == "violet = meilleur" and ev("document.querySelectorAll('#en-pace-svg circle').length") == 8
-          and ev("document.querySelectorAll('#en-pace-svg circle[fill=\"#b061ff\"]').length") == 1 and not ev("!!document.querySelector('#en-pace-svg line')"),
-          "courbe « Vos tours » : 8 tours, meilleur en violet, sans ligne de moyenne")
+    check(secs == ["−0,214:en-sec is-violet", "−0,043:en-sec is-fast", "--:en-sec"], f"secteurs du tour en cours : violet, vert, gris ({secs})")
+    said = ev("document.querySelector('.en-w[data-w=chrono]').textContent")
+    check("contre votre" not in said and "Tour en cours" not in said and "violet =" not in said, "plus de légende de couleur ni de phrases explicatives")
+    boxes = ev("[1,2,3].map(i => { const r = document.getElementById('en-sec' + i).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })")
+    check(max(b[0] for b in boxes) - min(b[0] for b in boxes) <= 1 and boxes[0][1] >= 140, f"trois cases égales et hautes ({boxes})")
+
+    def cols():
+        return ev("""[...document.querySelectorAll('#en-pace > div')].map(c => [c.className, c.querySelector('b').textContent,
+            Math.round(c.querySelector('i').getBoundingClientRect().height), c.querySelector('small').textContent])""")
+
+    c = cols()
+    check([x[3] for x in c] == ["T8", "T9", "T10", "T11", "T12"] and [x[1] for x in c] == ["+0,516", "+0,816", "+1,016", "+1,216", "+1,416"] and c[-1][0] == "last",
+          f"cinq derniers tours : temps perdu sur votre meilleur, dernier en blanc ({c})")
+    check(all(a[2] < b[2] for a, b in zip(c, c[1:])), f"plus on perd, plus la colonne est haute ({[x[2] for x in c]})")
+    rec = frame(); rec["engineer"]["stintLaps"] = [[3, 112.4], [4, 111.684]]
+    rec["engineer"]["sectors"] = [{"gap": 1.2, "cls": "yellow"}, {"gap": None, "cls": "green"}, {"gap": 0.3, "cls": "off"}]
+    render(rec)
+    c = cols()
+    check(len(c) == 2 and c[1][1] == "record" and c[1][0] == "best last", f"le meilleur tour est marqué « record » ({c})")
+    secs = [text(f"en-sec{i}-v") + ":" + cls(f"en-sec{i}") for i in (1, 2, 3)]
+    check(secs == ["+1,200:en-sec is-slow", "--:en-sec is-fast", "+0,300:en-sec is-off"], f"jaune, sans référence, tour annulé ({secs})")
+    render(frame())
     check(text("en-delta-v") == "--" and text("en-ideal") == "--", "sans référence ni secteurs : « -- »")
     q4 = frame()
     q4["engineer"]["live"] = {"delta": -0.31, "valid": True}
@@ -169,6 +185,8 @@ with sync_playwright() as p:
     q4["engineer"]["live"] = None
     render(q4)
     check(text("en-delta-v") == "--" and bar()[1] == "0%", "plus de référence : « -- »")
+    render(dict(frame(), engineer=dict(frame()["engineer"], stintLaps=[], sectors=None)))
+    check(text("en-pace") == "pas encore de tour chronométré" and [cls(f"en-sec{i}") for i in (1, 2, 3)] == ["en-sec"] * 3, "sans tour : cases grises, pas de colonnes")
 
     # ── Qualification et essais : la même page, classement au meilleur tour ──
     render(frame("Qualifying", message=("qualif", "green", "Carburant suffisant", "")))
@@ -181,27 +199,72 @@ with sync_playwright() as p:
     render(frame("Practice", message=("secteurs", "white", "Travaillez le secteur 2", "")))
     check(text("en-stype") == "Essais" and not overflow(), "essais")
 
+    # ── Couche multilink : sur l'iPad seulement (2026-12-13) ──
+    render(frame(wheel={"layer": 3, "layerName": "LAYER 3", "layerColor": "#FF7800"}))
+    check("LAYER 3" not in ev("document.getElementById('en-root').textContent"), "la couche n'est pas sur la Samsung")
+
     # ── Énergie ──
     widgets("energie", "classement")
     render(frame())
     check(shown() == ["energie", "classement"] and dots("left") == [0, 0, 1, 0, 0, 0, 0], f"le panneau suit widgets.state ({shown()})")
-    got = [text(x) for x in ("en-nrg-laps", "en-nrg-unit", "en-nrg-cap", "en-nrg-ve", "en-nrg-l", "en-nrg-uve", "en-nrg-ul", "en-nrg-fin", "en-nrg-when")]
-    check(got == ["6,4", "tours · 12 min", "Énergie virtuelle", "41", "16,9", "2,9", "2,64", "remplir à 46 %", "arrêt à la fin du tour 18"], f"énergie avec VE ({got})")
-    check(ev("document.getElementById('en-nrg-bar').style.width") == "41%" and "is-amber" in cls("en-nrg-finc"), "jauge à 41 %, arrêt prévu en ambre")
-    check(not visible("en-nrg-ecoc") and not ev("!!document.querySelector('.en-w[data-w=energie] polyline')"), "sans objectif d'économie : bloc masqué ; aucune courbe")
+    def nrg():
+        return [text(x) for x in ("en-nrg-in", "en-nrg-when", "en-nrg-finl", "en-nrg-fin")]
+
+    def strat():
+        return ev("""(() => { const q = s => [...document.querySelectorAll(s)];
+            return { cuts: q('#en-nrg-cuts span').map(e => e.textContent), fills: q('#en-nrg-fills span').map(e => e.textContent),
+                     bar: q('#en-nrg-bar i').map(e => Math.round(e.getBoundingClientRect().width)),
+                     title: document.getElementById('en-nrg-strat').textContent, end: document.getElementById('en-nrg-end').textContent }; })()""")
+
+    got = [text(x) for x in ("en-nrg-laps", "en-nrg-unit", "en-nrg-ve", "en-nrg-l", "en-nrg-uve", "en-nrg-ul")]
+    check(got == ["6,4", "tours · 12 min", "41", "16,9", "2,9", "2,64"], f"énergie avec VE ({got})")
+    check(nrg() == ["Prochain arrêt, dans 6 tours", "Fin du tour 18", "remplir à", "46 %"] and "is-amber" in cls("en-nrg-finc"), f"prochain arrêt ({nrg()})")
+    check(not ev("!!document.querySelector('.en-gauge')"), "la jauge horizontale est retirée")
+    check(not visible("en-nrg-ecoc"), "sans objectif d'économie : bloc masqué")
     eco = frame(); eco["engineer"]["values"].update(saveTarget=0.2, saveUnit="%", saveRate=2.753)
     render(eco)
     check(visible("en-nrg-ecoc") and text("en-nrg-eco") == "2,75" and text("en-nrg-eco-u") == "% de VE par tour à viser (−0,2)",
           f"objectif d'économie ({text('en-nrg-eco')} {text('en-nrg-eco-u')})")
-    check(not overflow() and not small_labels(), f"énergie : rien de coupé ({overflow()} {small_labels()})")
+
+    def planned(plan, session="race", finish=58, **extra):
+        f = frame(**extra)
+        f["engineer"] = dict(f["engineer"], session=session,
+                             values=dict(f["engineer"]["values"], plan=plan, finishLap=finish, saveTarget=0.2, saveUnit="%", saveRate=2.753))
+        render(f)
+
+    stop = lambda lap, ve, liters=None, last=False: {"lap": lap, "ve": ve, "liters": liters, "last": last}
+    planned([stop(18, 46, 27.0, True)], finish=25)
+    a = strat()
+    check(a["title"] == "Stratégie : 1 arrêt" and a["cuts"] == ["Tour 18"] and a["fills"] == ["46 %"] and len(a["bar"]) == 2 and a["end"] == "arrivée : tour 25",
+          f"un arrêt : deux relais ({a})")
+    check(nrg()[3] == "46 %" and not overflow(), f"un seul arrêt ({nrg()} {overflow()})")
+    for session in ("race", "practice", "qualifying"):
+        planned([stop(18, 100, 57.0), stop(33, 100, 60.0), stop(48, 66, 40.0, True)], session)
+        a = strat()
+        check(a["title"] == "Stratégie : 3 arrêts" and a["cuts"] == ["Tour 18", "Tour 33", "Tour 48"] and a["fills"] == ["100 %", "100 %", "66 %"]
+              and a["end"] == "arrivée : tour 58" and len(a["bar"]) == 4 and a["bar"][1] > a["bar"][3] > a["bar"][0]
+              and "is-amber" in cls("en-nrg-finc") and not overflow() and not small_labels(), f"{session} : trois arrêts ({a} {overflow()} {small_labels()})")
+    foot = ev("(() => { const c = document.getElementById('en-nrg-ecoc').getBoundingClientRect(), w = document.querySelector('.en-w[data-w=energie]').getBoundingClientRect(); return Math.round(w.bottom - c.bottom); })()")
+    check(abs(foot) <= 2, f"le widget occupe toute la hauteur ({foot} px sous le dernier bloc)")
+    shot("energie-plan")
+    planned([stop(18 + 19 * i, 100, 57.0) for i in range(21)] + [stop(417, 68, 40.0, True)], "practice", finish=430)
+    a = strat()
+    check(a["title"] == "Stratégie : 22 arrêts" and a["cuts"] == ["Tour 18", "Tour 37", "Tour 56"] and len(a["bar"]) == 4
+          and a["end"] == "puis 19 autres arrêts · arrivée : tour 430" and not overflow(), f"séance très longue : les trois prochains ({a} {overflow()})")
+    planned([stop(12, 100, 57.0), stop(27, 100, 40.0, True)], finish=28)
+    a = strat()
+    check(nrg()[0] == "Prochain arrêt, ce tour-ci" and not overflow(), f"arrêt à ce tour, dernier relais court ({nrg()} {a} {overflow()})")
+    planned([stop(18, None, 57.0), stop(37, None, 40.0, True)], fuel={"liters": 16.9, "ersPercent": 0, "maxCapacity": 90})
+    check(nrg()[2:] == ["remettre", "+57 L"] and strat()["fills"] == ["+57 L", "+40 L"] and not visible("en-nrg-ve") and not visible("en-nrg-uve"),
+          f"sans énergie virtuelle : litres ({nrg()} {strat()['fills']})")
+    planned([])
+    a = strat()
+    check(not visible("en-nrg-finc") and a["title"] == "Stratégie : sans arrêt" and a["cuts"] == [] and len(a["bar"]) == 1 and not overflow(), f"sans arrêt ({a})")
+    planned(None)
+    a = strat()
+    check(not visible("en-nrg-finc") and a["title"] == "Stratégie : en cours de mesure" and a["bar"] == [] and a["end"] == "", f"pas encore de mesure ({a})")
+    render(frame())
     shot("energie")
-    lmp2 = frame(fuel={"liters": 16.9, "ersPercent": 0, "maxCapacity": 90})
-    render(lmp2)
-    check(text("en-nrg-cap") == "Carburant" and not visible("en-nrg-ve") and not visible("en-nrg-uve") and text("en-nrg-fin") == "remettre +38 L"
-          and ev("document.getElementById('en-nrg-bar').style.width") == "19%", f"sans énergie virtuelle : litres ({text('en-nrg-fin')})")
-    nostop = frame(); nostop["engineer"]["values"].update(stops=0, pitLap=None)
-    render(nostop)
-    check(text("en-nrg-fin") == "sans arrêt" and text("en-nrg-when") == "" and "is-amber" not in cls("en-nrg-finc"), "sans arrêt")
 
     # ── Toucher, maintenir ──
     widgets("chrono", "classement", quick=("energie", "chrono"))
@@ -282,7 +345,7 @@ with sync_playwright() as p:
     def duel(**kw):
         f = frame()
         f["engineer"]["duel"] = dict({"mode": "gap", "pos": 9,
-                                      "ahead": {"pos": 8, "name": "E. Lindqvist", "inPits": False, "gap": 1.42, "laps": 0, "closing": 0.3},
+                                      "ahead": {"pos": 8, "name": "E. Lindqvist", "inPits": False, "gap": 1.427, "laps": 0, "closing": 0.313},
                                       "behind": {"pos": 10, "name": "J. Moreau", "inPits": False, "gap": 0.8, "laps": 0, "closing": 0.2}}, **kw)
         return f
 
@@ -291,36 +354,30 @@ with sync_playwright() as p:
 
     widgets("duel", "classement")
     render(duel())
-    check(shown()[0] == "duel" and two() == [["Devant · P8 E. Lindqvist", "1,4", "s", "vous reprenez 0,3 s par tour", "en-du-s is-green"],
-                                            ["Derrière · P10 J. Moreau", "0,8", "s", "il reprend 0,2 s par tour", "en-du-s is-red"]], f"écarts et tendance ({two()})")
+    check(shown()[0] == "duel" and two() == [["Devant · P8 E. Lindqvist", "1,427", "s", "vous reprenez 0,313 s par tour", "en-du-s is-green"],
+                                            ["Derrière · P10 J. Moreau", "0,800", "s", "il reprend 0,200 s par tour", "en-du-s is-red"]], f"écarts et tendance ({two()})")
     check(not overflow() and not small_labels(), f"devant / derrière : rien de coupé ({overflow()} {small_labels()})")
     shot("duel-meteo-avant")
     render(duel(ahead={"pos": 8, "name": "E. Lindqvist", "inPits": False, "gap": 2.0, "laps": 0, "closing": -0.2},
                 behind={"pos": 10, "name": "J. Moreau", "inPits": False, "gap": 3.0, "laps": 0, "closing": -0.4}))
-    check([x[3] for x in two()] == ["il s'éloigne de 0,2 s par tour", "vous le distancez de 0,4 s par tour"] and "is-red" in two()[0][4] and "is-green" in two()[1][4],
+    check([x[3] for x in two()] == ["il s'éloigne de 0,200 s par tour", "vous le distancez de 0,400 s par tour"] and "is-red" in two()[0][4] and "is-green" in two()[1][4],
           f"sens inverse ({[x[3] for x in two()]})")
     render(duel(ahead={"pos": 8, "name": "E. Lindqvist", "inPits": True, "gap": 12.0, "laps": 0, "closing": None},
                 behind={"pos": 10, "name": "J. Moreau", "inPits": False, "gap": None, "laps": 1, "closing": None}))
-    check([x[1:4] for x in two()] == [["12,0", "s", "au stand"], ["+1", "tour", ""]], f"au stand, un tour d'écart ({two()})")
+    check([x[1:4] for x in two()] == [["12,000", "s", "au stand"], ["+1", "tour", ""]], f"au stand, un tour d'écart ({two()})")
     render(duel(ahead={"pos": 8, "name": "E. Lindqvist", "inPits": False, "gap": 1.0, "laps": 0, "closing": 0.01}, behind=None))
     check(two()[0][3] == "écart stable" and two()[1][:4] == ["Derrière", "--", "", "personne derrière vous"], f"stable ; dernier de la catégorie ({two()})")
     render(duel(pos=1, ahead=None))
     check(two()[0][:4] == ["Devant", "--", "", "vous êtes en tête de la catégorie"], f"en tête ({two()[0]})")
     render(duel(mode="best", ahead={"pos": 8, "name": "E. Lindqvist", "inPits": False, "best": 110.9, "diff": 0.784},
                 behind={"pos": 10, "name": "J. Moreau", "inPits": False, "best": 112.0, "diff": -0.316}))
-    check([x[1:4] for x in two()] == [["+0,8", "s", "son meilleur tour : 1:50.900"], ["−0,3", "s", "son meilleur tour : 1:52.000"]]
-          and "is-red" in two()[0][4] and "is-green" in two()[1][4], f"essais et qualif : meilleurs tours ({two()})")
+    check([x[1:4] for x in two()] == [["+0,784", "s", "son meilleur tour : 1:50.900"], ["−0,316", "s", "son meilleur tour : 1:52.000"]]
+          and cls("en-du-a-v") == "en-v is-red" and cls("en-du-b-v") == "en-v is-green", f"essais et qualif : meilleurs tours, devant en rouge, derrière en vert ({two()})")
     check(not overflow(), f"meilleurs tours : rien de coupé ({overflow()})")
+    shot("duel-essais")
     render({})
-    check([x[1:4] for x in two()] == [["--", "", ""], ["--", "", ""]], f"sans données ({two()})")
+    check([x[1:4] for x in two()] == [["--", "", ""], ["--", "", ""]] and cls("en-du-a-v") == "en-v", f"sans données ({two()})")
 
-    render(frame(message=None) if False else dict(frame(), engineer=dict(frame()["engineer"], session="practice", values=dict(VALUES, stops=None, pitLap=None, refuelVeTarget=100))))
-    widgets("energie", "classement")
-    check(text("en-nrg-fin") == "remplir à 100 %" and text("en-nrg-when") == "" and "is-amber" in cls("en-nrg-finc"), f"essais, niveau bas : quantité à remettre ({text('en-nrg-fin')})")
-    low = dict(frame(fuel={"liters": 5.0, "ersPercent": 0, "maxCapacity": 90}))
-    low["engineer"] = dict(low["engineer"], session="qualifying", values=dict(VALUES, stops=None, pitLap=None, refuelVeTarget=None, refuelLiters=12.0))
-    render(low)
-    check(text("en-nrg-fin") == "remettre +12 L", f"qualif sans énergie virtuelle ({text('en-nrg-fin')})")
     widgets("meteo", "duel")
 
     # ── Météo ──
@@ -402,9 +459,12 @@ with sync_playwright() as p:
         f = frame(); f["engineer"].update(kw); return f
     render(with_eng(situation={"kind": "pit", "autonomyLaps": 0.8, "menu": "100 % · 31 tours", "need": "+42 %", "needOver": True, "tyres": "aucun changement", "pitSeconds": 41.6}))
     check(ev("document.getElementById('en-left').dataset.sit") == "pit" and not visible("en-best") and visible("en-pit-menu"), "Rentrez : remplace le bloc gauche")
-    check([text("en-pit-auto"), text("en-pit-menu"), text("en-pit-need"), text("en-pit-tyres"), text("en-pit-time")] == ["0,8", "100 % · 31 tours", "+42 %", "aucun changement", "≈ 42 s"]
+    check([text("en-pit-auto"), text("en-pit-menu"), text("en-pit-need"), text("en-pit-tyres"), text("en-pit-time")] == ["0,8", "100 %\n31 tours", "+42 %", "aucun changement", "≈ 42 s"]
           and "is-amber" in cls("en-pit-need") and "is-amber" not in cls("en-pit-tyres"), "Rentrez : valeurs, besoin en orange")
     check(not overflow(), f"Rentrez : rien de coupé ({overflow()})")
+    fill = ev("""(() => { const s = document.querySelector('.en-sit--pit'), c = [...s.querySelectorAll('.en-wcell')];
+        return [Math.round(s.getBoundingClientRect().bottom - c[3].getBoundingClientRect().bottom), Math.round(c[0].getBoundingClientRect().height)]; })()""")
+    check(abs(fill[0]) <= 2 and fill[1] >= 240, f"Rentrez : les quatre cases remplissent le bloc ({fill})")
     shot("course-rentrez")
     render(with_eng(situation={"kind": "pit", "autonomyLaps": 0.8, "menu": "100 % · 31 tours", "need": "+42 %", "needOver": False, "tyres": "aucun changement",
                                "tyresOver": True, "pitSeconds": 41.6}))

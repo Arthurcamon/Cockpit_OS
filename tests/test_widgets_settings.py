@@ -56,6 +56,31 @@ with sync_playwright() as p:
     check(over == 0, "rien ne sort de l'écran")
     low = page.evaluate("Math.max(...[...document.querySelectorAll('#rgx-w-list [data-w]')].map(e => e.getBoundingClientRect().bottom))")
     check(low <= 1200, f"les sept lignes tiennent sans défiler ({low:.0f})")
+    # Molettes du volant : couche (− / +), côtés et sens inversés
+    def wheel():
+        return page.evaluate("[document.getElementById('rgx-wh-layer').textContent, document.getElementById('rgx-wh-swap').getAttribute('aria-pressed'), document.getElementById('rgx-wh-invert').getAttribute('aria-pressed')]")
+
+    def press(i):
+        page.click("#" + i, force=True)
+        page.wait_for_timeout(350)
+
+    for field, value in (("layer", 3), ("swap", False), ("invert", False)):
+        page.evaluate("([f, v]) => send({type: 'wheel.set', field: f, value: v})", [field, value])
+    page.wait_for_timeout(400)
+    check(wheel() == ["3", "false", "false"], f"molettes : couche 3, rien d'inversé ({wheel()})")
+    press("rgx-wh-plus"); press("rgx-wh-swap"); press("rgx-wh-invert")
+    check(wheel() == ["4", "true", "true"], f"couche suivante, côtés et sens inversés ({wheel()})")
+    press("rgx-wh-minus"); press("rgx-wh-swap"); press("rgx-wh-invert")
+    check(wheel() == ["3", "false", "false"], f"retour ({wheel()})")
+    page.evaluate("send({type: 'wheel.set', field: 'layer', value: 1})"); page.wait_for_timeout(400)
+    press("rgx-wh-minus")
+    check(wheel()[0] == "12", f"avant la couche 1 : la 12 ({wheel()[0]})")
+    press("rgx-wh-plus")
+    check(wheel()[0] == "1", "après la 12 : la 1")
+    press("rgx-wh-plus"); press("rgx-wh-plus")
+    bottom = page.evaluate("document.querySelector('.rgx-wh').getBoundingClientRect().bottom")
+    small = page.evaluate("[...document.querySelectorAll('.rgx-wh button')].filter(b => b.getBoundingClientRect().height < 48 || b.getBoundingClientRect().width < 48).length")
+    check(bottom <= 1200 and small == 0, f"molettes : visible sans défiler, cibles d'au moins 48 px ({bottom:.0f})")
     page.screenshot(path=str(OUT / "samsung_widgets.png"))
     page.click(".rgx-page[data-page=widgets] .rgx-back")
     page.wait_for_timeout(200)

@@ -926,3 +926,41 @@ Demandée par l'utilisateur pendant que le PC de jeu est indisponible. **Seuleme
 - **Non lu :** les croix directionnelles (« hat »). Si une direction n'affiche rien pendant l'essai, le noter.
 - **Suite, après l'essai et accord :** choix des deux boutons dans Réglages (« Appuyez sur le bouton voulu »), appui = widget suivant, maintien = coup d'œil.
 - **Annuler :** supprimer `core/wheel.py`, `tools/volant.py`, `tests/test_wheel.py` et sa ligne dans `tests/run_all.py`.
+
+## Relevés et essai du volant du 2026-12-13
+
+- **Pluie (corrigé, accord de l'utilisateur) :** en essais et en qualifications, « Pluie dans … min » n'est annoncée que dans les 10 minutes, sans parler d'arrêt carburant (elle cachait la comparaison par secteur). La course ne change pas. Fichiers : `core/engineer.py`, `tests/test_engineer.py` ; avant : `archive/avant_pluie_2026-12-13/`. Vérifications : les 7 suites de l'ingénieur.
+- **« À 100 % pour finir la séance » :** laissé tel quel (ne gêne pas l'utilisateur). Ce qu'il attend du widget Énergie : la stratégie du prochain arrêt pour finir la séance (course, essais, qualifications) et, si ce n'est pas le dernier, le plan (combien d'arrêts, à quels tours). **Proposé, pas encore codé.**
+- **Batterie de l'iPad :** la correction du 2026-12-12 est bien dans le code ; les relevés montrent que l'iPad affichait une page antérieure (pas de bouton « Widgets », « Regen » encore là). La recharger. Idée proposée : les tablettes se rechargent seules quand le serveur a redémarré.
+- **Volant PE F499 (multilink, 12 couches) :** d'après l'essai, couche L = bouton maintenu `56 + L`, molettes = boutons `69 + 4(L-1)` à `72 + 4(L-1)`, en impulsions d'environ 50 ms (donc pas de maintien possible). Couche 3 : position 59, molettes 77 à 80. Vérifié sur les couches 2, 3, 4 et 12. À écarter : 117 et 118 de la base Fanatec (toujours « appuyés »).
+- **Demandé, pas encore codé :** dans une couche choisie (la 3 par exemple), les deux molettes changent les widgets de la Samsung ; affichage de la couche (nom, couleur) lu dans SimHub (`SimEnginePlugin.PE_F499.MultiLink1.Position`, `.LayerName`, `.Color` ; nom complet à vérifier). Cela remplace le § 5.3 de la spec des widgets (deux boutons, maintien). À obtenir : quel numéro correspond à quelle molette et à quel sens.
+
+## Plan d'arrêts et molettes du volant (2026-12-13, accord « Oui, code »)
+
+- **Plan d'arrêts** (`core/engineer.py`, champ `values.plan`) : pour finir la séance, en course, essais et qualifications, chaque arrêt au plus tard avec la réserve d'un demi-tour ; seul le dernier remet le juste nécessaire. Le widget Énergie montre le prochain arrêt, le nombre total et les deux suivants. Le compte d'arrêts utilisé par les messages reste réservé à la course.
+- **Molettes** (`core/wheel_knobs.py`) : couche 3 par défaut ; une molette par côté, un sens = widget suivant, l'autre = précédent. Couche, côtés et sens dans Réglages › Widgets (`data/wheel.json`). Choix par défaut, faute d'essai : les deux premiers numéros de la couche = molette de gauche, le premier = suivant. Le « coup d'œil » reste tactile (les molettes n'envoient que des impulsions) : cela remplace les deux boutons du § 5.3 de la spec.
+- **Couche affichée** dans l'en-tête de la Samsung (nom et couleur SimHub) : trois règles ajoutées à `DLL_Simhub/livraison/cockpitos_bridge_rules.json` (`wheel.layer`, `wheel.layerName`, `wheel.layerColor`), **à recopier** dans `%LOCALAPPDATA%\CockpitOsBridge\`, SimHub fermé. Noms de propriétés d'après la capture de l'utilisateur, à vérifier en jeu.
+- **Annuler :** `archive/avant_strategie_volant_2026-12-13/` (dont les règles, sous `DLL/`) ; supprimer `core/wheel_knobs.py`.
+
+- **Molettes, correspondance confirmée par l'utilisateur (couche 3) :** droite 73 monte / 74 descend, gauche 75 / 76 ; monter = widget suivant. Couche L = `69 + 4 × ((L-2) mod 12)` à +3 (la couche 1 = 113 à 116). Remplace le « 77 à 80 » et le « position 56 + L » notés plus haut.
+
+## Chrono, essence, devant/derrière : maquettes à valider (2026-12-13, aucun code pour ces trois widgets)
+- **Maquettes :** `docs/ipad/maquette/widgets-2026-12-13/` (`maquettes.html`, trois captures, valeurs inventées).
+- **Chrono, causes établies :** (1) la page lit les secteurs du dernier tour terminé, d'où l'affichage en fin de tour ; (2) le violet n'est pas codé ; (3) à la ligne, le S3 du jeu arrive parfois avec 0,3 s de retard et `_close_pending` retient celui du tour précédent (relevé 14h30 : 43,791 au lieu de 44,169). Correction prévue : S3 = tour − S1 − S2, et tour idéal jamais au-dessus du meilleur tour. L'idéal plus lent que le meilleur tour n'a pas été reproduit sur les relevés du jour ; la cause (3) peut le produire. (4) Au début d'un tour, S1 et S2 du tour précédent sont encore là : à ignorer en direct.
+- **Violet (proposé) :** meilleur secteur de la séance toutes voitures (`session.sectorNSessionBestSeconds`).
+- **Tests :** suite complète 40/40 « TOUT OK » avant la correction des molettes ; `test_wheel` rejoué après, OK.
+- **Retours de l'utilisateur et version 2 des maquettes** (`maquettes-v2.html`, captures `v2-*.png`) : validés : l'alerte « Rentrez ce tour » (maquette v1) et les informations du widget Énergie. Demandé : secteurs avec l'écart d'abord, sans légende ni « En direct… » ni « Tour en cours » ; meilleure analyse du rythme (colonnes du temps perdu par tour et carrés des secteurs) ; stratégie plus graphique (niveau d'énergie jusqu'à l'arrivée) ; essais et qualif : écart devant en rouge, derrière en vert. **À valider avant de coder.**
+- **Version 3** (`maquettes-v3.html`, captures `v3-*.png`) : **Devant / derrière validé (v2)**. Secteurs : l'écart seul. Rythme simplifié : cinq derniers tours, une colonne = temps perdu sur le meilleur. Stratégie : barre des relais jusqu'à l'arrivée (plus de courbe), tour de chaque arrêt au-dessus, niveau à remplir dessous. **Chrono et Énergie à valider avant de coder.**
+- **Batterie de l'iPad et couche multilink (montrées à l'utilisateur, avant de coder les widgets) :** la correction batterie est déjà dans le code (capture `ipad-batterie.png`), l'iPad doit seulement recharger la page. **À ajouter avec les widgets, si validé :** la couche sur l'iPad, pavé plein en bas de la case centrale (`ipad-multilink.png`) ; il faut aussi mettre `wheel` dans le flux allégé `profile=combine`.
+
+## Chrono, énergie, devant / derrière et couche sur l'iPad : codés (2026-12-13)
+Accord : « Je préfère que tout soit sur l'iPad, et tu peux passer au codage. »
+- **Lecture de « tout sur l'iPad »** (choix réversible) : la couche multilink s'affiche **sur l'iPad seulement** (pastille en bas de la case centrale, `#mid-layer`, `wheel` ajouté au flux `profile=combine`) ; la pastille d'en-tête de la Samsung est retirée. La remettre : `archive/avant_widgets_v3_2026-12-13/`. Les trois widgets restent sur la Samsung.
+- **Secteurs** (`core/engineer.py`, champ `sectors`) : ceux du tour en cours dès qu'ils finissent, gardés 5 s après la ligne (`SECTOR_HOLD`) ; écart contre vos meilleurs secteurs d'avant ce tour (un record donne un écart négatif) ; violet = `sectorNSessionBestSeconds` (toutes voitures). Les secteurs encore affichés par le jeu au début d'un tour sont ignorés (`currentSectorIndex`).
+- **S3 = tour − S1 − S2**, et **tour idéal jamais au-dessus du meilleur tour**.
+- **Énergie** : bannière du prochain arrêt, barre des relais jusqu'à l'arrivée (`values.finishLap`), trois arrêts montrés au plus puis « puis N autres ». La jauge et la mention « niveau bas sans plan » sont retirées (le plan couvre toutes les séances).
+- **5 derniers tours** : tours propres du relais (`stintLaps`) ; un tour de stand ou annulé n'y figure pas.
+- **Devant / derrière** : millièmes partout ; essais et qualif : devant en rouge, derrière en vert, quel que soit le signe.
+- **Fichiers :** `core/engineer.py`, `core/telemetry.py`, `web/tabs/endurance.html`, `web/js/endurance.js`, `web/css/endurance.css`, `web/combine.html`, `web/css/combine.css`, `web/js/combine-tab-course.js` ; tests `test_engineer.py`, `test_engineer_delta.py`, `test_lmu_dash.py`, `test_combine_state.py`.
+- **Annuler :** `archive/avant_widgets_v3_2026-12-13/`.
+- **Pas vu en jeu.**

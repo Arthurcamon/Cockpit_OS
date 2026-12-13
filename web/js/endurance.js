@@ -117,12 +117,100 @@ window.Endurance = (function () {
     var bi = $('en-delta-i'), left = (dl !== null && dl < 0 ? 50 - half : 50) + '%';
     if (bi && bi._enL !== left) { bi._enL = left; bi.style.left = left; }
     setWidth('en-delta-i', Math.round(half * 10) / 10);
-    // Essais en jeu (2026-12-11) : référence = VOS meilleurs secteurs de la séance (ingénieur), plus ceux du plugin ; barres de même largeur
+    // Secteurs (2026-12-13) : le PC donne ceux du tour en cours dès qu'ils finissent, les garde 5 s après la ligne
+    var secs = eng(d).sectors || [], KIND = { violet: ' is-violet', green: ' is-fast', yellow: ' is-slow', off: ' is-off' };
     for (i = 0; i < 3; i++) {
-      var ref = bests[i], last = mine[i], has = isNum(ref) && isNum(last) && ref > 0 && last > 0, delta = has ? last - ref : 0;
-      setText('en-sec' + (i + 1) + '-v', has ? signed(delta, 2) : '--');
-      setCls($('en-sec' + (i + 1)), 'en-sec' + (has ? (delta > 0.0005 ? ' is-slow' : ' is-fast') : ''));
+      var sec = secs[i] || {};
+      setText('en-sec' + (i + 1) + '-v', isNum(sec.gap) ? signed(sec.gap, 3) : '--');
+      setCls($('en-sec' + (i + 1)), 'en-sec' + (KIND[sec.cls] || ''));
     }
+  }
+
+  // ── Cinq derniers tours : une colonne par tour, haute comme le temps perdu sur votre meilleur ──
+  var paceKey = '';
+  function renderPace(d) {
+    var box = $('en-pace'), laps = (eng(d).stintLaps || []).slice(-5), best = (d.session || {}).bestLapTimeSeconds, i;
+    if (!box) return;
+    var key = JSON.stringify([laps, best]);
+    if (key === paceKey) return;
+    paceKey = key;
+    box.textContent = '';
+    if (!laps.length) {
+      var none = document.createElement('p');
+      none.className = 'en-lab';
+      none.textContent = 'pas encore de tour chronométré';
+      box.appendChild(none);
+      return;
+    }
+    var times = laps.map(function (x) { return x[1]; }), ref = isNum(best) && best > 0 ? best : Math.min.apply(null, times);
+    var lost = times.map(function (t) { return Math.max(t - ref, 0); }), worst = Math.max(Math.max.apply(null, lost), 0.3);
+    for (i = 0; i < laps.length; i++) {
+      var col = document.createElement('div'), value = document.createElement('b'), bar = document.createElement('i'), name = document.createElement('small');
+      var record = lost[i] <= 0.0005;
+      col.className = ((record ? 'best' : '') + (i === laps.length - 1 ? ' last' : '')).replace(/^ /, '');
+      value.textContent = record ? 'record' : signed(lost[i], 3);
+      bar.style.height = Math.round(6 + 94 * lost[i] / worst) + '%';
+      name.textContent = 'T' + laps[i][0];
+      var well = document.createElement('span');
+      well.appendChild(bar);
+      col.appendChild(value); col.appendChild(well); col.appendChild(name);
+      box.appendChild(col);
+    }
+  }
+
+  // ── Stratégie : prochain arrêt et barre des relais jusqu'à l'arrivée (plan calculé par le PC) ──
+  var stratKey = '';
+  function fillSpans(box, items) {
+    box.textContent = '';
+    items.forEach(function (it, i) {
+      var sp = document.createElement('span');
+      sp.textContent = it.text;
+      sp.style.left = Math.min(Math.max(it.at, 8), 92) + '%';
+      if (i === 0) sp.className = 'is-amber';
+      box.appendChild(sp);
+    });
+  }
+  function renderStrategy(d, v, ve) {
+    // le niveau à atteindre comme au menu des stands (énergie virtuelle), sinon les litres à ajouter
+    var amount = function (p) { return ve && isNum(p.ve) ? Math.round(p.ve) + ' %' : (isNum(p.liters) ? '+' + Math.round(p.liters) + ' L' : '--'); };
+    var plan = v.plan && typeof v.plan.length === 'number' ? v.plan : null;
+    var lap = (d.session || {}).lap, finish = v.finishLap, next = plan && plan.length ? plan[0] : null;
+    setHidden($('en-nrg-finc'), !next);
+    setCls($('en-nrg-finc'), 'en-next' + (next ? ' is-amber' : ''));
+    var away = next && isNum(lap) ? next.lap - lap : null;
+    setText('en-nrg-in', next ? 'Prochain arrêt' + (away === null ? '' : (away <= 0 ? ', ce tour-ci' : ', dans ' + away + (away > 1 ? ' tours' : ' tour'))) : '--');
+    setText('en-nrg-when', next ? 'Fin du tour ' + next.lap : '--');
+    setText('en-nrg-finl', next && !(ve && isNum(next.ve)) ? 'remettre' : 'remplir à');
+    setText('en-nrg-fin', next ? amount(next) : '--');
+    setText('en-nrg-strat', !plan ? 'Stratégie : en cours de mesure' : (plan.length ? 'Stratégie : ' + plan.length + (plan.length > 1 ? ' arrêts' : ' arrêt') : 'Stratégie : sans arrêt'));
+
+    var shown = plan ? plan.slice(0, 3) : [], rest = plan ? plan.length - shown.length : 0;
+    var key = JSON.stringify([plan === null, shown, rest, lap, finish, ve]);
+    if (key === stratKey) return;
+    stratKey = key;
+    var bar = $('en-nrg-bar'), sizes = [], from = isNum(lap) ? lap : null, i;
+    bar.textContent = '';
+    if (plan) {
+      for (i = 0; i < shown.length; i++) { sizes.push(from === null ? 1 : shown[i].lap - from + (i ? 0 : 1)); from = shown[i].lap; }
+      // dernier relais jusqu'à l'arrivée ; au-delà de trois arrêts, un tronçon estompé pour la suite
+      sizes.push(rest ? Math.max.apply(null, sizes) / 2 : (from !== null && isNum(finish) ? finish - from : (sizes.length ? sizes[sizes.length - 1] : 1)));
+    }
+    var total = 0, run = 0, cuts = [], fills = [];
+    sizes = sizes.map(function (n) { return Math.max(n, 0.6); });
+    sizes.forEach(function (n) { total += n; });
+    sizes.forEach(function (n, k) {
+      var seg = document.createElement('i');
+      seg.style.flexGrow = n;
+      seg.className = k === 0 ? 'now' : (rest && k === sizes.length - 1 ? 'more' : '');
+      bar.appendChild(seg);
+      run += n;
+      if (k < shown.length) { cuts.push({ at: 100 * run / total, text: 'Tour ' + shown[k].lap }); fills.push({ at: 100 * run / total, text: amount(shown[k]) }); }
+    });
+    fillSpans($('en-nrg-cuts'), cuts);
+    fillSpans($('en-nrg-fills'), fills);
+    var end = plan && isNum(finish) ? 'arrivée : tour ' + finish : '';
+    if (rest) end = 'puis ' + rest + (rest > 1 ? ' autres arrêts' : ' autre arrêt') + (end ? ' · ' + end : '');
+    setText('en-nrg-end', end);
   }
 
   // ── Widget Énergie : ce qu'il reste à bord, la consommation, ce qu'il faut pour finir ──
@@ -130,66 +218,24 @@ window.Endurance = (function () {
     var v = vals(d), f = d.fuel || {}, ve = hasVE(d), auto = isNum(v.autonomyLaps) ? v.autonomyLaps : null;
     setText('en-nrg-laps', auto !== null ? comma(auto, 1) : '--');
     setText('en-nrg-unit', 'tours' + (auto !== null && isNum(v.paceSeconds) ? ' · ' + Math.round(auto * v.paceSeconds / 60) + ' min' : ''));
-    var tank = isNum(f.liters) && isNum(f.maxCapacity) && f.maxCapacity > 0 ? 100 * f.liters / f.maxCapacity : 0;
-    setText('en-nrg-cap', ve ? 'Énergie virtuelle' : 'Carburant');
-    setWidth('en-nrg-bar', Math.round(clampPct(ve ? f.ersPercent : tank)));
     setHidden($('en-nrg-vec'), !ve);
     setHidden($('en-nrg-uvec'), !ve);
     setText('en-nrg-ve', ve ? String(Math.round(f.ersPercent)) : '--');
     setText('en-nrg-l', isNum(f.liters) ? comma(f.liters, 1) : '--');
     setText('en-nrg-uve', isNum(v.vePerLap) ? comma(v.vePerLap, 1) : '--');
     setText('en-nrg-ul', isNum(v.fuelPerLap) ? comma(v.fuelPerLap, 2) : '--');
-    // énergie virtuelle : niveau à atteindre, comme le menu des stands (essais du 2026-12-12) ; sinon litres à ajouter
-    var fin = '--', when = '', stop = isNum(v.stops) && v.stops >= 1;
-    // essais / qualif : pas d'arrêts prévus, mais niveau bas = quantité à remettre pour finir la séance
-    var topUp = !isNum(v.stops) && (isNum(v.refuelVeTarget) || isNum(v.refuelLiters));
-    if (v.stops === 0) fin = 'sans arrêt';
-    else if (stop || topUp) {
-      if (ve && isNum(v.refuelVeTarget)) fin = 'remplir à ' + Math.round(v.refuelVeTarget) + ' %';
-      else if (isNum(v.refuelLiters)) fin = 'remettre +' + Math.round(v.refuelLiters) + ' L';
-      if (stop && isNum(v.pitLap)) when = 'arrêt à la fin du tour ' + v.pitLap;
-    }
-    setText('en-nrg-fin', fin);
-    setText('en-nrg-when', when);
-    setCls($('en-nrg-finc'), 'en-wcell en-fin' + ((stop || topUp) && fin !== '--' ? ' is-amber' : ''));
+    renderStrategy(d, v, ve);
     var eco = isNum(v.saveTarget) && isNum(v.saveRate), litres = v.saveUnit === 'L';
     setHidden($('en-nrg-ecoc'), !eco);
     setText('en-nrg-eco', eco ? comma(v.saveRate, 2) : '--');
     setText('en-nrg-eco-u', eco ? (litres ? 'L' : '% de VE') + ' par tour à viser (−' + comma(v.saveTarget, litres ? 2 : 1) + ')' : '');
   }
 
-  // ── Courbe des tours (plus rapide = plus haut ; meilleur en violet ; moyenne en pointillé en course) ──
-  var paceKey = '';
   function svgEl(svg, tag, attrs) {
     var e = document.createElementNS(SVGNS, tag), k;
     for (k in attrs) e.setAttribute(k, attrs[k]);
     svg.appendChild(e);
     return e;
-  }
-  function renderPace(d) {
-    var laps = eng(d).stintLaps || [], svg = $('en-pace-svg');
-    setText('en-pace-r', laps.length ? 'violet = meilleur' : '');
-    if (!svg) return;
-    var W = svg.clientWidth || 836, H = svg.clientHeight || 200, key = W + 'x' + H + JSON.stringify(laps);
-    if (key === paceKey) return;
-    paceKey = key;
-    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-    while (svg.firstChild) svg.removeChild(svg.firstChild);
-    if (!laps.length) {
-      var t = svgEl(svg, 'text', { x: W / 2, y: H / 2, 'text-anchor': 'middle', 'font-size': 26, fill: '#55554f' });
-      t.textContent = 'pas encore de tour chronométré';
-      return;
-    }
-    var times = laps.map(function (x) { return x[1]; }), lo = Math.min.apply(null, times), hi = Math.max.apply(null, times), span = Math.max(hi - lo, 0.4);
-    var P = 14, pts = [], i;
-    function xy(i, t) { return [P + (W - 2 * P) * (times.length === 1 ? 0.5 : i / (times.length - 1)), P + (H - 2 * P) * (t - lo) / span]; }
-    for (i = 0; i < times.length; i++) { var p = xy(i, times[i]); pts.push(p[0].toFixed(0) + ',' + p[1].toFixed(0)); }
-    svgEl(svg, 'polygon', { points: xy(0, lo)[0].toFixed(0) + ',' + H + ' ' + pts.join(' ') + ' ' + xy(times.length - 1, lo)[0].toFixed(0) + ',' + H, fill: 'rgba(244,244,242,.06)' });
-    svgEl(svg, 'polyline', { points: pts.join(' '), fill: 'none', stroke: '#f4f4f2', 'stroke-width': 4, 'stroke-linejoin': 'round' });
-    for (i = 0; i < times.length; i++) {
-      var best = times[i] <= lo + 0.0005, q = xy(i, times[i]);
-      svgEl(svg, 'circle', { cx: q[0].toFixed(0), cy: q[1].toFixed(0), r: best ? 10 : 6, fill: best ? '#b061ff' : '#f4f4f2' });
-    }
   }
 
   // ── Situations du bloc gauche : Rentrez ce tour, Dégâts critiques, Pluie (calculées par l'ingénieur) ──
@@ -202,7 +248,7 @@ window.Endurance = (function () {
     setAttr($('en-left'), 'data-sit', kind);
     if (kind === 'pit') {
       cellText('en-pit-auto', isNum(sit.autonomyLaps) ? comma(sit.autonomyLaps, 1) : null);
-      cellText('en-pit-menu', sit.menu);
+      cellText('en-pit-menu', sit.menu ? String(sit.menu).replace(' · ', '\n') : null);      // le niveau, puis les tours, sur deux lignes
       cellText('en-pit-need', sit.need, sit.needOver ? 'is-amber' : '');
       cellText('en-pit-tyres', sit.tyres, sit.tyresOver ? 'is-amber' : '');      // phase 3 : pneus usés non prévus au menu
       cellText('en-pit-time', isNum(sit.pitSeconds) ? '≈ ' + Math.round(sit.pitSeconds) + ' s' : null);
@@ -431,17 +477,17 @@ window.Endurance = (function () {
   function renderDuel(d) {
     var du = eng(d).duel || null;
     [['a', 'ahead', 'Devant'], ['b', 'behind', 'Derrière']].forEach(function (side) {
-      var k = 'en-du-' + side[0] + '-', o = du ? du[side[1]] : null, v = '--', u = '', sub = '', cls = '';
+      var k = 'en-du-' + side[0] + '-', o = du ? du[side[1]] : null, v = '--', u = '', sub = '', cls = '', tint = '';
       if (du && !o && du.pos) sub = side[1] === 'ahead' ? 'vous êtes en tête de la catégorie' : 'personne derrière vous';
       else if (o && du.mode === 'best') {
-        if (isNum(o.diff)) { v = signed(o.diff, 1); u = 's'; cls = o.diff > 0.0005 ? 'is-red' : (o.diff < -0.0005 ? 'is-green' : ''); }
+        if (isNum(o.diff)) { v = signed(o.diff, 3); u = 's'; tint = side[1] === 'ahead' ? ' is-red' : ' is-green'; }
         if (isNum(o.best)) sub = 'son meilleur tour : ' + lapTime(o.best);
       } else if (o) {
         if (o.laps > 0) { v = '+' + o.laps; u = o.laps > 1 ? 'tours' : 'tour'; }
-        else if (isNum(o.gap)) { v = comma(Math.max(o.gap, 0), 1); u = 's'; }
+        else if (isNum(o.gap)) { v = comma(Math.max(o.gap, 0), 3); u = 's'; }
         if (o.inPits) sub = 'au stand';
         else if (isNum(o.closing)) {
-          var x = comma(Math.abs(o.closing), 1) + ' s par tour', closes = o.closing > 0;
+          var x = comma(Math.abs(o.closing), 3) + ' s par tour', closes = o.closing > 0;
           if (Math.abs(o.closing) < 0.05) sub = 'écart stable';
           else if (side[1] === 'ahead') { sub = (closes ? 'vous reprenez ' + x : 'il s\'éloigne de ' + x); cls = closes ? 'is-green' : 'is-red'; }
           else { sub = (closes ? 'il reprend ' + x : 'vous le distancez de ' + x); cls = closes ? 'is-red' : 'is-green'; }
@@ -449,6 +495,7 @@ window.Endurance = (function () {
       }
       setText(k + 't', o ? side[2] + ' · P' + o.pos + ' ' + o.name : side[2]);
       setText(k + 'v', v);
+      setCls($(k + 'v'), 'en-v' + tint);
       setText(k + 'u', u);
       setText(k + 's', sub);
       setCls($(k + 's'), 'en-du-s' + (cls ? ' ' + cls : ''));

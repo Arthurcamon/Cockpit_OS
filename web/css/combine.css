@@ -110,6 +110,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .mid .dr { display: flex; gap: 8px; } .mid .dr div { flex: 1; min-width: 0; border-radius: 12px; background: var(--card2); padding: 5px 6px; display: flex; align-items: baseline; justify-content: center; gap: 5px; white-space: nowrap; }
 .mid .dr em { font: 400 17px var(--ui); font-style: normal; color: var(--text-3); } .mid .dr b { font: 400 24px/1 var(--ui); }
 .mid:not([data-kind="batt"]) .dr { display: none; }
+/* Couche multilink du volant : pastille pleine, à la couleur de la couche, en bas de la case */
+.mid .lay { flex: none; height: 46px; margin-top: auto; border-radius: 12px; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; font: 700 25px var(--ui); background: var(--card2); color: var(--text); }
+.mid .lay[hidden] { display: none; }
 .mid .sec { display: flex; align-items: baseline; gap: 6px; } .mid .sec .num { font: 300 40px/1 var(--ui); } .mid .sec small { font: 400 18px var(--ui); color: var(--text-3); white-space: nowrap; }
 
 /* Fenêtre de réglage : nom dans la couleur du groupe, « 4 → 5 », valeur en très grand, échelle des crans */

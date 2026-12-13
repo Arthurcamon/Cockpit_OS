@@ -114,7 +114,7 @@ check(live(car.drive(5)) is None, "nouvelle séance : plus de référence")
 # Essais du 2026-12-12 : l'idéal vient de VOS secteurs de tours valides (ingénieur), plus des secteurs du plugin
 def ideal_car(best=(18.0, 24.5, 17.2)):
     c = Car()
-    c.e._best_sectors = lambda: list(best)
+    c.e._best_sectors = lambda laps=None: list(best)
     return c
 
 

@@ -744,6 +744,8 @@ async def _handle_device_hello(websocket: WebSocket, data: dict) -> None:
     await ws_manager.send_to_client(websocket, {"type": "device.welcome", "role": role, "keys_shown": ws_manager.keys_shown, **presence})
     from core.widgets import widgets
     await ws_manager.send_to_client(websocket, widgets.state())
+    from core.wheel_knobs import knobs
+    await ws_manager.send_to_client(websocket, knobs.state())
     if role == "slave":
         from services.scancode_input import button_box
         await ws_manager.send_to_client(websocket, button_box.public_config())
@@ -880,6 +882,12 @@ async def _handle_widgets_set(websocket: WebSocket, data: dict) -> None:
     await ws_manager.broadcast(widgets.choose(data.get("side"), data.get("widget"), data.get("field"), data.get("value")))
 
 
+async def _handle_wheel_set(websocket: WebSocket, data: dict) -> None:
+    """Réglages › Widgets : couche des molettes du volant, côtés et sens."""
+    from core.wheel_knobs import knobs
+    await ws_manager.broadcast(knobs.choose(data.get("field"), data.get("value")))
+
+
 async def _handle_diag_marker(websocket: WebSocket, data: dict) -> None:
     """Bouton « Repère » : marque l'instant dans la boîte noire (dash simplifié, 2026-12-11)."""
     from core.recorder import recorder
@@ -911,6 +919,7 @@ _HANDLERS: dict[str, Callable[[WebSocket, dict], Awaitable[None]]] = {
     "buttonbox.press": _handle_buttonbox_press,
     "widgets.next": _handle_widgets_next,
     "widgets.set": _handle_widgets_set,
+    "wheel.set": _handle_wheel_set,
     "diag.marker": _handle_diag_marker,
     "buttonbox.keys": _handle_buttonbox_keys,
     "buttonbox.settings.request": _handle_buttonbox_settings,

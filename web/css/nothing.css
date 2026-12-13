@@ -8180,3 +8180,10 @@ body.is-offline :is(#tab-shortcuts, #tab-setup, #tab-deezer, #tab-remote, #tab-f
 .rgx-w-box[aria-pressed="true"]::after { content: "✓"; display: block; margin-top: -2px; }
 .rgx-w-rad[aria-pressed="true"] { background: #0a0a0a; border-color: #f4f4f2; }
 .rgx-w-rad:disabled { background: transparent; border-width: 3px; }
+.rgx-wh { display: flex; align-items: center; gap: 18px; height: 84px; padding: 0 20px; border-radius: 18px; background: var(--card); font-size: 26px; }
+.rgx-wh b { font-weight: 500; font-size: 30px; margin-right: auto; }
+.rgx-wh span { color: var(--text-muted, #8a8a86); }
+.rgx-wh strong { min-width: 56px; text-align: center; font-size: 40px; font-weight: 500; }
+.rgx-wh button { min-width: 64px; height: 64px; padding: 0 22px; border: 0; border-radius: 16px; background: #2a2a2a; color: inherit; font: 500 30px var(--font-ui); }
+.rgx-wh .rgx-wh-tog { font-size: 24px; }
+.rgx-wh .rgx-wh-tog[aria-pressed="true"] { background: #f4f4f2; color: #0a0a0a; }

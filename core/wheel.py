@@ -131,6 +131,7 @@ if sys.platform == "win32":
 
         def __init__(self, usages: Optional[tuple] = GAME_USAGES) -> None:
             self.usages = usages
+            self.only: Optional[str] = None     # « VID:PID » : seul ce périphérique est décodé
             self._window = None
             self._devices: dict = {}           # handle -> (Device, données préparées)
             self.reports: dict = {}            # handle -> nombre de rapports reçus (périphérique vu mais sans bouton ?)
@@ -243,7 +244,7 @@ if sys.platform == "win32":
                 return
             head = _Header.from_buffer(buffer)
             device = self._device(head.hDevice) if head.dwType == _HID_TYPE and head.hDevice else None
-            if device is None:
+            if device is None or (self.only is not None and device.ident != self.only):
                 return
             length = int.from_bytes(buffer.raw[header:header + 4], "little")
             count = int.from_bytes(buffer.raw[header + 4:header + 8], "little")

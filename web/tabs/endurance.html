@@ -103,16 +103,15 @@
       <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Dernier tour</span><span class="en-v" id="en-last">--</span></div>
         <div class="en-wcell"><span class="en-lab">Tour idéal</span><span class="en-v" id="en-ideal">--</span></div></div>
       <!-- Delta en direct contre votre meilleur tour (calculé par l'ingénieur) -->
-      <div class="en-capt"><span class="en-lab">En direct contre votre meilleur</span></div>
       <div class="en-delta" id="en-delta"><div class="en-delta__bar"><i id="en-delta-i"></i><b></b></div><span class="en-v" id="en-delta-v">--</span></div>
-      <div class="en-capt"><span class="en-lab" id="en-sec-cap">Dernier tour, secteur par secteur, contre votre meilleur secteur de la séance</span></div>
+      <!-- Secteurs du tour en cours, remplis à mesure qu'ils finissent ; l'écart seul -->
       <div class="en-sectors">
         <div class="en-sec" id="en-sec1"><small>S1</small><span id="en-sec1-v">--</span></div>
         <div class="en-sec" id="en-sec2"><small>S2</small><span id="en-sec2-v">--</span></div>
         <div class="en-sec" id="en-sec3"><small>S3</small><span id="en-sec3-v">--</span></div>
       </div>
-      <div class="en-capt"><span class="en-lab" id="en-pace-t">Vos tours</span><span class="en-lab" id="en-pace-r"></span></div>
-      <svg class="en-chart" id="en-pace-svg" viewBox="0 0 836 200" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="en-capt en-capt--pace"><span class="en-lab">5 derniers tours</span></div>
+      <div class="en-pace" id="en-pace"></div>
     </div>
 
     <div class="en-w" data-w="carte">
@@ -159,15 +158,22 @@
     <div class="en-w" data-w="energie">
       <div class="en-wname en-lab">Énergie</div>
       <div class="en-hero en-hero--nrg"><span class="en-v" id="en-nrg-laps">--</span><small id="en-nrg-unit">tours</small></div>
-      <div class="en-capt"><span class="en-lab" id="en-nrg-cap">Carburant</span><span class="en-lab">à bord</span></div>
-      <div class="en-gauge"><i id="en-nrg-bar"></i></div>
       <div class="en-wrow">
-        <div class="en-wcell" id="en-nrg-vec"><span class="en-lab">Énergie virtuelle</span><span><span class="en-v" id="en-nrg-ve">--</span><small>%</small></span></div>
-        <div class="en-wcell"><span class="en-lab">Carburant</span><span><span class="en-v" id="en-nrg-l">--</span><small>L</small></span></div>
-        <div class="en-wcell" id="en-nrg-uvec"><span class="en-lab">Conso par tour</span><span><span class="en-v" id="en-nrg-uve">--</span><small>% VE</small></span></div>
-        <div class="en-wcell"><span class="en-lab">Conso par tour</span><span><span class="en-v" id="en-nrg-ul">--</span><small>L</small></span></div>
+        <div class="en-wcell"><span class="en-lab">À bord</span><div class="en-duo"><span id="en-nrg-vec"><span class="en-v" id="en-nrg-ve">--</span><small>% VE</small></span><span><span class="en-v" id="en-nrg-l">--</span><small>L</small></span></div></div>
+        <div class="en-wcell"><span class="en-lab">Par tour</span><div class="en-duo"><span id="en-nrg-uvec"><span class="en-v" id="en-nrg-uve">--</span><small>%</small></span><span><span class="en-v" id="en-nrg-ul">--</span><small>L</small></span></div></div>
       </div>
-      <div class="en-wcell en-fin" id="en-nrg-finc"><span class="en-lab">Pour finir la séance</span><span><span class="en-v" id="en-nrg-fin">--</span><small id="en-nrg-when"></small></span></div>
+      <div class="en-next" id="en-nrg-finc" hidden>
+        <div><small id="en-nrg-in">--</small><b id="en-nrg-when">--</b></div>
+        <div><small id="en-nrg-finl">remplir à</small><strong id="en-nrg-fin">--</strong></div>
+      </div>
+      <!-- Stratégie : les relais jusqu'à l'arrivée, un repère par arrêt -->
+      <div class="en-strat">
+        <span class="en-lab" id="en-nrg-strat">Stratégie : en cours de mesure</span>
+        <div class="en-strat__line" id="en-nrg-cuts"></div>
+        <div class="en-strat__bar" id="en-nrg-bar"></div>
+        <div class="en-strat__line en-strat__line--low" id="en-nrg-fills"></div>
+        <div class="en-strat__end" id="en-nrg-end"></div>
+      </div>
       <div class="en-wcell" id="en-nrg-ecoc" hidden><span class="en-lab">Pour éviter un arrêt</span><span><span class="en-v" id="en-nrg-eco">--</span><small id="en-nrg-eco-u"></small></span></div>
     </div>
   </div>

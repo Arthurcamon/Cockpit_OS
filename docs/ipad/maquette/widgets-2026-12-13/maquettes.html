@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquettes : Chrono, Énergie, alerte, Devant / derrière (2026-12-13)</title>
+<!-- Maquettes à valider, valeurs inventées. Styles du dash réel + règles proposées ci-dessous. -->
+<link rel="stylesheet" href="../../../../web/css/fonts.css">
+<link rel="stylesheet" href="../../../../web/css/endurance.css">
+<style>
+  @font-face { font-family: 'Doto'; src: url('../../../../assets/fonts/Doto-variable-latin.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Outfit'; src: url('../../../../assets/fonts/Outfit-variable-latin.woff2') format('woff2'); font-weight: 100 900; }
+  :root { --f-ui: 'Outfit'; --f-mono: 'Space Mono'; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #000; }
+  .en-root { width: 1920px; height: 1200px; position: relative; }
+  .en-eng h2 { font-size: 40px; }
+
+  /* Chrono */
+  .m-ch .en-hero .en-v { font-size: 128px; }
+  .m-ch .en-wcell { padding: 12px 24px; gap: 4px; }
+  .m-ch .en-wcell .en-v { font-size: 52px; font-weight: 400; }
+  .m-secs { display: flex; gap: 12px; height: 188px; flex: none; }
+  .m-sec { flex: 1; min-width: 0; border-radius: 22px; background: var(--d-s2); color: var(--d-m2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .m-sec small { font-size: 22px; font-weight: 600; }
+  .m-sec b { font-size: 62px; font-weight: 500; line-height: 1.1; }
+  .m-sec span { font-size: 36px; font-weight: 600; }
+  .m-sec.violet { background: var(--d-violet); color: #fff; }
+  .m-sec.green { background: var(--d-green); color: #0a0a0a; }
+  .m-sec.yellow { background: var(--d-yellow); color: #0a0a0a; }
+  .m-key { display: flex; gap: 26px; font-size: 22px; color: var(--d-m); }
+  .m-key i { display: inline-block; width: 18px; height: 18px; border-radius: 5px; margin-right: 8px; vertical-align: -2px; }
+
+  /* Énergie : le bloc « pour finir » prend la hauteur restante */
+  .m-nrg .en-hero .en-v { font-size: 136px; }
+  .m-duo { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; white-space: nowrap; }
+  .m-nrg .en-wcell { padding: 14px 24px; gap: 4px; }
+  .m-nrg .en-wcell .en-v { font-size: 56px; font-weight: 400; }
+  .m-plan { flex: 1; min-height: 0; border: 3px solid var(--d-amber); border-radius: 22px; background: var(--d-s2); padding: 16px 24px; display: flex; flex-direction: column; }
+  .m-stop { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-top: 2px solid var(--d-line); }
+  .m-stop span { font-size: 34px; color: var(--d-t); }
+  .m-stop b { font-size: 52px; font-weight: 400; }
+  .m-stop:first-of-type { border-top: 0; flex: 1.5; }
+  .m-stop:first-of-type span { font-size: 36px; font-weight: 600; white-space: nowrap; }
+  .m-stop:first-of-type b { white-space: nowrap; font-size: 68px; font-weight: 500; color: var(--d-amber); }
+
+  /* Alerte « Rentrez ce tour » : les quatre cases remplissent le bloc */
+  .m-pit { border: 4px solid var(--d-red); }
+  .m-pit .en-wtitle { flex: none; font-size: 68px; }
+  .m-pit .en-wbig .en-v { font-size: 200px; }
+  .m-pit .en-wbig small { font-size: 46px; }
+  .m-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 18px; }
+  .m-grid .en-wcell { justify-content: center; gap: 16px; padding: 24px 30px; }
+  .m-grid .en-lab { font-size: 28px; }
+  .m-grid .en-v { font-size: 62px; font-weight: 400; white-space: normal; line-height: 1.05; }
+</style>
+</head>
+<body>
+
+<!-- ══ 1. Chrono ══ -->
+<div class="en-root" id="m-chrono">
+  <header class="en-hd"><b class="en-title">Chrono</b></header>
+  <section class="en-eng"><h2>Gauche : en plein tour · Droite : ligne franchie (5 secondes, puis tout repasse en gris)</h2></section>
+  <div class="en-grid">
+    <section class="en-card">
+      <div class="en-w m-ch">
+        <div class="en-wname en-lab">Chrono</div>
+        <div class="en-hero"><span class="en-v">1:37.227</span><small>meilleur</small></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Dernier tour</span><span class="en-v">1:38.358</span></div>
+          <div class="en-wcell"><span class="en-lab">Tour idéal</span><span class="en-v">1:36.904</span></div></div>
+        <div class="en-capt"><span class="en-lab">En direct contre votre meilleur</span></div>
+        <div class="en-delta is-fast"><div class="en-delta__bar"><i style="left:38%;width:12%"></i><b></b></div><span class="en-v">−0,24</span></div>
+        <div class="en-capt"><span class="en-lab">Tour en cours</span></div>
+        <div class="m-secs">
+          <div class="m-sec violet"><small>S1</small><b>31.702</b><span>−0,214</span></div>
+          <div class="m-sec green"><small>S2</small><b>33.190</b><span>−0,043</span></div>
+          <div class="m-sec"><small>S3</small><b>--.---</b><span>&nbsp;</span></div>
+        </div>
+        <div class="m-key"><span><i style="background:var(--d-violet)"></i>record de la séance</span><span><i style="background:var(--d-green)"></i>votre record</span><span><i style="background:var(--d-yellow)"></i>plus lent</span></div>
+        <div class="en-capt"><span class="en-lab">Vos tours</span><span class="en-lab">haut = rapide</span></div>
+        <svg class="en-chart" viewBox="0 0 836 200" preserveAspectRatio="none"><polyline fill="none" stroke="#f4f4f2" stroke-width="4" points="10,120 130,60 250,190 370,150 490,90 610,70 730,100 826,30"/></svg>
+      </div>
+    </section>
+    <section class="en-card">
+      <div class="en-w m-ch">
+        <div class="en-wname en-lab">Chrono</div>
+        <div class="en-hero"><span class="en-v">1:36.969</span><small>meilleur</small></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Dernier tour</span><span class="en-v">1:36.969</span></div>
+          <div class="en-wcell"><span class="en-lab">Tour idéal</span><span class="en-v">1:36.904</span></div></div>
+        <div class="en-capt"><span class="en-lab">En direct contre votre meilleur</span></div>
+        <div class="en-delta"><div class="en-delta__bar"><i></i><b></b></div><span class="en-v">--</span></div>
+        <div class="en-capt"><span class="en-lab">Tour terminé</span></div>
+        <div class="m-secs">
+          <div class="m-sec violet"><small>S1</small><b>31.702</b><span>−0,214</span></div>
+          <div class="m-sec green"><small>S2</small><b>33.190</b><span>−0,043</span></div>
+          <div class="m-sec yellow"><small>S3</small><b>32.077</b><span>+0,075</span></div>
+        </div>
+        <div class="m-key"><span><i style="background:var(--d-violet)"></i>record de la séance</span><span><i style="background:var(--d-green)"></i>votre record</span><span><i style="background:var(--d-yellow)"></i>plus lent</span></div>
+        <div class="en-capt"><span class="en-lab">Vos tours</span><span class="en-lab">haut = rapide</span></div>
+        <svg class="en-chart" viewBox="0 0 836 200" preserveAspectRatio="none"><polyline fill="none" stroke="#f4f4f2" stroke-width="4" points="10,120 130,60 250,190 370,150 490,90 610,70 730,100 826,20"/></svg>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ══ 2. Énergie et alerte ══ -->
+<div class="en-root" id="m-energie">
+  <header class="en-hd"><b class="en-title">Essence</b></header>
+  <section class="en-eng"><h2>Gauche : le widget Énergie · Droite : l'alerte « Rentrez ce tour »</h2></section>
+  <div class="en-grid">
+    <section class="en-card">
+      <div class="en-w m-nrg">
+        <div class="en-wname en-lab">Énergie</div>
+        <div class="en-hero"><span class="en-v">6,4</span><small>tours · 12 min</small></div>
+        <div class="en-capt"><span class="en-lab">Énergie virtuelle</span><span class="en-lab">à bord</span></div>
+        <div class="en-gauge"><i style="width:41%"></i></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">À bord</span><div class="m-duo"><span><span class="en-v">41</span><small>% VE</small></span><span><span class="en-v">16,9</span><small>L</small></span></div></div>
+          <div class="en-wcell"><span class="en-lab">Par tour</span><div class="m-duo"><span><span class="en-v">2,9</span><small>%</small></span><span><span class="en-v">2,64</span><small>L</small></span></div></div></div>
+        <div class="m-plan">
+          <span class="en-lab">Pour finir la séance : 3 arrêts</span>
+          <div class="m-stop"><span>Fin du tour 18</span><b>remplir à 100 %</b></div>
+          <div class="m-stop"><span>Fin du tour 37</span><b>100 %</b></div>
+          <div class="m-stop"><span>Fin du tour 56</span><b>68 %</b></div>
+        </div>
+        <div class="en-wcell"><span class="en-lab">Pour éviter un arrêt</span><span><span class="en-v">2,75</span><small>% de VE par tour à viser (−0,2)</small></span></div>
+      </div>
+    </section>
+    <section class="en-card m-pit">
+      <div class="en-wtitle">RENTREZ CE TOUR</div>
+      <div class="en-wbig"><span class="en-v">0,8</span><small>tour d'autonomie</small></div>
+      <div class="m-grid">
+        <div class="en-wcell"><span class="en-lab">Le jeu va remettre</span><span class="en-v">100 %<br>31 tours</span></div>
+        <div class="en-wcell"><span class="en-lab">Il faut au moins</span><span class="en-v is-amber">+42 %</span></div>
+        <div class="en-wcell"><span class="en-lab">Pneus</span><span class="en-v">aucun changement</span></div>
+        <div class="en-wcell"><span class="en-lab">Arrêt estimé</span><span class="en-v">≈ 42 s</span></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ══ 3. Devant / derrière ══ -->
+<div class="en-root" id="m-duel">
+  <header class="en-hd"><b class="en-title">Devant / derrière</b></header>
+  <section class="en-eng"><h2>Gauche : en course (écart en piste) · Droite : essais et qualif (écart de meilleur tour)</h2></section>
+  <div class="en-grid">
+    <section class="en-card">
+      <div class="en-w">
+        <div class="en-wname en-lab">Devant / derrière</div>
+        <div class="en-du"><span class="en-lab">Devant · P8 E. Lindqvist</span><div class="en-du__gap"><span class="en-v">1,427</span><small>s</small></div><span class="en-du-s is-green">vous reprenez 0,213 s par tour</span></div>
+        <div class="en-du"><span class="en-lab">Derrière · P10 J. Moreau</span><div class="en-du__gap"><span class="en-v">12,806</span><small>s</small></div><span class="en-du-s is-red">il reprend 0,064 s par tour</span></div>
+      </div>
+    </section>
+    <section class="en-card">
+      <div class="en-w">
+        <div class="en-wname en-lab">Devant / derrière</div>
+        <div class="en-du"><span class="en-lab">Devant · P8 E. Lindqvist</span><div class="en-du__gap"><span class="en-v">+0,118</span><small>s</small></div><span class="en-du-s">son meilleur tour : 1:36.851</span></div>
+        <div class="en-du"><span class="en-lab">Derrière · P10 J. Moreau</span><div class="en-du__gap"><span class="en-v">−0,342</span><small>s</small></div><span class="en-du-s">son meilleur tour : 1:37.311</span></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+</body>
+</html>

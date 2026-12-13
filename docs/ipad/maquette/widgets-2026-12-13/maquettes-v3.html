@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquettes, version 3 : Chrono et Énergie (2026-12-13)</title>
+<!-- Maquettes à valider, valeurs inventées. Styles du dash réel + règles proposées ci-dessous. -->
+<link rel="stylesheet" href="../../../../web/css/fonts.css">
+<link rel="stylesheet" href="../../../../web/css/endurance.css">
+<style>
+  @font-face { font-family: 'Doto'; src: url('../../../../assets/fonts/Doto-variable-latin.woff2') format('woff2'); font-weight: 100 900; }
+  @font-face { font-family: 'Outfit'; src: url('../../../../assets/fonts/Outfit-variable-latin.woff2') format('woff2'); font-weight: 100 900; }
+  :root { --f-ui: 'Outfit'; --f-mono: 'Space Mono'; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #000; }
+  .en-root { width: 1920px; height: 1200px; position: relative; }
+  .en-eng h2 { font-size: 40px; }
+
+  /* Chrono */
+  .m-ch .en-hero .en-v { font-size: 128px; }
+  .m-ch .en-wcell { padding: 12px 24px; gap: 4px; }
+  .m-ch .en-wcell .en-v { font-size: 52px; font-weight: 400; }
+  .m-secs { display: flex; gap: 12px; height: 188px; flex: none; }
+  .m-sec { flex: 1; min-width: 0; border-radius: 22px; background: var(--d-s2); color: var(--d-m2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .m-sec small { font-size: 22px; font-weight: 600; }
+  .m-sec b { font-size: 62px; font-weight: 500; line-height: 1.1; }
+  .m-sec span { font-size: 36px; font-weight: 600; }
+  .m-sec.violet { background: var(--d-violet); color: #fff; }
+  .m-sec.green { background: var(--d-green); color: #0a0a0a; }
+  .m-sec.yellow { background: var(--d-yellow); color: #0a0a0a; }
+  .m-key { display: flex; gap: 26px; font-size: 22px; color: var(--d-m); }
+  .m-key i { display: inline-block; width: 18px; height: 18px; border-radius: 5px; margin-right: 8px; vertical-align: -2px; }
+
+  /* Énergie : le bloc « pour finir » prend la hauteur restante */
+  .m-nrg .en-hero .en-v { font-size: 136px; }
+  .m-duo { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; white-space: nowrap; }
+  .m-nrg .en-wcell { padding: 14px 24px; gap: 4px; }
+  .m-nrg .en-wcell .en-v { font-size: 56px; font-weight: 400; }
+  .m-plan { flex: 1; min-height: 0; border: 3px solid var(--d-amber); border-radius: 22px; background: var(--d-s2); padding: 16px 24px; display: flex; flex-direction: column; }
+  .m-stop { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-top: 2px solid var(--d-line); }
+  .m-stop span { font-size: 34px; color: var(--d-t); }
+  .m-stop b { font-size: 52px; font-weight: 400; }
+  .m-stop:first-of-type { border-top: 0; flex: 1.5; }
+  .m-stop:first-of-type span { font-size: 36px; font-weight: 600; white-space: nowrap; }
+  .m-stop:first-of-type b { white-space: nowrap; font-size: 68px; font-weight: 500; color: var(--d-amber); }
+
+  /* Alerte « Rentrez ce tour » : les quatre cases remplissent le bloc */
+  .m-pit { border: 4px solid var(--d-red); }
+  .m-pit .en-wtitle { flex: none; font-size: 68px; }
+  .m-pit .en-wbig .en-v { font-size: 200px; }
+  .m-pit .en-wbig small { font-size: 46px; }
+  .m-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 18px; }
+  .m-grid .en-wcell { justify-content: center; gap: 16px; padding: 24px 30px; }
+  .m-grid .en-lab { font-size: 28px; }
+  .m-grid .en-v { font-size: 62px; font-weight: 400; white-space: normal; line-height: 1.05; }
+
+  /* ── Version 3 : plus simple ── */
+  .m-ch .en-hero .en-v { font-size: 120px; }
+  .m-secs { height: 150px; }
+  .m-sec b { font-size: 72px; font-weight: 600; line-height: 1.05; }
+  /* Rythme : cinq derniers tours, une colonne = temps perdu sur votre meilleur */
+  .m-pace { flex: 1; min-height: 0; display: flex; gap: 20px; }
+  .m-pace > div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 8px; }
+  .m-pace b { font-size: 36px; font-weight: 500; white-space: nowrap; }
+  .m-pace i { width: 100%; border-radius: 12px; background: #5a5a55; }
+  .m-pace small { font-size: 22px; color: var(--d-m); }
+  .m-pace .best b { color: var(--d-green); } .m-pace .best i { background: var(--d-green); }
+  .m-pace .last i { background: var(--d-t); }
+  /* Stratégie : les relais jusqu'à l'arrivée, un repère par arrêt */
+  .m-next { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 18px; border: 3px solid var(--d-amber); border-radius: 22px; background: var(--d-s2); padding: 12px 26px; white-space: nowrap; }
+  .m-next div { display: flex; flex-direction: column; }
+  .m-next b { font-size: 46px; font-weight: 500; }
+  .m-next strong { font-size: 76px; font-weight: 500; color: var(--d-amber); line-height: 1.1; }
+  .m-next small { font-size: 22px; color: var(--d-m); }
+  .m-strat { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+  .m-line { position: relative; height: 58px; }
+  .m-line span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; font-size: 36px; font-weight: 500; }
+  .m-line.low span { font-size: 44px; }
+  .m-bar { display: flex; gap: 8px; height: 64px; }
+  .m-bar i { display: flex; align-items: center; justify-content: center; border-radius: 14px; background: var(--d-s2); font-style: normal; font-size: 28px; color: var(--d-m); white-space: nowrap; }
+  .m-bar i.now { background: var(--d-t); color: #0a0a0a; font-weight: 600; }
+  .m-ends { display: flex; justify-content: space-between; font-size: 24px; color: var(--d-m); padding-top: 8px; }
+</style>
+</head>
+<body>
+
+<div class="en-root" id="m-chrono">
+  <header class="en-hd"><b class="en-title">Chrono</b></header>
+  <section class="en-eng"><h2>Gauche : en plein tour · Droite : ligne franchie (5 secondes, puis les secteurs repassent en gris)</h2></section>
+  <div class="en-grid">
+    <section class="en-card">
+      <div class="en-w m-ch">
+        <div class="en-wname en-lab">Chrono</div>
+        <div class="en-hero"><span class="en-v">1:37.227</span><small>meilleur</small></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Dernier tour</span><span class="en-v">1:38.358</span></div>
+          <div class="en-wcell"><span class="en-lab">Tour idéal</span><span class="en-v">1:36.904</span></div></div>
+        <div class="en-delta is-fast"><div class="en-delta__bar"><i style="left:38%;width:12%"></i><b></b></div><span class="en-v">−0,24</span></div>
+        <div class="m-secs"><div class="m-sec violet"><small>S1</small><b>−0,214</b></div><div class="m-sec green"><small>S2</small><b>−0,043</b></div><div class="m-sec "><small>S3</small><b>--</b></div></div>
+        <div class="en-capt" style="margin-top:8px"><span class="en-lab">5 derniers tours</span></div>
+        <div class="m-pace"><div class=""><b>+0,44</b><i style="height:70px"></i><small>T7</small></div><div class=""><b>+1,13</b><i style="height:150px"></i><small>T8</small></div><div class=""><b>+0,27</b><i style="height:46px"></i><small>T9</small></div><div class="best"><b>record</b><i style="height:10px"></i><small>T10</small></div><div class="last"><b>+0,38</b><i style="height:62px"></i><small>T11</small></div></div>
+      </div>
+    </section>
+    <section class="en-card">
+      <div class="en-w m-ch">
+        <div class="en-wname en-lab">Chrono</div>
+        <div class="en-hero"><span class="en-v">1:36.969</span><small>meilleur</small></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">Dernier tour</span><span class="en-v">1:36.969</span></div>
+          <div class="en-wcell"><span class="en-lab">Tour idéal</span><span class="en-v">1:36.904</span></div></div>
+        <div class="en-delta"><div class="en-delta__bar"><i></i><b></b></div><span class="en-v">--</span></div>
+        <div class="m-secs"><div class="m-sec violet"><small>S1</small><b>−0,214</b></div><div class="m-sec green"><small>S2</small><b>−0,043</b></div><div class="m-sec yellow"><small>S3</small><b>+0,075</b></div></div>
+        <div class="en-capt" style="margin-top:8px"><span class="en-lab">5 derniers tours</span></div>
+        <div class="m-pace"><div class=""><b>+0,44</b><i style="height:70px"></i><small>T7</small></div><div class=""><b>+1,13</b><i style="height:150px"></i><small>T8</small></div><div class=""><b>+0,27</b><i style="height:46px"></i><small>T9</small></div><div class="best"><b>record</b><i style="height:10px"></i><small>T10</small></div><div class="last"><b>+0,38</b><i style="height:62px"></i><small>T11</small></div></div>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="en-root" id="m-energie">
+  <header class="en-hd"><b class="en-title">Énergie</b></header>
+  <section class="en-eng"><h2>Gauche : trois arrêts à faire · Droite : un seul arrêt</h2></section>
+  <div class="en-grid">
+    <section class="en-card">
+      <div class="en-w m-nrg">
+        <div class="en-wname en-lab">Énergie</div>
+        <div class="en-hero"><span class="en-v">6,4</span><small>tours · 12 min</small></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">À bord</span><div class="m-duo"><span><span class="en-v">41</span><small>% VE</small></span><span><span class="en-v">16,9</span><small>L</small></span></div></div>
+          <div class="en-wcell"><span class="en-lab">Par tour</span><div class="m-duo"><span><span class="en-v">6,3</span><small>%</small></span><span><span class="en-v">2,64</span><small>L</small></span></div></div></div>
+        <div class="m-next"><div><small>Prochain arrêt, dans 6 tours</small><b>Fin du tour 18</b></div><div style="align-items:flex-end"><small>remplir à</small><strong>100 %</strong></div></div>
+        <div class="m-strat">
+          <span class="en-lab" style="margin-bottom:14px">Stratégie : 3 arrêts</span>
+          <div class="m-line"><span style="left:13.0%;color:var(--d-amber)">Tour 18</span><span style="left:45.7%;color:var(--d-t)">Tour 33</span><span style="left:78.3%;color:var(--d-t)">Tour 48</span></div>
+          <div class="m-bar"><i class="now" style="flex:6 1 0"></i><i class="" style="flex:15 1 0"></i><i class="" style="flex:15 1 0"></i><i class="" style="flex:10 1 0"></i></div>
+          <div class="m-line low" style="margin-top:8px"><span style="left:13.0%;color:var(--d-amber)">100 %</span><span style="left:45.7%;color:var(--d-t)">100 %</span><span style="left:78.3%;color:var(--d-t)">66 %</span></div>
+          <div class="m-ends"><span></span><span>arrivée : tour 58</span></div>
+        </div>
+        <div class="en-wcell" style="padding:10px 24px"><span class="en-lab">Pour éviter un arrêt</span><span><span class="en-v">6,05</span><small>% de VE par tour à viser (−0,25)</small></span></div>
+      </div>
+    </section>
+    <section class="en-card">
+      <div class="en-w m-nrg">
+        <div class="en-wname en-lab">Énergie</div>
+        <div class="en-hero"><span class="en-v">6,4</span><small>tours · 12 min</small></div>
+        <div class="en-wrow"><div class="en-wcell"><span class="en-lab">À bord</span><div class="m-duo"><span><span class="en-v">41</span><small>% VE</small></span><span><span class="en-v">16,9</span><small>L</small></span></div></div>
+          <div class="en-wcell"><span class="en-lab">Par tour</span><div class="m-duo"><span><span class="en-v">6,3</span><small>%</small></span><span><span class="en-v">2,64</span><small>L</small></span></div></div></div>
+        <div class="m-next"><div><small>Prochain arrêt, dans 6 tours</small><b>Fin du tour 18</b></div><div style="align-items:flex-end"><small>remplir à</small><strong>47 %</strong></div></div>
+        <div class="m-strat">
+          <span class="en-lab" style="margin-bottom:14px">Stratégie : 1 arrêt</span>
+          <div class="m-line"><span style="left:46.2%;color:var(--d-amber)">Tour 18</span></div>
+          <div class="m-bar"><i class="now" style="flex:6 1 0"></i><i class="" style="flex:7 1 0"></i></div>
+          <div class="m-line low" style="margin-top:8px"><span style="left:46.2%;color:var(--d-amber)">47 %</span></div>
+          <div class="m-ends"><span></span><span>arrivée : tour 25</span></div>
+        </div>
+        <div class="en-wcell" style="padding:10px 24px"><span class="en-lab">Pour éviter un arrêt</span><span><span class="en-v">6,05</span><small>% de VE par tour à viser (−0,25)</small></span></div>
+      </div>
+    </section>
+  </div>
+</div>
+</body>
+</html>

@@ -168,6 +168,11 @@ function handleMessage(data) {
       if (window.WidgetsSettings) window.WidgetsSettings.onState(data);
       break;
 
+    case 'wheel.state':
+      State.wheel = data;
+      if (window.WidgetsSettings) window.WidgetsSettings.onState(data);
+      break;
+
     // C4 : réglage des touches de la button box (Réglages)
     case 'buttonbox.settings':
       if (window.ButtonBoxSettings) window.ButtonBoxSettings.onSettings(data);

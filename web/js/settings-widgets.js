@@ -50,7 +50,25 @@ window.WidgetsSettings = (function () {
     });
   }
 
+  // Molettes du volant (2026-12-13) : réglage tenu par le PC (`wheel.state`)
+  function paintWheel() {
+    var w = typeof State !== 'undefined' ? State.wheel : null;
+    if (!w || !$('rgx-wh-layer')) return;
+    $('rgx-wh-layer').textContent = w.layer;
+    $('rgx-wh-swap').setAttribute('aria-pressed', w.swap ? 'true' : 'false');
+    $('rgx-wh-invert').setAttribute('aria-pressed', w.invert ? 'true' : 'false');
+  }
+
+  function onWheel(e) {
+    var btn = e.target.closest('button'), w = typeof State !== 'undefined' ? State.wheel : null;
+    if (!btn || !w || typeof send !== 'function') return;
+    if (btn.id === 'rgx-wh-swap') send({ type: 'wheel.set', field: 'swap', value: !w.swap });
+    else if (btn.id === 'rgx-wh-invert') send({ type: 'wheel.set', field: 'invert', value: !w.invert });
+    else send({ type: 'wheel.set', field: 'layer', value: (w.layer - 1 + (btn.id === 'rgx-wh-plus' ? 1 : 11)) % 12 + 1 });
+  }
+
   function paint() {
+    paintWheel();
     var host = $('rgx-w-list'), st = state();
     if (!host || !st) return;
     if (built !== st.available.join(',') || !host.querySelector('[data-w]')) build(host, st.available);
@@ -74,7 +92,12 @@ window.WidgetsSettings = (function () {
   function open() {
     var host = $('rgx-w-list');
     if (!host) return;
-    if (boundOn !== host) { boundOn = host; built = ''; host.addEventListener('click', onClick); }
+    if (boundOn !== host) {
+      boundOn = host; built = '';
+      host.addEventListener('click', onClick);
+      var knobs = host.parentNode.querySelector('.rgx-wh');
+      if (knobs) knobs.addEventListener('click', onWheel);
+    }
     paint();
   }
 
