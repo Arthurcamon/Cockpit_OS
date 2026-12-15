@@ -41,7 +41,7 @@ dt._api = fake_api
 
 try:
     import customtkinter as ctk
-    root = ctk.CTk(); root.withdraw()
+    root = ctk.CTk(); root.geometry("600x500+4000+4000")   # hors écran, mais « affichée » : sinon rien n'est demandé
     frame = ctk.CTkFrame(root); frame.pack()
     class Ctl: state = "running"
     dt.build(frame, Ctl())

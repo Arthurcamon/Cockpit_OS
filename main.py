@@ -3,6 +3,8 @@ Cockpit OS — Point d'entrée principal
 Lance le serveur FastAPI et initialise tous les services.
 """
 
+import logging
+
 import uvicorn
 
 from config import settings
@@ -12,9 +14,22 @@ from core.app import create_app
 logger = get_logger(__name__)
 
 
+# Requêtes répétées en permanence (une par trame du jeu, plus celles de l'app compagnon) : les écrire, puis les
+# afficher dans l'app compagnon, coûtait du processeur pendant les séances. Les erreurs et les actions restent.
+_ROUTINE_PATHS = ("/telemetry/ingest", "/api/race-state", "/api/recorder", "/api/devices")
+
+
+def _not_routine(record: logging.LogRecord) -> bool:
+    try:
+        _client, _method, path, _version, status = record.args
+    except (TypeError, ValueError):
+        return True
+    return status >= 400 or path.split("?")[0] not in _ROUTINE_PATHS
+
+
 def build_config(app) -> uvicorn.Config:
     """Configuration d'Uvicorn (séparée de main() pour pouvoir être vérifiée sans lancer le serveur)."""
-    return uvicorn.Config(
+    config = uvicorn.Config(
         app=app,
         host=settings.HOST,
         port=settings.PORT,
@@ -28,6 +43,8 @@ def build_config(app) -> uvicorn.Config:
         ws_ping_interval=settings.WS_PING_INTERVAL,
         ws_ping_timeout=settings.WS_PING_TIMEOUT,
     )
+    logging.getLogger("uvicorn.access").addFilter(_not_routine)   # après Config, qui configure les journaux
+    return config
 
 
 def main():

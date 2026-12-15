@@ -28,9 +28,9 @@ import tkinter.messagebox as messagebox
 from datetime import datetime
 
 import customtkinter as ctk
-import httpx
 import qrcode
 
+from companion_app import api
 from companion_app import config_profiles, net_utils, startup_shortcut, theme
 from companion_app.server_control import ServerController
 from companion_app.toast import show_toast
@@ -463,10 +463,7 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
         thread Tkinter. Le résultat est ramené sur le thread principal via
         .after(0, ...), seul thread autorisé à toucher les widgets."""
         try:
-            resp = httpx.get(
-                f"http://127.0.0.1:{settings.PORT}/api/devices",
-                params={"token": settings.AUTH_TOKEN}, timeout=3.0,
-            )
+            resp = api.request("GET", "/api/devices")
             resp.raise_for_status()
             devices = resp.json()
             parent.after(0, lambda: render_devices(devices))
@@ -496,7 +493,6 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
     def poll_devices() -> None:
         if controller.state == "running":
             threading.Thread(target=fetch_devices_bg, daemon=True).start()
-        parent.after(DEVICES_POLL_MS, poll_devices)
 
     # État initial des boutons (serveur arrêté au lancement de l'app)
     btn_restart.configure(state="disabled")
@@ -504,4 +500,4 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
 
     parent.after(LOG_POLL_MS, poll_logs)
     parent.after(200, poll_state)
-    parent.after(DEVICES_POLL_MS, poll_devices)
+    api.poll_while_visible(parent, DEVICES_POLL_MS, poll_devices)

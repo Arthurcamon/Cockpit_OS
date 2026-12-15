@@ -964,3 +964,20 @@ Accord : « Je préfère que tout soit sur l'iPad, et tu peux passer au codage. 
 - **Fichiers :** `core/engineer.py`, `core/telemetry.py`, `web/tabs/endurance.html`, `web/js/endurance.js`, `web/css/endurance.css`, `web/combine.html`, `web/css/combine.css`, `web/js/combine-tab-course.js` ; tests `test_engineer.py`, `test_engineer_delta.py`, `test_lmu_dash.py`, `test_combine_state.py`.
 - **Annuler :** `archive/avant_widgets_v3_2026-12-13/`.
 - **Pas vu en jeu.**
+
+## Consommation du PC de jeu (2026-12-15)
+Essais de l'utilisateur : dash « relativement correct », mais le moteur physique du jeu se met à buguer avec beaucoup de monde (Ryzen 5500). Demande : réduire processeur et mémoire sans perdre de fonction. Accord : « Oui, code ».
+- **Mesures avant** (PC de développement, % d'un cœur) : serveur seul 0,5 % ; deux tablettes sans jeu 17 % ; jeu simulé à 12 trames/s 30 % ; en plus, deux PowerShell (périphériques audio et Bluetooth) toutes les 30 s, ≈ 8 s de processeur à chaque fois, en rafales d'environ 3 s. Traitement d'une trame : ≈ 3,4 ms.
+- **Listes Bluetooth / audio** : plus jamais en boucle ; seulement quand les Réglages du PC sont ouverts (abonnement « wifi ») ou sur « recherche Bluetooth ».
+- **Volume Windows** : sessions lues sans reconstruire la fiche du périphérique (62–106 ms → 1,6 ms) ; toutes les 2 s pendant une séance, 0,5 s sinon.
+- **Priorité** « inférieure à la normale » **pendant une séance seulement** (`core/perf.py`) : un programme lancé par un parent en priorité réduite en hérite, un jeu lancé depuis Cockpit OS aurait été pénalisé.
+- **Mesures après** : serveur seul 0,9 % ; deux tablettes sans jeu 1,3 % ; jeu simulé 6,7 % ; rafales supprimées. Mémoire inchangée (≈ 100 à 120 Mo).
+- **Pas mesuré :** app compagnon, écoute du volant, SimHub, grand plateau.
+- **Fichiers :** `core/perf.py` (nouveau), `core/app.py`, `services/windows_audio.py`, `tests/test_perf.py` (nouveau), `tests/run_all.py`. **Annuler :** `archive/avant_optimisation_2026-12-15/` et supprimer les deux nouveaux fichiers.
+
+### App compagnon et journaux (2026-12-15, accord « Oui, vas-y »)
+- **Cause principale trouvée :** chaque `httpx.get` de l'app compagnon rechargeait les certificats (**408 ms de processeur** par requête) ; l'onglet Diagnostic en lançait quatre par seconde, même fenêtre cachée. Mesuré : **≈ 480 % d'un cœur** (près de 5 cœurs) tant que le serveur tournait.
+- **Correction :** une connexion réutilisée (`companion_app/api.py`, ≈ 2 ms par requête) ; rien n'est demandé pour un onglet non affiché ou une fenêtre cachée / réduite ; un seul appel à la fois.
+- **Journal du serveur :** plus de ligne pour les requêtes répétées qui réussissent (`main.py`) ; erreurs et actions conservées.
+- **Après :** 1 à 2 % d'un cœur, ≈ 88 Mo (avant ≈ 110 Mo).
+- **Fichiers :** `companion_app/api.py` (nouveau), `companion_app/tabs/` (diagnostic, devices, server, macros), `main.py`, `tests/test_perf.py`, `tests/test_companion_diagnostic.py` (fenêtre hors écran au lieu de cachée). **Annuler :** mêmes fichiers dans `archive/avant_optimisation_2026-12-15/`, supprimer `api.py`.

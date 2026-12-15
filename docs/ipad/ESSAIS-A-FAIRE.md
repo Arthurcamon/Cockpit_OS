@@ -276,3 +276,12 @@ Volant allumé, dans le dossier de l'application : `python tools/volant.py` ; ap
 - [ ] Énergie : prochain arrêt, barre des relais jusqu'à l'arrivée ; le tour d'arrivée annoncé est-il juste (course au temps) ?
 - [ ] « Rentrez ce tour » remplit le bloc.
 - [ ] Devant / derrière : millièmes ; en essais et qualif, devant en rouge et derrière en vert.
+
+## Consommation du PC (2026-12-15)
+**Avant :** redémarrer Cockpit OS.
+- [ ] Grosse séance avec beaucoup de monde : le moteur physique ne bugue plus ?
+- [ ] Sinon : capture du Gestionnaire des tâches, onglet « Détails » trié par processeur, pendant la séance.
+- [ ] Réglages du PC ouverts : la liste Bluetooth apparaît (en quelques secondes au premier affichage) et connecter / déconnecter fonctionne.
+- [ ] Onglet Média : volume général et par application comme avant (jusqu'à 2 s de retard en séance pour un changement fait sur le PC).
+- [ ] Fermer complètement l'app compagnon (icône près de l'horloge → Quitter) puis la relancer : sans cela l'ancienne version reste en marche.
+- [ ] App compagnon : les onglets Serveur, Appareils et Diagnostic se remplissent quand on les ouvre.

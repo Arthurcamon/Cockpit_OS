@@ -9,11 +9,10 @@ import threading
 import tkinter.messagebox as messagebox
 
 import customtkinter as ctk
-import httpx
 
+from companion_app import api
 from companion_app import theme
 from companion_app.server_control import ServerController
-from config import settings
 
 POLL_MS = 5000
 
@@ -66,10 +65,7 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
 
         def kick_bg() -> None:
             try:
-                httpx.post(
-                    f"http://127.0.0.1:{settings.PORT}/api/devices/{device_id}/kick",
-                    params={"token": settings.AUTH_TOKEN}, timeout=3.0,
-                )
+                api.request("POST", f"/api/devices/{device_id}/kick")
             except Exception:
                 pass
             parent.after(0, fetch)
@@ -78,10 +74,7 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
 
     def fetch_bg() -> None:
         try:
-            resp = httpx.get(
-                f"http://127.0.0.1:{settings.PORT}/api/devices",
-                params={"token": settings.AUTH_TOKEN}, timeout=3.0,
-            )
+            resp = api.request("GET", "/api/devices")
             resp.raise_for_status()
             devices = resp.json()
             parent.after(0, lambda: render(devices))
@@ -94,11 +87,7 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
         else:
             render(None, error="Serveur arrêté")
 
-    def poll() -> None:
-        fetch()
-        parent.after(POLL_MS, poll)
-
-    parent.after(50, poll)  # premier relevé rapide, cadence normale (POLL_MS) ensuite
+    api.poll_while_visible(parent, POLL_MS, fetch)  # seulement quand l'onglet est à l'écran
 
 
 def _build_row(list_frame: ctk.CTkScrollableFrame, device: dict, do_kick) -> None:

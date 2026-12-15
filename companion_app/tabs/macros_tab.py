@@ -14,12 +14,11 @@ import tkinter.messagebox as messagebox
 from typing import Optional
 
 import customtkinter as ctk
-import httpx
 
+from companion_app import api
 from companion_app import config_writer, theme
 from companion_app.server_control import ServerController
 from companion_app.toast import show_toast
-from config import settings
 
 ICON_CHOICES = [
     ("Générique", None),
@@ -195,10 +194,7 @@ def _build_row(list_frame: ctk.CTkScrollableFrame, macro: dict, index: int, tota
 
         def run_bg() -> None:
             try:
-                resp = httpx.post(
-                    f"http://127.0.0.1:{settings.PORT}/shortcuts/scenes/{macro['id']}/run",
-                    params={"token": settings.AUTH_TOKEN}, timeout=timeout,
-                )
+                resp = api.request("POST", f"/shortcuts/scenes/{macro['id']}/run", timeout=timeout)
                 resp.raise_for_status()
                 list_frame.after(0, lambda: show_toast(list_frame.winfo_toplevel(), f"Macro « {macro.get('name')} » testée"))
             except Exception as e:

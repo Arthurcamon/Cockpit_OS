@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse, HTMLResponse, PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
 
+from core import perf
 from core.logger import get_logger
 from core.websocket import handle_websocket, ws_manager
 from core.race_state import race_state
@@ -419,7 +420,9 @@ async def _recorder_task():
 
     while True:
         try:
-            recorder.tick(race_state.diagnostic()["state"])
+            state = race_state.diagnostic()["state"]
+            perf.apply_priority(state == "live")          # priorité réduite pendant une séance (core/perf.py)
+            recorder.tick(state)
         except Exception as e:
             logger.error(f"Erreur de la boîte noire : {e}")
         await asyncio.sleep(1.0)
@@ -488,7 +491,8 @@ async def _audio_polling_task():
     while True:
         try:
             if ws_manager.client_count > 0:
-                current_state = await windows_audio_service.get_full_state()
+                # listes Bluetooth / audio (PowerShell, coûteux) : seulement si les Réglages du PC sont ouverts
+                current_state = await windows_audio_service.get_full_state(devices=ws_manager.has_subscribers("wifi"))
 
                 # N'envoie que si l'état audio a changé sur le PC
                 if current_state != last_state:
@@ -498,7 +502,7 @@ async def _audio_polling_task():
         except Exception as e:
             logger.error(f"Erreur dans le polling audio : {e}")
 
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(perf.audio_interval())
 
 
 async def _system_polling_task():

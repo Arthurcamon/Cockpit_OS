@@ -26,7 +26,7 @@ _CREATE_NO_WINDOW = subprocess.CREATE_NO_WINDOW if IS_WINDOWS else 0
 
 if IS_WINDOWS:
     try:
-        from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+        from pycaw.pycaw import AudioSession, AudioUtilities, IAudioEndpointVolume, IAudioSessionControl2, IAudioSessionManager2
         from comtypes import CLSCTX_ALL, CoInitialize, CoUninitialize
         PYCAW_AVAILABLE = True
         logger.info("pycaw chargé — contrôle audio Windows actif")
@@ -386,6 +386,22 @@ class WindowsAudioService:
                 CLSID_MMDeviceEnumerator, IMMDeviceEnumerator, comtypes.CLSCTX_INPROC_SERVER)
         return enumerator.GetDefaultAudioEndpoint(0, 1)      # eRender, eMultimedia
 
+    def _sessions(self) -> list:
+        """Sessions audio (une par application) de la sortie par défaut. pycaw.GetAllSessions() relit d'abord toute la
+        fiche du périphérique (≈ 80 ms de processeur à chaque fois) ; ici on ne demande que le gestionnaire de sessions."""
+        try:
+            interface = self._default_render_endpoint().Activate(IAudioSessionManager2._iid_, CLSCTX_ALL, None)
+            listing = interface.QueryInterface(IAudioSessionManager2).GetSessionEnumerator()
+            out = []
+            for i in range(listing.GetCount()):
+                control = listing.GetSession(i)
+                if control is not None:
+                    out.append(AudioSession(control.QueryInterface(IAudioSessionControl2)))
+            return out
+        except Exception as e:
+            logger.debug(f"Sessions audio : lecture directe impossible ({e})")
+            return AudioUtilities.GetAllSessions()
+
     def _get_volume_controller(self):
         """
         Retourne le contrôleur IAudioEndpointVolume de la sortie par défaut ACTUELLE, mis en cache tant
@@ -577,10 +593,11 @@ class WindowsAudioService:
 
     # ── État complet ──────────────────────────────────────────────────────────
 
-    async def get_full_state(self) -> dict:
+    async def get_full_state(self, devices: bool = False) -> dict:
         import time
-        # Lance le rafraîchissement PnP en arrière-plan sans bloquer get_full_state (rafraîchissement asynchrone toutes les 30s)
-        if time.time() - self._last_pnp_fetch_time > 30.0:
+        # Listes des appareils (deux PowerShell, plusieurs secondes de processeur) : seulement quand une page les affiche
+        # (`devices`), au plus toutes les 30 s, en arrière-plan.
+        if devices and time.time() - self._last_pnp_fetch_time > 30.0:
             self._last_pnp_fetch_time = time.time()
             spawn(asyncio.to_thread(self._refresh_pnp_devices_sync), name="audio-pnp-refresh")
 
@@ -627,7 +644,7 @@ class WindowsAudioService:
                 lambda vc: (vc.GetMasterVolumeLevelScalar(), bool(vc.GetMute()))
             )
 
-            sessions = AudioUtilities.GetAllSessions()
+            sessions = self._sessions()
             apps = []
             seen_names = set()
             excluded_names = {"system", "system audio", "windows audio", "audiodg", "idle", "host", "volume principal"}
@@ -726,7 +743,7 @@ class WindowsAudioService:
                         return {"type": "error", "message": str(e)}
 
                 targets = _targets_for(app_name)
-                sessions = AudioUtilities.GetAllSessions()
+                sessions = self._sessions()
                 updated = False
                 for session in sessions:
                     try:
@@ -759,7 +776,7 @@ class WindowsAudioService:
 
                 targets = _targets_for(app_name)
 
-                sessions = AudioUtilities.GetAllSessions()
+                sessions = self._sessions()
                 final_muted = None
                 for session in sessions:
                     try:

@@ -12,11 +12,10 @@ import os
 import threading
 
 import customtkinter as ctk
-import httpx
 
+from companion_app import api
 from companion_app import theme
 from companion_app.server_control import ServerController
-from config import settings
 
 POLL_MS = 500
 # Critères de cohérence (core/race_state.py::CRITERIA) + champs facultatifs du plugin.
@@ -56,8 +55,7 @@ def recorder_text(st: dict) -> str:
 
 
 def _api(method: str, path: str, **params):
-    p = dict(params, token=settings.AUTH_TOKEN)
-    r = httpx.request(method, f"http://127.0.0.1:{settings.PORT}{path}", params=p, timeout=3.0)
+    r = api.request(method, path, **params)
     r.raise_for_status()
     return r.json()
 
@@ -186,11 +184,19 @@ def build(parent: ctk.CTkFrame, controller: ServerController) -> None:
         except Exception:                       # serveur d'avant la boîte noire : à redémarrer
             parent.after(0, lambda: rec_lbl.configure(text="Redémarrez le serveur pour activer la boîte noire"))
 
-    def poll():
-        if controller.state == "running":
-            threading.Thread(target=fetch_bg, daemon=True).start()
-        else:
-            render(None, error="Serveur arrêté")
-        parent.after(POLL_MS, poll)
+    busy = threading.Event()          # un serveur lent ne doit pas empiler les appels
 
-    parent.after(100, poll)
+    def fetch_once():
+        try:
+            fetch_bg()
+        finally:
+            busy.clear()
+
+    def poll():
+        if controller.state != "running":
+            render(None, error="Serveur arrêté")
+        elif not busy.is_set():
+            busy.set()
+            threading.Thread(target=fetch_once, daemon=True).start()
+
+    api.poll_while_visible(parent, POLL_MS, poll)

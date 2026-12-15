@@ -34,6 +34,7 @@ SUITES = [
     "test_wheel.py",
     "test_voice.py",
     "test_setup_memory.py",
+    "test_perf.py",
     "test_diag_probe.py",
     "test_deezer_queue.py",
     "test_combine_roles.py",
